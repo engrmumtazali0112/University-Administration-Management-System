@@ -530,6 +530,14 @@ Before you begin, ensure you have the following installed:
 
 ---
 
+## 🔐 **Roles & Email Notifications**
+
+UniAdmin has four roles: **Platform Owner**, **University Admin**, **Warden** and **Student**. Each has its own dashboard and sidebar, and every URL is checked on the server. Platform Owner accounts are created with `python manage.py set_role <username> PLATFORM_OWNER` (or `createsuperuser`), never from the register page.
+
+Emails (registration, payments, complaints, visitors, mess, discipline, password reset) go through `hostel/utils/email.py` and are logged for the Platform Owner. Without SMTP settings they print to the console.
+
+Full permission matrix, `.env` email variables and commands: [docs/ROLES_AND_EMAIL.md](docs/ROLES_AND_EMAIL.md).
+
 ## 💳 **Stripe Payment Integration**
 
 ### 🔐 **Setup Stripe API**

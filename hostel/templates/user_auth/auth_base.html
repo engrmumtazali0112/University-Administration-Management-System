@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Account{% endblock %} - UniAdmin Portal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    {% block head_extra %}{% endblock %}
+    <style>
+        :root {
+            --brand-1: #667eea;
+            --brand-2: #764ba2;
+            --brand-grad: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --ink: #1f2240;
+            --ink-soft: #5b5f7b;
+            --muted: #8a8ea8;
+            --line: #e3e5f0;
+            --field: #f7f8fc;
+            --card: #ffffff;
+            --radius: 14px;
+            --shadow: 0 24px 60px -20px rgba(42, 33, 99, 0.45), 0 8px 20px -12px rgba(42, 33, 99, 0.25);
+        }
+
+        *, *::before, *::after { box-sizing: border-box; }
+
+        html, body { margin: 0; padding: 0; }
+
+        body {
+            min-height: 100vh;
+            font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+            color: var(--ink);
+            background: var(--brand-grad);
+            background-attachment: fixed;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 32px 16px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        a { color: var(--brand-1); text-decoration: none; font-weight: 600; }
+        a:hover { color: var(--brand-2); text-decoration: underline; }
+
+        /* ---------- Shell ---------- */
+        .auth-shell {
+            width: 100%;
+            max-width: {% block shell_width %}980px{% endblock %};
+            display: grid;
+            grid-template-columns: 0.9fr 1.1fr;
+            background: var(--card);
+            border-radius: 24px;
+            box-shadow: var(--shadow);
+            overflow: hidden;
+            animation: rise .45s ease-out both;
+        }
+
+        @keyframes rise {
+            from { opacity: 0; transform: translateY(14px); }
+            to   { opacity: 1; transform: none; }
+        }
+
+        .auth-aside {
+            position: relative;
+            padding: 48px 40px;
+            color: #fff;
+            background: var(--brand-grad);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden;
+        }
+
+        .auth-aside::before,
+        .auth-aside::after {
+            content: "";
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.08);
+        }
+        .auth-aside::before { width: 320px; height: 320px; top: -120px; right: -120px; }
+        .auth-aside::after  { width: 220px; height: 220px; bottom: -80px; left: -60px; }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            position: relative;
+            z-index: 1;
+        }
+        .brand-mark {
+            width: 44px; height: 44px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.18);
+            display: grid; place-items: center;
+            backdrop-filter: blur(4px);
+        }
+        .brand-name { font-weight: 700; font-size: 1.15rem; letter-spacing: .2px; }
+        .brand-sub  { font-size: .78rem; opacity: .8; }
+
+        .aside-copy { position: relative; z-index: 1; margin: 40px 0; }
+        .aside-copy h2 { font-size: 1.75rem; line-height: 1.25; margin: 0 0 12px; font-weight: 700; }
+        .aside-copy p  { margin: 0; opacity: .88; line-height: 1.6; font-size: .95rem; }
+
+        .aside-points { list-style: none; padding: 0; margin: 0; position: relative; z-index: 1; }
+        .aside-points li {
+            display: flex; align-items: center; gap: 10px;
+            font-size: .9rem; opacity: .92; margin-bottom: 10px;
+        }
+        .aside-points svg { flex: none; }
+
+        .auth-main { padding: 48px 48px 40px; display: flex; flex-direction: column; justify-content: center; }
+
+        .auth-head { margin-bottom: 24px; }
+        .auth-head h1 { font-size: 1.6rem; margin: 0 0 6px; font-weight: 700; letter-spacing: -.2px; }
+        .auth-head p  { margin: 0; color: var(--ink-soft); font-size: .95rem; line-height: 1.5; }
+
+        /* ---------- Role tabs (Student / Warden / University Admin / Platform Owner) ---------- */
+        .role-tabs {
+            display: grid;
+            grid-template-columns: repeat(var(--tabs, 2), minmax(0, 1fr));
+            gap: 4px;
+            background: #eef0f8;
+            border-radius: 12px;
+            padding: 4px;
+            margin-bottom: 22px;
+        }
+        .role-tabs .role-indicator { display: none; }
+        .role-btn {
+            position: relative;
+            appearance: none;
+            border: 0;
+            background: transparent;
+            padding: 9px 6px;
+            font: inherit;
+            font-weight: 600;
+            font-size: .82rem;
+            line-height: 1.2;
+            color: var(--ink-soft);
+            border-radius: 9px;
+            cursor: pointer;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+            text-align: center;
+            transition: color .25s ease, background .25s ease, box-shadow .25s ease;
+        }
+        .role-btn small { font-size: .66rem; font-weight: 600; opacity: .8; letter-spacing: .02em; }
+        .role-btn:hover:not(.active):not([aria-disabled="true"]) { background: rgba(255, 255, 255, .7); color: var(--ink); }
+        .role-btn.active {
+            color: #fff;
+            background: var(--brand-grad);
+            box-shadow: 0 6px 14px -6px rgba(102, 126, 234, .8);
+        }
+        .role-btn[aria-disabled="true"] { cursor: not-allowed; opacity: .55; }
+        .role-btn.suggested:not(.active) { box-shadow: inset 0 0 0 2px rgba(102, 126, 234, .9); color: var(--ink); }
+        .role-btn:focus-visible { outline: 3px solid rgba(102, 126, 234, .45); outline-offset: 2px; }
+        @media (max-width: 520px) {
+            .role-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+
+        /* ---------- Alerts ---------- */
+        .alerts { margin-bottom: 18px; display: grid; gap: 10px; }
+        .alert {
+            display: flex; align-items: flex-start; gap: 10px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            font-size: .9rem;
+            line-height: 1.45;
+            border: 1px solid transparent;
+            animation: rise .3s ease-out both;
+        }
+        .alert svg { flex: none; margin-top: 1px; }
+        .alert-error, .alert-danger { background: #fdecee; border-color: #f7c6cc; color: #b42335; }
+        .alert-success { background: #e9f7ef; border-color: #bfe5cf; color: #1d7a46; }
+        .alert-warning { background: #fff6e5; border-color: #f6dca8; color: #8a5a00; }
+        .alert-info, .alert-debug { background: #eef1ff; border-color: #cdd5fb; color: #3a4bb3; }
+        .alert code, .alert .dev-link { word-break: break-all; }
+
+        /* ---------- Fields ---------- */
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+        .form-grid .span-2 { grid-column: 1 / -1; }
+
+        .field { display: flex; flex-direction: column; gap: 6px; }
+        .field label { font-size: .82rem; font-weight: 600; color: var(--ink-soft); }
+        .field label .opt { font-weight: 400; color: var(--muted); }
+        .field-row { display: flex; justify-content: space-between; align-items: baseline; }
+        .field-row a { font-size: .82rem; }
+
+        .input-wrap { position: relative; }
+
+        .form-control {
+            width: 100%;
+            font: inherit;
+            font-size: .95rem;
+            color: var(--ink);
+            background: var(--field);
+            border: 1.5px solid var(--line);
+            border-radius: var(--radius);
+            padding: 12px 14px;
+            transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+        }
+        .form-control::placeholder { color: #a4a8c0; }
+        .form-control:hover { border-color: #cfd3e6; }
+        .form-control:focus {
+            outline: none;
+            background: #fff;
+            border-color: var(--brand-1);
+            box-shadow: 0 0 0 4px rgba(102, 126, 234, .16);
+        }
+        textarea.form-control { resize: vertical; min-height: 84px; }
+        input[type="file"].form-control { padding: 9px 12px; font-size: .88rem; }
+        input[type="file"].form-control::file-selector-button {
+            border: 0; border-radius: 9px; padding: 6px 12px; margin-right: 12px;
+            background: #e6e9fb; color: #3a4bb3; font-weight: 600; cursor: pointer;
+        }
+
+        /* Password eye toggle */
+        .has-toggle .form-control { padding-right: 48px; }
+        .pw-toggle {
+            position: absolute;
+            top: 50%; right: 6px;
+            transform: translateY(-50%);
+            width: 36px; height: 36px;
+            border: 0;
+            border-radius: 10px;
+            background: transparent;
+            color: var(--muted);
+            display: grid; place-items: center;
+            cursor: pointer;
+            transition: color .2s ease, background .2s ease;
+        }
+        .pw-toggle:hover { color: var(--brand-1); background: rgba(102, 126, 234, .1); }
+        .pw-toggle:focus-visible { outline: 3px solid rgba(102, 126, 234, .45); outline-offset: 0; color: var(--brand-1); }
+        .pw-toggle svg { width: 20px; height: 20px; pointer-events: none; }
+        .pw-toggle .icon-hide { display: none; }
+        .pw-toggle[aria-pressed="true"] .icon-show { display: none; }
+        .pw-toggle[aria-pressed="true"] .icon-hide { display: block; }
+        /* Hide Edge/IE native reveal button so there is only one eye */
+        input::-ms-reveal, input::-ms-clear { display: none; }
+
+        .help { font-size: .8rem; color: var(--muted); line-height: 1.45; }
+        .help ul { margin: 4px 0 0; padding-left: 18px; }
+        .field-error { font-size: .8rem; color: #b42335; }
+
+        /* ---------- Buttons ---------- */
+        .btn-primary {
+            width: 100%;
+            margin-top: 20px;
+            appearance: none;
+            border: 0;
+            border-radius: var(--radius);
+            padding: 13px 18px;
+            font: inherit;
+            font-weight: 600;
+            font-size: 1rem;
+            color: #fff;
+            background: var(--brand-grad);
+            box-shadow: 0 10px 22px -10px rgba(102, 126, 234, .9);
+            cursor: pointer;
+            transition: transform .15s ease, box-shadow .2s ease, filter .2s ease;
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+            text-decoration: none;
+        }
+        .btn-primary:hover { filter: brightness(1.05); box-shadow: 0 14px 28px -12px rgba(102, 126, 234, 1); color: #fff; text-decoration: none; }
+        .btn-primary:active { transform: translateY(1px); }
+        .btn-primary:focus-visible { outline: 3px solid rgba(118, 75, 162, .45); outline-offset: 2px; }
+
+        .auth-foot { margin-top: 22px; text-align: center; color: var(--ink-soft); font-size: .92rem; }
+
+        .notice-box {
+            padding: 14px 16px;
+            border-radius: 12px;
+            background: #f3f4fb;
+            color: var(--ink-soft);
+            font-size: .9rem;
+            line-height: 1.5;
+        }
+
+        .status-icon {
+            width: 64px; height: 64px;
+            border-radius: 18px;
+            display: grid; place-items: center;
+            margin-bottom: 18px;
+            background: #eef1ff; color: var(--brand-1);
+        }
+        .status-icon.success { background: #e9f7ef; color: #1d7a46; }
+        .status-icon.error   { background: #fdecee; color: #b42335; }
+
+        .is-hidden { display: none !important; }
+        .fade-in { animation: rise .3s ease-out both; }
+
+        /* ---------- Responsive ---------- */
+        @media (max-width: 900px) {
+            .auth-shell { grid-template-columns: 1fr; max-width: 560px; }
+            .auth-aside { padding: 28px 28px 24px; }
+            .aside-copy { margin: 18px 0 0; }
+            .aside-copy h2 { font-size: 1.3rem; }
+            .aside-points { display: none; }
+            .auth-main { padding: 32px 28px; }
+        }
+        @media (max-width: 560px) {
+            body { padding: 0; align-items: stretch; }
+            .auth-shell { border-radius: 0; min-height: 100vh; box-shadow: none; }
+            .auth-main { padding: 28px 20px 32px; }
+            .form-grid { grid-template-columns: 1fr; }
+            .aside-copy p { display: none; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; transition: none !important; }
+        }
+        {% block extra_css %}{% endblock %}
+    </style>
+</head>
+<body>
+    <div class="auth-shell">
+        <aside class="auth-aside">
+            <div class="brand">
+                <div class="brand-mark" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>
+                </div>
+                <div>
+                    <div class="brand-name">UniAdmin</div>
+                    <div class="brand-sub">University Administration Management System</div>
+                </div>
+            </div>
+            <div class="aside-copy">
+                <h2>{% block aside_title %}One portal for your whole campus.{% endblock %}</h2>
+                <p>{% block aside_text %}Hostels, rooms, fees, mess, complaints and visitors, managed in one place for students and administrators.{% endblock %}</p>
+            </div>
+            <ul class="aside-points">
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Secure sign in for students and admins</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Online fee and mess payments</li>
+                <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Notices, complaints and visitor requests</li>
+            </ul>
+        </aside>
+
+        <main class="auth-main">
+            {% block before_messages %}{% endblock %}
+
+            {% if messages %}
+            <div class="alerts" role="status" aria-live="polite">
+                {% for message in messages %}
+                <div class="alert alert-{{ message.tags|default:'info' }}">
+                    {% if message.level_tag == 'success' %}
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>
+                    {% elif message.level_tag == 'error' or message.level_tag == 'warning' %}
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v5M12 16.5v.01"/></svg>
+                    {% else %}
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v5M12 7.5v.01"/></svg>
+                    {% endif %}
+                    <div>{{ message }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <script>
+        // Password show/hide toggle. Wraps every input[data-pw-toggle] with an eye button.
+        (function () {
+            var EYE = '<svg class="icon-show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>' +
+                      '<svg class="icon-hide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 4.24A9.1 9.1 0 0 1 12 4c6.4 0 10 8 10 8a17.6 17.6 0 0 1-2.16 3.19"/><path d="M6.6 6.6A17.4 17.4 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="m2 2 20 20"/></svg>';
+
+            document.querySelectorAll('input[data-pw-toggle]').forEach(function (input) {
+                var wrap = input.closest('.input-wrap');
+                if (!wrap) return;
+                wrap.classList.add('has-toggle');
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'pw-toggle';
+                btn.setAttribute('aria-label', 'Show password');
+                btn.setAttribute('aria-pressed', 'false');
+                if (input.id) btn.setAttribute('aria-controls', input.id);
+                btn.innerHTML = EYE;
+                btn.addEventListener('click', function () {
+                    var show = input.type === 'password';
+                    // Keep the caret where it was so there is no visible jump.
+                    var start = input.selectionStart, end = input.selectionEnd;
+                    input.type = show ? 'text' : 'password';
+                    btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+                    btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+                    if (document.activeElement === input && start !== null) {
+                        try { input.setSelectionRange(start, end); } catch (e) {}
+                    }
+                });
+                wrap.appendChild(btn);
+            });
+
+            // Never submit a password field as visible text.
+            document.querySelectorAll('form').forEach(function (form) {
+                form.addEventListener('submit', function () {
+                    form.querySelectorAll('input[data-pw-toggle]').forEach(function (i) { i.type = 'password'; });
+                });
+            });
+        })();
+
+        // Role tab switcher. Pages pass a callback via window.onRoleChange(role).
+        (function () {
+            var tabs = document.querySelector('.role-tabs');
+            if (!tabs) return;
+            var buttons = Array.prototype.filter.call(tabs.querySelectorAll('.role-btn'), function (b) {
+                return b.getAttribute('aria-disabled') !== 'true';
+            });
+            function select(role, focus) {
+                tabs.setAttribute('data-active', role);
+                buttons.forEach(function (b) {
+                    var on = b.getAttribute('data-role') === role;
+                    b.classList.toggle('active', on);
+                    b.setAttribute('aria-selected', on ? 'true' : 'false');
+                    b.tabIndex = on ? 0 : -1;
+                    if (on && focus) b.focus();
+                });
+                if (typeof window.onRoleChange === 'function') window.onRoleChange(role);
+            }
+            buttons.forEach(function (b, i) {
+                b.addEventListener('click', function () { select(b.getAttribute('data-role')); });
+                b.addEventListener('keydown', function (e) {
+                    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                        e.preventDefault();
+                        var next = (i + (e.key === 'ArrowRight' ? 1 : buttons.length - 1)) % buttons.length;
+                        select(buttons[next].getAttribute('data-role'), true);
+                    }
+                });
+            });
+            // Run after page scripts (extra_js) have registered window.onRoleChange.
+            document.addEventListener('DOMContentLoaded', function () {
+                select(tabs.getAttribute('data-active') || (buttons[0] && buttons[0].getAttribute('data-role')));
+            });
+        })();
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

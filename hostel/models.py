@@ -567,11 +567,71 @@ class Payment(models.Model):
 # ==========================
 
 class Profile(models.Model):
+    # The four UniAdmin roles. Platform Owner is never self-registered: it is
+    # granted with `python manage.py set_role <username> PLATFORM_OWNER` or by
+    # being a Django superuser.
+    ROLE_PLATFORM_OWNER = 'PLATFORM_OWNER'
+    ROLE_UNIVERSITY_ADMIN = 'UNIVERSITY_ADMIN'
+    ROLE_WARDEN = 'WARDEN'
+    ROLE_STUDENT = 'STUDENT'
+    ROLE_CHOICES = [
+        (ROLE_PLATFORM_OWNER, 'Platform Owner'),
+        (ROLE_UNIVERSITY_ADMIN, 'University Admin'),
+        (ROLE_WARDEN, 'Warden'),
+        (ROLE_STUDENT, 'Student'),
+    ]
+
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     contact_info = models.CharField(max_length=255, blank=True, null=True)
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES, blank=True, default='', db_index=True)
+    # Residences a Warden looks after. Empty for other roles.
+    assigned_hostels = models.ManyToManyField('Hostel', blank=True, related_name='wardens')
 
     def __str__(self):
         return self.user.username
+
+
+# ==========================
+# Audit log and notification (email) log
+# ==========================
+
+class AuditLog(models.Model):
+    """System-wide record of security-relevant actions, shown to the Platform Owner."""
+    actor = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='audit_actions')
+    action = models.CharField(max_length=50, db_index=True)
+    target_user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='audit_targets')
+    details = models.TextField(blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.created_at:%Y-%m-%d %H:%M} {self.action}"
+
+
+class NotificationLog(models.Model):
+    """Every email UniAdmin sends (or tries to send). Doubles as a local outbox in development."""
+    STATUS_SENT = 'SENT'
+    STATUS_FAILED = 'FAILED'
+    STATUS_CHOICES = [(STATUS_SENT, 'Sent'), (STATUS_FAILED, 'Failed')]
+
+    event = models.CharField(max_length=50, db_index=True)
+    recipients = models.TextField()
+    subject = models.CharField(max_length=255)
+    body = models.TextField()
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_SENT)
+    backend = models.CharField(max_length=100, blank=True)
+    error = models.TextField(blank=True)
+    related_user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='notifications')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.event} -> {self.recipients} ({self.status})"
 
 # ==========================
 # Complaint Model (For Complaints)

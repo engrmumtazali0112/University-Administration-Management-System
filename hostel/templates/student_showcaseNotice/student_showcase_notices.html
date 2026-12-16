@@ -48,7 +48,7 @@
                                         <a href="{% url 'view_student_showcase_notice' student_notice.notice.id %}" class="btn btn-sm btn-info">
                                             <i class="fas fa-eye"></i> View
                                         </a>
-                                        {% if user.is_staff %}
+                                        {% if is_staff_role %}
                                             <!-- Admin Option to Mark as Paid -->
                                             {% if not student_notice.paid %}
                                                 <a href="{% url 'mark_notice_paid' student_notice.id %}" class="btn btn-sm btn-success">

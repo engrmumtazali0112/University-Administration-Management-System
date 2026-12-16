@@ -1,177 +1,74 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - UniAdmin Portal</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <style>
-        body {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-        }
+{% extends 'user_auth/auth_base.html' %}
 
-        .login-container {
-            background: white;
-            border-radius: 20px;
-            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
-            padding: 40px;
-            max-width: 500px;
-            width: 100%;
-            transition: all 0.3s ease;
-        }
+{% block title %}Login{% endblock %}
+{% block shell_width %}940px{% endblock %}
 
-        .login-container:hover {
-            transform: translateY(-10px);
-        }
+{% block aside_title %}Welcome back.{% endblock %}
+{% block aside_text %}Students, Wardens, University Admins and the Platform Owner each get their own dashboard. Pick your role to sign in.{% endblock %}
 
-        .login-header {
-            text-align: center;
-            margin-bottom: 30px;
-        }
+{% block content %}
+<div class="auth-head">
+    <h1>Sign in to UniAdmin</h1>
+    <p>Choose your role, then enter your username and password.</p>
+</div>
 
-        .login-header h2 {
-            color: #4a4a4a;
-            font-weight: 700;
-        }
+<div class="role-tabs" role="tablist" aria-label="Sign in as" style="--tabs: 4;" data-active="{{ selected_tab|default:'student' }}">
+    {% for value, label in login_tabs %}
+    <button type="button" class="role-btn{% if value == suggested_tab %} suggested{% endif %}" id="role-{{ value }}" data-role="{{ value }}" data-label="{{ label }}" role="tab" aria-selected="false">
+        {% include 'user_auth/_role_icon.html' with tab=value %}
+        <span>{{ label }}</span>
+        {% if value == 'platform_owner' %}<small>Authorized only</small>{% endif %}
+    </button>
+    {% endfor %}
+</div>
 
-        .form-control {
-            border-radius: 30px;
-            padding: 15px;
-            border: 2px solid #e0e0e0;
-        }
+<div id="ownerNotice" class="notice-box is-hidden" style="margin-bottom:16px;">
+    Platform Owner accounts are issued by the system administrator. They can't be created from the registration page.
+</div>
 
-        .form-control:focus {
-            border-color: #667eea;
-            box-shadow: none;
-        }
+<form method="POST" id="loginForm">
+    {% csrf_token %}
+    <input type="hidden" name="login_type" id="loginType" value="{{ selected_tab|default:'student' }}">
+    {% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}">{% endif %}
 
-        .btn-login {
-            background: linear-gradient(to right, #667eea, #764ba2);
-            border: none;
-            border-radius: 30px;
-            padding: 15px;
-            color: white;
-            font-weight: 600;
-            transition: all 0.3s ease;
-        }
-
-        .btn-login:hover {
-            background: linear-gradient(to right, #764ba2, #667eea);
-            transform: scale(1.05);
-        }
-
-        .login-links {
-            text-align: center;
-            margin-top: 20px;
-        }
-
-        .role-selection {
-            display: flex;
-            justify-content: center;
-            margin-bottom: 20px;
-        }
-
-        .role-btn {
-            margin: 0 10px;
-            padding: 10px 20px;
-            border-radius: 25px;
-            background-color: #f0f0f0;
-            border: none;
-            color: #666;
-            transition: all 0.3s ease;
-        }
-
-        .role-btn.active {
-            background: linear-gradient(to right, #667eea, #764ba2);
-            color: white;
-        }
-        
-        .alert {
-            border-radius: 15px;
-            margin-bottom: 20px;
-        }
-        
-        .alert-danger {
-            background-color: #ffe8e8;
-            border-color: #ffb8b8;
-            color: #d32f2f;
-        }
-        
-        .alert-success {
-            background-color: #e8f5e9;
-            border-color: #b8e0b9;
-            color: #388e3c;
-        }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <div class="row justify-content-center">
-            <div class="col-md-6">
-                <div class="login-container">
-                    <div class="login-header">
-                        <h2>University Admin Portal Login</h2>
-                    </div>
-                    
-                    <!-- Display messages -->
-                    {% if messages %}
-                        {% for message in messages %}
-                            <div class="alert alert-{{ message.tags }}" role="alert">
-                                {{ message }}
-                            </div>
-                        {% endfor %}
-                    {% endif %}
-                    
-                    <div class="role-selection">
-                        <button class="role-btn active" id="userRole">Student</button>
-                        <button class="role-btn" id="adminRole">Admin</button>
-                    </div>
-
-                    <form method="POST" id="loginForm">
-                        {% csrf_token %}
-                        <input type="hidden" name="login_type" id="loginType" value="user">
-                        
-                        <div class="form-group mb-3">
-                            <input type="text" class="form-control" name="username" placeholder="Username" required>
-                        </div>
-                        
-                        <div class="form-group mb-3">
-                            <input type="password" class="form-control" name="password" placeholder="Password" required>
-                        </div>
-                        
-                        <button type="submit" class="btn btn-login w-100">Login</button>
-                    </form>
-
-                    <div class="login-links">
-                        <p>Don't have an account? <a href="{% url 'register' %}" class="text-primary">Register here</a></p>
-                    </div>
-                </div>
-            </div>
+    <div class="field" style="margin-bottom:14px;">
+        <label for="id_username">Username</label>
+        <div class="input-wrap">
+            <input type="text" class="form-control" id="id_username" name="username" placeholder="Enter your username"
+                   value="{{ request.POST.username|default:'' }}" autocomplete="username" autocapitalize="none" required autofocus>
         </div>
     </div>
 
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            const userRoleBtn = document.getElementById('userRole');
-            const adminRoleBtn = document.getElementById('adminRole');
-            const loginTypeInput = document.getElementById('loginType');
+    <div class="field">
+        <div class="field-row">
+            <label for="id_password">Password</label>
+            <a href="{% url 'password_reset' %}">Forgot password?</a>
+        </div>
+        <div class="input-wrap">
+            <input type="password" class="form-control" id="id_password" name="password" placeholder="Enter your password"
+                   autocomplete="current-password" required data-pw-toggle>
+        </div>
+    </div>
 
-            userRoleBtn.addEventListener('click', function() {
-                userRoleBtn.classList.add('active');
-                adminRoleBtn.classList.remove('active');
-                loginTypeInput.value = 'user';
-            });
+    <button type="submit" class="btn-primary" id="loginSubmit">
+        <span id="loginSubmitText">Sign in as Student</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </button>
+</form>
 
-            adminRoleBtn.addEventListener('click', function() {
-                adminRoleBtn.classList.add('active');
-                userRoleBtn.classList.remove('active');
-                loginTypeInput.value = 'admin';
-            });
-        });
-    </script>
-</body>
-</html>
+<div class="auth-foot">
+    Don't have an account? <a href="{% url 'register' %}">Create one</a>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    window.onRoleChange = function (role) {
+        var btn = document.querySelector('.role-btn[data-role="' + role + '"]');
+        var label = btn ? btn.getAttribute('data-label') : 'Student';
+        document.getElementById('loginType').value = role;
+        document.getElementById('loginSubmitText').textContent = 'Sign in as ' + label;
+        document.getElementById('ownerNotice').classList.toggle('is-hidden', role !== 'platform_owner');
+    };
+</script>
+{% endblock %}

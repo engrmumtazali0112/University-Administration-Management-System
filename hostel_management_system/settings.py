@@ -64,6 +64,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "hostel.context_processors.user_role",
             ],
         },
     },
@@ -118,19 +119,54 @@ STORAGES = {
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# ---------------------------------------------------------------- Email (Gmail SMTP)
-EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-EMAIL_HOST = os.environ.get("SMTP_HOST", "smtp.gmail.com")
-EMAIL_PORT = int(os.environ.get("SMTP_PORT", 587))
-EMAIL_HOST_USER = os.environ.get("SMTP_USERNAME", "")
-EMAIL_HOST_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
-EMAIL_USE_TLS = True
-DEFAULT_FROM_EMAIL = os.environ.get("EMAIL_FROM", EMAIL_HOST_USER)
+# ---------------------------------------------------------------- Email
+# Set these in .env (never commit real credentials). The older SMTP_* names still work.
+#   EMAIL_HOST, EMAIL_PORT, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD, EMAIL_USE_TLS,
+#   DEFAULT_FROM_EMAIL, PLATFORM_OWNER_EMAIL
+# When no SMTP user/password is set, emails are printed to the runserver console
+# instead of being sent. Every email is also saved in the NotificationLog table
+# (Platform Owner > Audit & email log), so you can test without a mail server.
+def _env(name, legacy=None, default=""):
+    value = os.environ.get(name)
+    if value in (None, "") and legacy:
+        value = os.environ.get(legacy)
+    return default if value in (None, "") else value
+
+
+EMAIL_HOST = _env("EMAIL_HOST", "SMTP_HOST", "smtp.gmail.com")
+EMAIL_PORT = int(_env("EMAIL_PORT", "SMTP_PORT", "587"))
+EMAIL_HOST_USER = _env("EMAIL_HOST_USER", "SMTP_USERNAME")
+EMAIL_HOST_PASSWORD = _env("EMAIL_HOST_PASSWORD", "SMTP_PASSWORD")
+EMAIL_USE_TLS = _env("EMAIL_USE_TLS", default="True").lower() == "true"
+EMAIL_TIMEOUT = int(_env("EMAIL_TIMEOUT", default="10"))
+EMAIL_BACKEND = os.environ.get(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.smtp.EmailBackend"
+    if (EMAIL_HOST_USER and EMAIL_HOST_PASSWORD)
+    else "django.core.mail.backends.console.EmailBackend",
+)
+DEFAULT_FROM_EMAIL = _env("DEFAULT_FROM_EMAIL", "EMAIL_FROM", EMAIL_HOST_USER) or "UniAdmin <no-reply@uniadmin.local>"
 EMAIL_TO = os.environ.get("EMAIL_TO", EMAIL_HOST_USER)
+# Where Platform Owner alerts go (comma-separated). Active superusers' emails are added automatically.
+PLATFORM_OWNER_EMAIL = _env("PLATFORM_OWNER_EMAIL")
+# Payments at or above this amount (Rs.) also alert the Platform Owner.
+LARGE_PAYMENT_THRESHOLD = int(_env("LARGE_PAYMENT_THRESHOLD", default="50000"))
+
+# ---------------------------------------------------------------- Roles
+# Platform Owner is never self-registered. When this is True, Warden and
+# University Admin sign-ups are created inactive until the Platform Owner
+# activates them (Platform Owner > Users). Recommended for production.
+STAFF_SIGNUP_REQUIRES_APPROVAL = _env("STAFF_SIGNUP_REQUIRES_APPROVAL", default="False").lower() == "true"
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "dashboard"
+
+# Password reset links expire after this many seconds (1 hour).
+PASSWORD_RESET_TIMEOUT = 60 * 60
 
 # ---------------------------------------------------------------- Stripe (if used)
 STRIPE_PUBLIC_KEY = os.environ.get("STRIPE_PUBLIC_KEY", "")
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
+STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
 
 
 # Branding (used for page titles and the Django admin site)

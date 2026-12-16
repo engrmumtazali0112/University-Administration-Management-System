@@ -169,7 +169,7 @@
 
     <div class="profile-header">
         <div class="name">{{ student.F_Name }} {{ student.L_Name }}</div>
-        <img src="{{ student.profile_picture.url }}" alt="Profile Picture">
+        {% if student.profile_picture %}<img src="{{ student.profile_picture.url }}" alt="Profile Picture">{% else %}{% load static %}<img src="{% static 'images/default-avatar.png' %}" alt="Profile Picture">{% endif %}
     </div>
 
     <div class="section">

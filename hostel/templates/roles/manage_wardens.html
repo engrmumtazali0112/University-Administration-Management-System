@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block title %}Manage Wardens | UniAdmin{% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto">
+    <div class="mb-6">
+        <p class="text-xs font-bold uppercase tracking-wider text-indigo-600">University Administration</p>
+        <h1 class="text-2xl font-bold text-slate-800">Manage wardens</h1>
+        <p class="text-slate-500 text-sm">Assign each Warden to the residences they look after. A Warden only sees students, rooms, complaints, visitors and mess requests from their assigned hostels.</p>
+    </div>
+
+    {% include 'roles/_messages.html' %}
+
+    <div class="grid gap-4">
+        {% for w in wardens %}
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                    <div class="font-semibold text-slate-800">{{ w.user.get_full_name|default:w.user.username }}</div>
+                    <div class="text-sm text-slate-500">{{ w.user.username }} · {{ w.user.email|default:"no email" }}</div>
+                    <div class="mt-1 text-sm">
+                        {% if w.user.is_active %}<span class="text-green-700">Active</span>{% else %}<span class="text-amber-700">Inactive / waiting for approval</span>{% endif %}
+                    </div>
+                </div>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="user_id" value="{{ w.user_id }}">
+                    {% if w.user.is_active %}
+                    <button name="action" value="deactivate" class="px-3 py-1.5 rounded-lg border border-red-200 text-red-700 text-xs font-semibold hover:bg-red-50">Deactivate</button>
+                    {% else %}
+                    <button name="action" value="activate" class="px-3 py-1.5 rounded-lg bg-green-600 text-white text-xs font-semibold hover:bg-green-700">Activate</button>
+                    {% endif %}
+                </form>
+            </div>
+            <form method="post" class="mt-4">
+                {% csrf_token %}
+                <input type="hidden" name="user_id" value="{{ w.user_id }}">
+                <input type="hidden" name="action" value="assign">
+                <div class="text-sm font-medium text-slate-700 mb-2">Assigned residences</div>
+                <div class="flex flex-wrap gap-2">
+                    {% for h in hostels %}
+                    <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 text-sm cursor-pointer hover:bg-slate-50">
+                        <input type="checkbox" name="hostels" value="{{ h.Hostel_ID }}" {% if h in w.assigned_hostels.all %}checked{% endif %}>
+                        {{ h.Hostel_Name }}
+                    </label>
+                    {% empty %}
+                    <span class="text-sm text-slate-500">No hostels yet. Add one under Hostels first.</span>
+                    {% endfor %}
+                </div>
+                {% if hostels %}<button class="mt-3 px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700">Save assignments</button>{% endif %}
+            </form>
+        </div>
+        {% empty %}
+        <div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-500">
+            No Warden accounts yet. Wardens register on the sign-up page with the Warden tab, or the Platform Owner can give an existing account the Warden role.
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
