@@ -359,7 +359,14 @@ def student_dashboard(request):
     # Get all attendance records for the student for the current month
     today = timezone.now().date()
     first_day = today.replace(day=1)
-    last_day = today.replace(day=1, month=today.month + 1) - timezone.timedelta(days=1)
+    
+    # FIXED: Calculate last day of month properly
+    if today.month == 12:
+        # For December, next month is January of next year
+        last_day = today.replace(year=today.year + 1, month=1, day=1) - timezone.timedelta(days=1)
+    else:
+        # For other months, go to next month
+        last_day = today.replace(month=today.month + 1, day=1) - timezone.timedelta(days=1)
     
     attendance_records = MessAttendance.objects.filter(
         student=student,
@@ -422,7 +429,6 @@ def student_dashboard(request):
     
     # Render the student dashboard page
     return render(request, 'student_dashboard.html', context)
-
 # ===========================
 # Student Profile View Function
 # ===========================
@@ -525,6 +531,7 @@ def std_profile(request):
 def assign_hostel(request):
     # Logic to assign hostel or show a form for the student to select a hostel
     return render(request, 'assign_hostel.html')
+
 def list_hostels(request):
     # Fetch all hostel objects from the database and order by Hostel_ID
     hostels = Hostel.objects.all().order_by('Hostel_ID')
@@ -562,6 +569,7 @@ def list_hostels(request):
     }
     
     return render(request, 'hostel_management/list_hostels.html', context)
+
 def view_hostel_rooms(request, hostel_id):
     # Fetch the hostel
     hostel = get_object_or_404(Hostel, Hostel_ID=hostel_id)
@@ -770,6 +778,8 @@ def view_hostel_rooms(request, hostel_id):
     }
     
     return render(request, 'hostel_management/view_hostel_rooms.html', context)
+
+
 def add_hostel(request):
     if request.method == "POST":
         # Retrieve data from the POST request
@@ -956,35 +966,107 @@ def delete_hostel(request, hostel_id):
 # Delete Room Function
 # ===========================
 
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from django.db import IntegrityError
+from django.core.exceptions import ValidationError
+import re
+
+import re
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError
+from django.db.models import Q
+from .models import Room, Hostel  # Make sure to import your models
+
 @login_required
 def add_room(request):
     # Get hostel_id from query parameters if available
     hostel_id = request.GET.get('hostel', None)
-    hostel = None
+    selected_hostel = None
     
     if hostel_id:
-        hostel = get_object_or_404(Hostel, Hostel_ID=hostel_id)
+        try:
+            selected_hostel = get_object_or_404(Hostel, Hostel_ID=hostel_id)
+        except:
+            selected_hostel = None
     
     if request.method == 'POST':
         # Retrieve values from the form
-        room_no = request.POST.get('room_no')
-        room_type = request.POST.get('room_type')
-        floor_no = request.POST.get('floor_no')
-        location = request.POST.get('location')
-        hostel_id = request.POST.get('hostel_id')
+        room_no = request.POST.get('room_no', '').strip()
+        room_type = request.POST.get('room_type', '').strip()
+        floor_no = request.POST.get('floor_no', '').strip()
+        location = request.POST.get('location', '').strip()
+        hostel_id = request.POST.get('hostel_id', '').strip()
         
-        # Convert numeric fields to integers
-        try:
-            floor_no = int(floor_no)
-        except ValueError:
-            messages.error(request, "Invalid input. Please enter a valid integer for floor number.")
-            return redirect('add_room')
+        # Validation flags
+        validation_errors = []
+        form_data = {
+            'room_no': room_no,
+            'room_type': room_type,
+            'floor_no': floor_no,
+            'location': location,
+            'hostel_id': hostel_id
+        }
         
-        # Map room types to their capacities
+        # 1. Check if all required fields are provided
+        if not room_no:
+            validation_errors.append("Room number is required.")
+        
+        if not room_type:
+            validation_errors.append("Room type is required.")
+            
+        if not floor_no:
+            validation_errors.append("Floor number is required.")
+            
+        if not location:
+            validation_errors.append("Location is required.")
+            
+        if not hostel_id:
+            validation_errors.append("Hostel selection is required.")
+        
+        # 2. Validate room number format
+        if room_no:
+                    if not re.match(r'^[A-Za-z0-9]+$', room_no):
+                        validation_errors.append("Room number must only contain letters and numbers (no spaces or symbols).")
+                    elif room_no.isdigit() and int(room_no) > 9999:
+                        validation_errors.append("If the room number is numeric, it must be less than 5 digits.")
+                    elif len(room_no) > 10:
+                        validation_errors.append("Room number must not exceed 10 characters.")
+
+        # 3. Validate floor number
+        floor_no_int = None
+        if floor_no:
+            try:
+                floor_no_int = int(floor_no)
+                if floor_no_int < 0:
+                    validation_errors.append("Floor number cannot be negative.")
+                elif floor_no_int > 50:
+                    validation_errors.append("Floor number seems unreasonably high (max 50).")
+            except ValueError:
+                validation_errors.append("Floor number must be a valid integer.")
+        
+        # 4. Validate location
+        if location:
+            if len(location) > 100:
+                validation_errors.append("Location description is too long (max 100 characters).")
+        
+        # 5. Validate hostel exists
+        selected_hostel = None
+        if hostel_id:
+            try:
+                selected_hostel = Hostel.objects.get(Hostel_ID=hostel_id)
+            except Hostel.DoesNotExist:
+                validation_errors.append("Selected hostel does not exist.")
+        
+        # 6. Map room types to their capacities
         capacity_map = {
-            "One Seater": 1, 
-            "Two Seater": 2, 
-            "Three Seater": 3, 
+            "One Seater": 1,
+            "Two Seater": 2,
+            "Three Seater": 3,
             "Four Seater": 4,
             "Five Seater": 5,
             "Six Seater": 6,
@@ -996,46 +1078,109 @@ def add_room(request):
         
         capacity = capacity_map.get(room_type)
         if not capacity:
-            messages.error(request, "Invalid room type selected.")
-            return redirect('add_room')
+            validation_errors.append("Invalid room type selected.")
         
-        # Check if the room number already exists in the hostel
-        existing_room = Room.objects.filter(Room_No=room_no, Hostel_ID=hostel_id).first()
-        if existing_room:
-            messages.error(request, f"Room number {room_no} already exists in this hostel.")
-            return redirect('add_room')
+        # 7. Check if room number already exists in the hostel (case-insensitive)
+        if room_no and hostel_id and not validation_errors:
+            existing_room = Room.objects.filter(
+                Room_No__iexact=room_no,
+                Hostel_ID=hostel_id
+            ).first()
+            if existing_room:
+                validation_errors.append(f"Room number '{room_no}' already exists in this hostel.")
         
-        # Create new room
-        room = Room(
-            Room_No=room_no,
-            Room_Type=room_type,
-            Capacity=capacity,
-            Floor_No=floor_no,
-            Location=location,
-            Students_Alloted=0,  # Initially no students
-            Hostel_ID_id=hostel_id
-        )
+        # 8. Advanced validation: Check for reasonable room distribution per floor
+        if floor_no_int is not None and hostel_id and not validation_errors:
+            try:
+                rooms_on_floor = Room.objects.filter(
+                    Hostel_ID=hostel_id,
+                    Floor_No=floor_no_int
+                ).count()
+                if rooms_on_floor >= 50:
+                    validation_errors.append(f"Floor {floor_no_int} already has {rooms_on_floor} rooms. Consider using a different floor.")
+            except Exception:
+                pass  # Skip this validation if there's an issue
         
-        # Save the new room
-        room.save()
+        # If there are validation errors, display them and return
+        if validation_errors:
+            for error in validation_errors:
+                messages.error(request, error)
+            
+            # Get hostels for dropdown
+            hostels = Hostel.objects.all().order_by('Hostel_Name')
+            
+            context = {
+                'hostels': hostels,
+                'selected_hostel': selected_hostel,
+                'form_data': form_data
+            }
+            return render(request, 'room_management/add_room.html', context)
         
-        messages.success(request, "Room added successfully!")
-        
-        # Redirect to hostel rooms if hostel_id is provided, otherwise to room list
-        if hostel_id:
-            return redirect('view_hostel_rooms', hostel_id=hostel_id)
-        else:
-            return redirect('list_rooms')
+        # If all validations pass, create the room
+        try:
+            # Create room instance
+            room = Room(
+                Room_No=room_no,
+                Room_Type=room_type,
+                Capacity=capacity,
+                Floor_No=floor_no_int,
+                Location=location,
+                Students_Alloted=0,  # Initially no students
+                Hostel_ID=selected_hostel  # Use the hostel object, not ID
+            )
+            
+            # Save the room
+            room.save()
+            
+            messages.success(request, f"Room '{room_no}' added successfully to {selected_hostel.Hostel_Name}!")
+            
+            # Redirect to hostel rooms if hostel_id is provided, otherwise to room list
+            if hostel_id:
+                return redirect('view_hostel_rooms', hostel_id=hostel_id)
+            else:
+                return redirect('list_rooms')
+                
+        except ValidationError as e:
+            # Handle model validation errors
+            if hasattr(e, 'message_dict'):
+                for field, errors in e.message_dict.items():
+                    for error in errors:
+                        messages.error(request, f"{field.replace('_', ' ').title()}: {error}")
+            else:
+                messages.error(request, str(e))
+                
+        except IntegrityError as e:
+            # Handle database constraint violations
+            error_message = str(e).lower()
+            if 'unique' in error_message or 'duplicate' in error_message:
+                messages.error(request, f"Room number '{room_no}' already exists in this hostel.")
+            else:
+                messages.error(request, "A database error occurred. Please check your input and try again.")
+                
+        except Exception as e:
+            # Handle any other unexpected errors
+            messages.error(request, f"An unexpected error occurred: {str(e)}")
+            
+        # If there was an error during save, return to form with data
+        hostels = Hostel.objects.all().order_by('Hostel_Name')
+        context = {
+            'hostels': hostels,
+            'selected_hostel': selected_hostel,
+            'form_data': form_data
+        }
+        return render(request, 'room_management/add_room.html', context)
     
     # For GET request, fetch all hostels for dropdown
-    hostels = Hostel.objects.all()
+    hostels = Hostel.objects.all().order_by('Hostel_Name')
     
     context = {
         'hostels': hostels,
-        'selected_hostel': hostel
+        'selected_hostel': selected_hostel
     }
     
     return render(request, 'room_management/add_room.html', context)
+
+
 
 def list_rooms(request):
     # Get all rooms with their related students
@@ -1607,7 +1752,7 @@ def export_students_pdf(request):
     
     # Add title
     title_style = getSampleStyleSheet()["Title"]
-    elements.append(Paragraph("Student Report", title_style))
+    elements.append(Paragraph("University Administration Management System – Student Report", title_style))
     elements.append(Spacer(1, 12))
     
     # Add date and time
@@ -1827,7 +1972,7 @@ Balance Due: Rs{due_amount}
 Please make the payment at your earliest convenience to avoid any penalties.
 
 Thank you,
-Hostel Administration"""
+University Administration"""
         
         return render(request, 'student_management/bulk_fee_reminder.html', {
             'students': students_to_remind,

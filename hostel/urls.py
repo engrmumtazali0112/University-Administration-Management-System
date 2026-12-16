@@ -1,6 +1,9 @@
 from django.urls import path
 from . import views
-from .views import fingerprint_attendance, fingerprint_status , enroll_fingerprint 
+
+# Remove the specific imports that might cause circular imports
+# from .views import fingerprint_attendance, fingerprint_status , enroll_fingerprint
+
 urlpatterns = [
    
     # ===========================#
@@ -23,17 +26,13 @@ urlpatterns = [
     # ===========================#
     # Hostel Management URLs    #
     # ===========================#
-     # Your existing URL patterns...
     path('students/export/pdf/', views.export_students_pdf, name='export_students_pdf'),
-    # If you don't already have it, add this for the CSV export as well:
     path('students/export/csv/', views.export_students_csv, name='export_students_csv'),
-    # Hostel Management URLs
     path('hostels/add/', views.add_hostel, name='add_hostel'),
-    
     path('bulk_fee_reminder/', views.bulk_fee_reminder, name='bulk_fee_reminder'),
     path('hostels/edit/<int:hostel_id>/', views.edit_hostel, name='edit_hostel'),
     path('hostels/delete/<int:hostel_id>/', views.delete_hostel, name='delete_hostel'),
-    path('assign_hostel/', views.assign_hostel, name='assign_hostel'),  # Adjust the view name as needed
+    path('assign_hostel/', views.assign_hostel, name='assign_hostel'),
     path('hostels/<int:hostel_id>/rooms/', views.view_hostel_rooms, name='view_hostel_rooms'),
     path('hostels/', views.list_hostels, name='list_hostels'),
 
@@ -45,16 +44,12 @@ urlpatterns = [
     path('rooms/edit/<int:room_id>/', views.edit_room, name='edit_room'),
     path('rooms/delete/<int:room_id>/', views.delete_room, name='delete_room'),
 
-
     # ===========================#
     # Dashboard, Std_Profile Management URLs    #
     # ===========================#
     path('student/dashboard/', views.student_dashboard, name='student_dashboard'),
-    # Student Dashboard
     path('student/profile/', views.std_profile, name='std_profile'),
-    # Admin Dashboard
     path('dashboard/', views.dashboard, name='dashboard'),
-
 
     # ===========================#
     # Notice Board Management URLs    
@@ -67,7 +62,6 @@ urlpatterns = [
     path('notices/', views.student_notices, name='student_notices'),
     path('notice/<int:notice_id>/', views.student_view_notice, name='student_view_notice'),
 
-
     # ===========================#
     # Complaints Management URLs #
     # ===========================#
@@ -75,7 +69,6 @@ urlpatterns = [
     path('complaints/', views.list_complaints, name='list_complaints'),
     path('complaint/<int:complaint_id>/', views.view_complaint, name='view_complaint'),
 
-   
     # ===========================#
     # Visitor Management URLs
     # ===========================#
@@ -90,7 +83,7 @@ urlpatterns = [
     # Student Showcase Notice URLs
     # ===========================
     path('admin/showcase-notices/', views.admin_showcase_notices, name='admin_showcase_notices'),
-    path('search/students/', views.search_students, name='search_students'),  # Search Students for Admin
+    path('search/students/', views.search_students, name='search_students'),
     path('admin/showcase-notices/<int:notice_id>/', views.view_showcase_notice, name='view_showcase_notice'),
     path('admin/showcase-notices/<int:notice_id>/edit/', views.edit_showcase_notice, name='edit_showcase_notice'),
     path('admin/showcase-notices/<int:notice_id>/delete/', views.delete_showcase_notice, name='delete_showcase_notice'),
@@ -107,7 +100,6 @@ urlpatterns = [
     path('account-book/<int:student_id>/', views.account_book, name='account_book_with_id'),
     path('fee-management/', views.fee_management, name='fee_management'),
 
-    
     # ===========================#
     # Stripe payment Gateway routes
     # ===========================#
@@ -136,25 +128,22 @@ urlpatterns = [
     path('mess/admin/inactive/', views.inactive_memberships, name='inactive_memberships'),
     path('mess/admin/rejected/', views.rejected_applications, name='rejected_applications'),
    
-    
     path('breakfast-attendance/', views.breakfast_attendance, name='breakfast_attendance'),
     path('lunch-attendance/', views.lunch_attendance, name='lunch_attendance'),
     path('tea-break-attendance/', views.tea_break_attendance, name='tea_break_attendance'),
     path('dinner-attendance/', views.dinner_attendance, name='dinner_attendance'),
     
-    
     path('mess/bill/', views.mess_bill, name='mess_bill'),
-
     path('admin/payment-requests/', views.admin_payment_requests, name='admin_payment_requests'),
     path('admin/payment-requests/<int:request_id>/', views.process_payment_request, name='process_payment_request'),
     path('payment-request/', views.payment_request_form, name='payment_request_form'),
     path('admin/payment-requests/details/<int:request_id>/', views.payment_request_details, name='payment_request_details'),
     path('student/mess-payment-details/<int:student_id>/', views.student_mess_payment_details, name='student_mess_payment_details'),
 
-    path('fingerprint/enroll/', enroll_fingerprint, name='enroll_fingerprint'),
-    path('fingerprint/attendance/', fingerprint_attendance, name='fingerprint_attendance'),
-    path('fingerprint/status/', fingerprint_status, name='fingerprint_status'),
-
-
-
+    # ===========================#
+    # Fingerprint URLs
+    # ===========================#
+    path('fingerprint/enroll/', views.enroll_fingerprint, name='enroll_fingerprint'),
+    path('fingerprint/attendance/', views.fingerprint_attendance, name='fingerprint_attendance'),
+    path('fingerprint/status/', views.fingerprint_status, name='fingerprint_status'),
 ]

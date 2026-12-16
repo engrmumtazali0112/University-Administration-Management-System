@@ -124,3 +124,7 @@ STRIPE_PUBLISHABLE_KEY = os.getenv('STRIPE_TEST_PUBLISHABLE_KEY', 'pk_test_51REA
 STRIPE_SECRET_KEY = os.getenv('STRIPE_TEST_SECRET_KEY', 'sk_test_51REAfOP2q9gnJOlxNQowmuGOpshPNHc6W2nKlTNuByf4cu0k530W5TEEJgFr9e3ngn5F8e4m1jiSkhqSG0vOFlLd00bnSRLbCb')
 STRIPE_WEBHOOK_SECRET = os.getenv('STRIPE_WEBHOOK_SECRET', 'whsec_your_webhook_secret')  # Optional, for webhook security
 
+
+# Branding (used for page titles and the Django admin site)
+SITE_NAME = 'University Administration Management System'
+SITE_SHORT_NAME = 'UniAdmin'

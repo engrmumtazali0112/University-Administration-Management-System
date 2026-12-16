@@ -5,7 +5,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Hostel Management System{% endblock %}</title>
+    <title>{% block title %}University Administration Management System{% endblock %}</title>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/css/select2.min.css" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'css/showcase_notice.css' %}">
@@ -173,7 +173,7 @@
     <nav class="navbar">
         <a class="navbar-brand" href="{% if user.is_authenticated and user.student %}{% url 'student_dashboard' %}{% elif user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'login' %}{% endif %}">
             <i class="fas fa-building"></i>
-            HMS
+            UniAdmin
         </a>
     </nav>
 

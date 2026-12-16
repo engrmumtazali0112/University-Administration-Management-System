@@ -1,4 +1,4 @@
-# 🏢 Smart Hostel Management System
+# 🏢 University Administration Management System
 
 <div align="center">
 
@@ -19,9 +19,9 @@
 
 ## 🎯 **About The Project**
 
-> *A comprehensive web-based solution revolutionizing hostel management with cutting-edge technology*
+> *A comprehensive web-based solution revolutionizing university administration with cutting-edge technology*
 
-The **Smart Hostel Management System** is an innovative software solution designed to automate and streamline hostel operations, replacing outdated manual processes with an intelligent, user-friendly digital platform that serves administrators, staff, and students seamlessly.
+The **University Administration Management System** (UniAdmin) is an innovative software solution designed to automate and streamline hostel operations, replacing outdated manual processes with an intelligent, user-friendly digital platform that serves administrators, staff, and students seamlessly.
 
 <div align="center">
 
@@ -668,7 +668,7 @@ This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) 
 ```
 MIT License
 
-Copyright (c) 2024 Smart Hostel Management System Team
+Copyright (c) 2024 University Administration Management System Team
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -750,11 +750,11 @@ copies or substantial portions of the Software.
 <h3>⭐ If you found this project helpful, please consider giving it a star!</h3>
 
 <p>
-  <strong>Made with ❤️ by the Smart Hostel Management System Team</strong>
+  <strong>Made with ❤️ by the University Administration Management System Team</strong>
 </p>
 
 <p>
-  <em>"Transforming hostel management through innovative technology"</em>
+  <em>"Transforming university administration through innovative technology"</em>
 </p>
 
 </div>

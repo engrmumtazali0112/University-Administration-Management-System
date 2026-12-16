@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 
 {% block content %}
+
 <style>
     /* Card Styling */
     .card {
@@ -402,39 +403,49 @@
                                 Personal Information
                             </h4>
 
-                             <div class="form-group row mb-3">
+                            <div class="form-group row mb-3">
                                 <label class="col-md-3 col-form-label">Student Name:</label>
                                 <div class="col-md-9">
-                                    <input type="text" class="form-control" value="{{ request.user.student.F_Name }} {{ request.user.student.L_Name }}" readonly>
+                                    <input type="text" class="form-control" 
+                                        value="{{ request.user.student.F_Name }} {{ request.user.student.L_Name }}" 
+                                        readonly>
                                 </div>
                             </div>
                             
                             <div class="form-group row mb-3">
                                 <label class="col-md-3 col-form-label">Registration Number:</label>
                                 <div class="col-md-9">
-                                    <input type="text" class="form-control" value="{{ request.user.student.Registration_Number }}" readonly>
+                                    <input type="text" class="form-control" 
+                                        value="{{ request.user.student.Registration_Number }}" 
+                                        readonly>
                                 </div>
                             </div>
-                             <!-- Other fields (Room, Hostel) -->
-
+                            
                             <div class="form-group row mb-3">
-                                <label class="col-md-3 col-form-label">Department:</label>
+                                <label class="col-md-3 col-form-label" for="department">Department:</label>
                                 <div class="col-md-9">
-                                    <input type="text" class="form-control" value="{{ student.Department }}" readonly>
+                                    <input type="text" name="department" id="department" class="form-control" 
+                                        value="{{ request.user.student.Department }}" 
+                                        required>
                                 </div>
                             </div>
-                
+                            
                             <div class="form-group row mb-3">
                                 <label class="col-md-3 col-form-label">Hostel Name:</label>
                                 <div class="col-md-9">
-                                    <input type="text" class="form-control" value="{{ student.Hostel_ID.Hostel_Name }}" readonly>
+                                    <input type="text" class="form-control" 
+                                        value="{{ request.user.student.Hostel_ID.Hostel_Name }}" 
+                                        readonly>
                                 </div>
                             </div>
-    
+                            
                             <div class="form-group row mb-3">
                                 <label class="col-md-3 col-form-label">Room Number:</label>
                                 <div class="col-md-9">
-                                    <input type="text" class="form-control" value="{{ student.Room_ID.Room_No }}" readonly>
+                                    <input type="text" class="form-control" 
+                                        value="{{ request.user.student.Room_ID.Room_No }}" 
+                                        readonly>
+                                </div>
                             </div>
 
                             <div class="form-group row mb-3">
@@ -531,8 +542,6 @@
                         <!-- Hidden input for fingerprint data -->
                         <input type="hidden" name="fingerprint_data" id="fingerprint_data">
                     </form>
-                
-                
                 </div>
             </div>
         </div>
@@ -541,9 +550,10 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
 
-
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    console.log('Form script loaded');
+    
     // Get all required elements
     const serviceStatus = document.getElementById('service-status');
     const personalDetailsSection = document.getElementById('personal-details-section');
@@ -572,168 +582,209 @@ document.addEventListener('DOMContentLoaded', function() {
     
     let fingerprintCaptured = false;
     let capturedTemplate = null;
-    let fingerprintEnrolled = false; // This would be set from Django template
+    let fingerprintEnrolled = false;
+
+    // Debug: Check if elements exist
+    console.log('Proceed button found:', !!proceedToFingerprintBtn);
+    console.log('Personal section found:', !!personalDetailsSection);
+    console.log('Fingerprint section found:', !!fingerprintSection);
 
     // Check service status on load
     checkServiceStatus();
 
     // Set minimum date to today
     const today = new Date().toISOString().split('T')[0];
-    document.getElementById('start_date').min = today;
+    const startDateInput = document.getElementById('start_date');
+    if (startDateInput) {
+        startDateInput.min = today;
+    }
 
     // Navigation event listeners
-    proceedToFingerprintBtn.addEventListener('click', function() {
-        if (validatePersonalDetails()) {
+    if (proceedToFingerprintBtn) {
+        proceedToFingerprintBtn.addEventListener('click', function(e) {
+            console.log('Proceed to fingerprint clicked');
+            e.preventDefault();
+            if (validatePersonalDetails()) {
+                console.log('Validation passed, showing fingerprint section');
+                showSection('fingerprint');
+            } else {
+                console.log('Validation failed');
+            }
+        });
+    }
+
+    if (backToDetailsBtn) {
+        backToDetailsBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            showSection('personal');
+        });
+    }
+
+    if (proceedToSubmitBtn) {
+        proceedToSubmitBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            showSection('submit');
+        });
+    }
+
+    if (backToFingerprintBtn) {
+        backToFingerprintBtn.addEventListener('click', function(e) {
+            e.preventDefault();
             showSection('fingerprint');
-        }
-    });
-
-    backToDetailsBtn.addEventListener('click', function() {
-        showSection('personal');
-    });
-
-    proceedToSubmitBtn.addEventListener('click', function() {
-        showSection('submit');
-    });
-
-    backToFingerprintBtn.addEventListener('click', function() {
-        showSection('fingerprint');
-    });
+        });
+    }
 
     // Fingerprint scanning
-    scanFingerprintBtn.addEventListener('click', function() {
-        captureFingerprint();
-    });
+    if (scanFingerprintBtn) {
+        scanFingerprintBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            captureFingerprint();
+        });
+    }
 
-    retryScanBtn.addEventListener('click', function() {
-        resetFingerprintDisplay();
-        captureFingerprint();
-    });
+    if (retryScanBtn) {
+        retryScanBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            resetFingerprintDisplay();
+            captureFingerprint();
+        });
+    }
 
     // Form submission
-    document.getElementById('mess-application-form').addEventListener('submit', function(e) {
-        if (!fingerprintCaptured) {
-            e.preventDefault();
-            showAlert('danger', 'Please complete fingerprint scanning before submitting.');
-            return false;
-        }
-        
-        if (capturedTemplate) {
-            fingerprintDataInput.value = capturedTemplate;
-        }
-        
-        // Show loading state
-        submitApplicationBtn.disabled = true;
-        submitApplicationBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Submitting...';
-    });
+    const form = document.getElementById('mess-application-form');
+    if (form) {
+        form.addEventListener('submit', function(e) {
+            if (!fingerprintCaptured) {
+                e.preventDefault();
+                showAlert('danger', 'Please complete fingerprint scanning before submitting.');
+                return false;
+            }
+            if (capturedTemplate) {
+                fingerprintDataInput.value = capturedTemplate;
+            }
+            // Show loading state
+            if (submitApplicationBtn) {
+                submitApplicationBtn.disabled = true;
+                submitApplicationBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Submitting...';
+            }
+        });
+    }
 
     // Date validation
-    document.getElementById('start_date').addEventListener('change', function() {
-        const startDate = new Date(this.value);
-        const endDateInput = document.getElementById('end_date');
-        const nextDay = new Date(startDate);
-        nextDay.setDate(nextDay.getDate() + 1);
-        endDateInput.min = nextDay.toISOString().split('T')[0];
-        
-        if (endDateInput.value && new Date(endDateInput.value) <= startDate) {
-            endDateInput.value = '';
-        }
-    });
+    if (startDateInput) {
+        startDateInput.addEventListener('change', function() {
+            const startDate = new Date(this.value);
+            const endDateInput = document.getElementById('end_date');
+            if (endDateInput) {
+                const nextDay = new Date(startDate);
+                nextDay.setDate(nextDay.getDate() + 1);
+                endDateInput.min = nextDay.toISOString().split('T')[0];
+                if (endDateInput.value && new Date(endDateInput.value) <= startDate) {
+                    endDateInput.value = '';
+                }
+            }
+        });
+    }
 
     function checkServiceStatus() {
-        // Simulate service check - replace with actual endpoint
         fetch('/check-flask-service-status/')
             .then(response => response.json())
             .then(data => {
-                const statusElement = serviceStatus;
-                const indicator = statusElement.querySelector('.status-indicator');
-                const text = statusElement.querySelector('span:last-child');
-                
-                if (data.success) {
-                    statusElement.className = 'service-status online';
-                    indicator.className = 'status-indicator online';
-                    text.textContent = 'Fingerprint service is online - ' + data.message;
-                } else {
-                    statusElement.className = 'service-status offline';
-                    indicator.className = 'status-indicator offline';
-                    text.textContent = 'Service offline: ' + data.message;
+                if (serviceStatus) {
+                    const indicator = serviceStatus.querySelector('.status-indicator');
+                    const text = serviceStatus.querySelector('span:last-child');
+                    if (data.success) {
+                        serviceStatus.className = 'service-status online';
+                        if (indicator) indicator.className = 'status-indicator online';
+                        if (text) text.textContent = 'Fingerprint service is online - ' + data.message;
+                    } else {
+                        serviceStatus.className = 'service-status offline';
+                        if (indicator) indicator.className = 'status-indicator offline';
+                        if (text) text.textContent = 'Service offline: ' + data.message;
+                    }
                 }
             })
             .catch(error => {
                 console.error('Service status check error:', error);
-                const statusElement = serviceStatus;
-                const indicator = statusElement.querySelector('.status-indicator');
-                const text = statusElement.querySelector('span:last-child');
-                
-                statusElement.className = 'service-status offline';
-                indicator.className = 'status-indicator offline';
-                text.textContent = 'Unable to connect to fingerprint service';
+                if (serviceStatus) {
+                    const indicator = serviceStatus.querySelector('.status-indicator');
+                    const text = serviceStatus.querySelector('span:last-child');
+                    serviceStatus.className = 'service-status offline';
+                    if (indicator) indicator.className = 'status-indicator offline';
+                    if (text) text.textContent = 'Unable to connect to fingerprint service';
+                }
             });
     }
 
     function showSection(section) {
-        // Hide all sections
+        console.log('Showing section:', section);
         document.querySelectorAll('.form-section').forEach(sec => {
             sec.classList.remove('active');
         });
 
         // Reset step classes
-        step1.classList.remove('active', 'completed');
-        step2.classList.remove('active', 'completed');
-        step3.classList.remove('active', 'completed');
+        if (step1) step1.classList.remove('active', 'completed');
+        if (step2) step2.classList.remove('active', 'completed');
+        if (step3) step3.classList.remove('active', 'completed');
 
         // Show appropriate section and update steps
         switch (section) {
             case 'personal':
-                personalDetailsSection.classList.add('active');
-                step1.classList.add('active');
+                if (personalDetailsSection) personalDetailsSection.classList.add('active');
+                if (step1) step1.classList.add('active');
                 break;
             case 'fingerprint':
-                fingerprintSection.classList.add('active');
-                step1.classList.add('completed');
-                step2.classList.add('active');
+                if (fingerprintSection) fingerprintSection.classList.add('active');
+                if (step1) step1.classList.add('completed');
+                if (step2) step2.classList.add('active');
                 updateFingerprintInfo();
                 break;
             case 'submit':
-                submitSection.classList.add('active');
-                step1.classList.add('completed');
-                step2.classList.add('completed');
-                step3.classList.add('active');
+                if (submitSection) submitSection.classList.add('active');
+                if (step1) step1.classList.add('completed');
+                if (step2) step2.classList.add('completed');
+                if (step3) step3.classList.add('active');
                 updateApplicationSummary();
                 break;
         }
     }
 
     function updateFingerprintInfo() {
-        if (fingerprintEnrolled) {
-            fingerprintInfo.className = 'alert alert-info';
-            fingerprintInfoText.textContent = 'You have already enrolled your fingerprint. Please scan to verify.';
-        } else {
-            fingerprintInfo.className = 'alert alert-warning';
-            fingerprintInfoText.textContent = 'Fingerprint enrollment required. Please scan your fingerprint to register.';
+        if (fingerprintInfo && fingerprintInfoText) {
+            if (fingerprintEnrolled) {
+                fingerprintInfo.className = 'alert alert-info';
+                fingerprintInfoText.textContent = 'You have already enrolled your fingerprint. Please scan to verify.';
+            } else {
+                fingerprintInfo.className = 'alert alert-warning';
+                fingerprintInfoText.textContent = 'Fingerprint enrollment required. Please scan your fingerprint to register.';
+            }
         }
     }
 
     function validatePersonalDetails() {
-        const startDate = document.getElementById('start_date').value;
-        const endDate = document.getElementById('end_date').value;
-        const department = document.getElementById('department').value.trim();
+        console.log('Validating personal details');
+        const startDate = document.getElementById('start_date')?.value;
+        const endDate = document.getElementById('end_date')?.value;
+        const department = document.getElementById('department')?.value?.trim();
 
         if (!department) {
             showAlert('danger', 'Please enter your department.');
-            document.getElementById('department').focus();
+            const deptField = document.getElementById('department');
+            if (deptField) deptField.focus();
             return false;
         }
 
         if (!startDate) {
             showAlert('danger', 'Please select a start date.');
-            document.getElementById('start_date').focus();
+            const startField = document.getElementById('start_date');
+            if (startField) startField.focus();
             return false;
         }
 
         if (!endDate) {
             showAlert('danger', 'Please select an end date.');
-            document.getElementById('end_date').focus();
+            const endField = document.getElementById('end_date');
+            if (endField) endField.focus();
             return false;
         }
 
@@ -744,13 +795,15 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (start < today) {
             showAlert('danger', 'Start date cannot be in the past.');
-            document.getElementById('start_date').focus();
+            const startField = document.getElementById('start_date');
+            if (startField) startField.focus();
             return false;
         }
 
         if (end <= start) {
             showAlert('danger', 'End date must be after start date.');
-            document.getElementById('end_date').focus();
+            const endField = document.getElementById('end_date');
+            if (endField) endField.focus();
             return false;
         }
 
@@ -758,120 +811,248 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function captureFingerprint() {
-        // Disable scan button and show scanning state
+        if (!scanFingerprintBtn) return;
         scanFingerprintBtn.disabled = true;
-        retryScanBtn.style.display = 'none';
-        proceedToSubmitBtn.style.display = 'none';
-        
-        fingerprintDisplay.className = 'scanning';
-        fingerprintDisplay.innerHTML = `
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Loading...</span>
-            </div>
-            <div class="mt-2">Scanning...</div>
-        `;
-        fingerprintStatus.textContent = 'Please place your finger on the scanner and hold steady...';
+        if (retryScanBtn) retryScanBtn.style.display = 'none';
+        if (proceedToSubmitBtn) proceedToSubmitBtn.style.display = 'none';
 
-        // Simulate fingerprint capture - replace with actual API call
-        setTimeout(() => {
-            // Simulate success for demo
-            const success = Math.random() > 0.3; // 70% success rate for demo
-            
-            scanFingerprintBtn.disabled = false;
-            
-            if (success) {
-                // Successful capture
-                fingerprintDisplay.className = 'scanned text-success';
-                fingerprintDisplay.innerHTML = `
-                    <i class="fas fa-check-circle fa-4x mb-2"></i>
-                    <div>Fingerprint Captured!</div>
-                `;
-                fingerprintStatus.textContent = 'Fingerprint captured successfully!';
-                
-                capturedTemplate = 'demo_template_' + Date.now(); // Demo template
-                fingerprintCaptured = true;
-                
-                proceedToSubmitBtn.style.display = 'inline-block';
-                retryScanBtn.style.display = 'none';
+        if (fingerprintDisplay) {
+            fingerprintDisplay.className = 'scanning';
+            fingerprintDisplay.innerHTML = `
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <div class="mt-2">Scanning...</div>
+            `;
+        }
+
+        if (fingerprintStatus) {
+            fingerprintStatus.textContent = 'Scanning in progress...';
+        }
+
+        fetch('/capture-fingerprint/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            },
+            body: JSON.stringify({
+                'action': fingerprintEnrolled ? 'verify' : 'enroll'
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                handleFingerprintSuccess(data);
             } else {
-                // Failed capture
-                fingerprintDisplay.className = 'error text-danger';
-                fingerprintDisplay.innerHTML = `
-                    <i class="fas fa-exclamation-triangle fa-3x mb-2"></i>
-                    <div>Scan Failed</div>
-                `;
-                fingerprintStatus.textContent = 'Failed to capture fingerprint. Please try again.';
-                
-                retryScanBtn.style.display = 'inline-block';
+                handleFingerprintError(data.message || 'Fingerprint capture failed');
             }
-        }, 3000); // 3 second simulation
+        })
+        .catch(error => {
+            console.error('Fingerprint capture error:', error);
+            handleFingerprintError('Connection error. Please try again.');
+        });
+    }
+
+    function handleFingerprintSuccess(data) {
+        fingerprintCaptured = true;
+        capturedTemplate = data.template || 'fingerprint_template_data';
+
+        if (fingerprintDisplay) {
+            fingerprintDisplay.className = 'scanned';
+            fingerprintDisplay.innerHTML = `
+                <i class="fas fa-check-circle fa-3x mb-2 text-success"></i>
+                <div>Scan Successful</div>
+            `;
+        }
+
+        if (fingerprintStatus) {
+            fingerprintStatus.textContent = 'Fingerprint captured successfully!';
+            fingerprintStatus.style.color = '#28a745';
+        }
+
+        if (proceedToSubmitBtn) {
+            proceedToSubmitBtn.style.display = 'inline-block';
+        }
+        if (scanFingerprintBtn) {
+            scanFingerprintBtn.disabled = false;
+            scanFingerprintBtn.innerHTML = '<i class="fas fa-fingerprint me-2"></i>Scan Again';
+        }
+
+        showAlert('success', 'Fingerprint captured successfully! You can now proceed to submit your application.');
+    }
+
+    function handleFingerprintError(message) {
+        if (fingerprintDisplay) {
+            fingerprintDisplay.className = 'error';
+            fingerprintDisplay.innerHTML = `
+                <i class="fas fa-times-circle fa-3x mb-2 text-danger"></i>
+                <div>Scan Failed</div>
+            `;
+        }
+
+        if (fingerprintStatus) {
+            fingerprintStatus.textContent = message;
+            fingerprintStatus.style.color = '#dc3545';
+        }
+
+        if (retryScanBtn) {
+            retryScanBtn.style.display = 'inline-block';
+        }
+        if (scanFingerprintBtn) {
+            scanFingerprintBtn.disabled = false;
+        }
+
+        showAlert('danger', message);
     }
 
     function resetFingerprintDisplay() {
-        fingerprintDisplay.className = '';
-        fingerprintDisplay.innerHTML = `
-            <i class="fas fa-fingerprint fa-3x mb-2"></i>
-            <div>Ready to Scan</div>
-        `;
-        fingerprintStatus.textContent = 'Place your finger on the scanner';
+        if (fingerprintDisplay) {
+            fingerprintDisplay.className = '';
+            fingerprintDisplay.innerHTML = `
+                <i class="fas fa-fingerprint fa-3x mb-2"></i>
+                <div>Ready to Scan</div>
+            `;
+        }
+
+        if (fingerprintStatus) {
+            fingerprintStatus.textContent = 'Place your finger on the scanner';
+            fingerprintStatus.style.color = '';
+        }
+
+        if (retryScanBtn) retryScanBtn.style.display = 'none';
+        if (proceedToSubmitBtn) proceedToSubmitBtn.style.display = 'none';
+
+        if (scanFingerprintBtn) {
+            scanFingerprintBtn.innerHTML = '<i class="fas fa-fingerprint me-2"></i>Start Fingerprint Scan';
+        }
+
         fingerprintCaptured = false;
         capturedTemplate = null;
-        proceedToSubmitBtn.style.display = 'none';
-        retryScanBtn.style.display = 'none';
     }
 
     function updateApplicationSummary() {
-        const startDate = document.getElementById('start_date').value;
-        const endDate = document.getElementById('end_date').value;
-        const department = document.getElementById('department').value;
-        
         const summaryContent = document.getElementById('summary-content');
+        if (!summaryContent) return;
+
+        const studentName = document.querySelector('input[value*="F_Name"]')?.value || 'N/A';
+        const regNumber = document.querySelector('input[value*="Registration_Number"]')?.value || 'N/A';
+        const department = document.getElementById('department')?.value || 'N/A';
+        const hostelName = document.querySelector('input[value*="Hostel_Name"]')?.value || 'N/A';
+        const roomNumber = document.querySelector('input[value*="Room_No"]')?.value || 'N/A';
+        const startDate = document.getElementById('start_date')?.value || 'N/A';
+        const endDate = document.getElementById('end_date')?.value || 'N/A';
+
+        const startDateFormatted = startDate !== 'N/A' ? new Date(startDate).toLocaleDateString() : 'N/A';
+        const endDateFormatted = endDate !== 'N/A' ? new Date(endDate).toLocaleDateString() : 'N/A';
+
         summaryContent.innerHTML = `
             <div class="row">
                 <div class="col-md-6">
-                    <strong>Start Date:</strong> ${new Date(startDate).toLocaleDateString()}
+                    <p><strong>Student Name:</strong> ${studentName}</p>
+                    <p><strong>Registration Number:</strong> ${regNumber}</p>
+                    <p><strong>Department:</strong> ${department}</p>
+                    <p><strong>Hostel:</strong> ${hostelName}</p>
                 </div>
                 <div class="col-md-6">
-                    <strong>End Date:</strong> ${new Date(endDate).toLocaleDateString()}
-                </div>
-            </div>
-            <div class="row mt-2">
-                <div class="col-md-6">
-                    <strong>Department:</strong> ${department}
-                </div>
-                <div class="col-md-6">
-                    <strong>Fingerprint:</strong> ${fingerprintCaptured ? 'Captured ✓' : 'Not captured'}
+                    <p><strong>Room Number:</strong> ${roomNumber}</p>
+                    <p><strong>Start Date:</strong> ${startDateFormatted}</p>
+                    <p><strong>End Date:</strong> ${endDateFormatted}</p>
+                    <p><strong>Fingerprint:</strong> <span class="text-success"><i class="fas fa-check-circle"></i> Captured</span></p>
                 </div>
             </div>
         `;
     }
 
     function showAlert(type, message) {
+        if (!alertContainer) return;
+        alertContainer.innerHTML = '';
         const alertDiv = document.createElement('div');
-        alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
-        alertDiv.setAttribute('role', 'alert');
-        
-        let iconClass = 'fas fa-info-circle';
-        if (type === 'danger') iconClass = 'fas fa-exclamation-triangle';
-        else if (type === 'success') iconClass = 'fas fa-check-circle';
-        
+        alertDiv.className = alert alert-${type} alert-dismissible fade show;
         alertDiv.innerHTML = `
-            <i class="${iconClass} me-2"></i>
+            <i class="fas fa-${getAlertIcon(type)} me-2"></i>
             ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         `;
-        
         alertContainer.appendChild(alertDiv);
-        
-        // Auto-remove after 5 seconds
-        setTimeout(() => {
-            if (alertDiv.parentNode) {
-                alertDiv.remove();
-            }
-        }, 5000);
+
+        if (type === 'success') {
+            setTimeout(() => {
+                const alert = alertContainer.querySelector('.alert');
+                if (alert) {
+                    const bsAlert = new bootstrap.Alert(alert);
+                    bsAlert.close();
+                }
+            }, 5000);
+        }
+        alertContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
+
+    function getAlertIcon(type) {
+        const icons = {
+            'success': 'check-circle',
+            'danger': 'exclamation-triangle',
+            'warning': 'exclamation-circle',
+            'info': 'info-circle'
+        };
+        return icons[type] || 'info-circle';
+    }
+
+    function initializeFormValidation() {
+        const form = document.getElementById('mess-application-form');
+        if (!form) return;
+        const inputs = form.querySelectorAll('input[required]');
+        inputs.forEach(input => {
+            input.addEventListener('blur', function() {
+                validateField(this);
+            });
+            input.addEventListener('input', function() {
+                if (this.classList.contains('is-invalid')) {
+                    validateField(this);
+                }
+            });
+        });
+    }
+
+    function validateField(field) {
+        const isValid = field.checkValidity();
+        if (isValid) {
+            field.classList.remove('is-invalid');
+            field.classList.add('is-valid');
+        } else {
+            field.classList.remove('is-valid');
+            field.classList.add('is-invalid');
+        }
+        return isValid;
+    }
+
+    function checkFingerprintEnrollment() {
+        fetch('/check-fingerprint-enrollment/', {
+            method: 'GET',
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            fingerprintEnrolled = data.enrolled || false;
+            updateFingerprintInfo();
+        })
+        .catch(error => {
+            console.error('Error checking fingerprint enrollment:', error);
+            fingerprintEnrolled = false;
+        });
+    }
+
+    function initializeApp() {
+        console.log('Initializing mess application form...');
+        initializeFormValidation();
+        checkFingerprintEnrollment();
+        setInterval(checkServiceStatus, 30000);
+    }
+
+    initializeApp();
 });
 </script>
 
-
-{% endblock %}
+{% endblock content %}

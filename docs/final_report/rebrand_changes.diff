@@ -1,0 +1,113 @@
+diff -r -U0 orig/README.md new/README.md
+--- orig/README.md	2026-12-15 11:49:15.686680667 +0000
++++ new/README.md	2026-12-15 11:49:34.287928097 +0000
+@@ -1 +1 @@
+-# 🏢 Smart Hostel Management System
++# 🏢 University Administration Management System
+@@ -22 +22 @@
+-> *A comprehensive web-based solution revolutionizing hostel management with cutting-edge technology*
++> *A comprehensive web-based solution revolutionizing university administration with cutting-edge technology*
+@@ -24 +24 @@
+-The **Smart Hostel Management System** is an innovative software solution designed to automate and streamline hostel operations, replacing outdated manual processes with an intelligent, user-friendly digital platform that serves administrators, staff, and students seamlessly.
++The **University Administration Management System** (UniAdmin) is an innovative software solution designed to automate and streamline hostel operations, replacing outdated manual processes with an intelligent, user-friendly digital platform that serves administrators, staff, and students seamlessly.
+@@ -671 +671 @@
+-Copyright (c) 2024 Smart Hostel Management System Team
++Copyright (c) 2024 University Administration Management System Team
+@@ -753 +753 @@
+-  <strong>Made with ❤️ by the Smart Hostel Management System Team</strong>
++  <strong>Made with ❤️ by the University Administration Management System Team</strong>
+@@ -757 +757 @@
+-  <em>"Transforming hostel management through innovative technology"</em>
++  <em>"Transforming university administration through innovative technology"</em>
+diff -r -U0 orig/docs/API_REFERENCE.md new/docs/API_REFERENCE.md
+--- orig/docs/API_REFERENCE.md	2026-12-15 11:49:15.694178024 +0000
++++ new/docs/API_REFERENCE.md	2026-12-15 11:49:34.288679067 +0000
+@@ -3 +3 @@
+-This page lists every route the Smart Hostel Management System exposes: what it does, who can call it, which
++This page lists every route the University Administration Management System exposes: what it does, who can call it, which
+diff -r -U0 orig/docs/ARCHITECTURE.md new/docs/ARCHITECTURE.md
+--- orig/docs/ARCHITECTURE.md	2026-12-15 11:49:15.701451903 +0000
++++ new/docs/ARCHITECTURE.md	2026-12-15 11:49:34.289023733 +0000
+@@ -3 +3 @@
+-This document describes how the Smart Hostel Management System is put together: components, folder structure,
++This document describes how the University Administration Management System is put together: components, folder structure,
+diff -r -U0 orig/docs/DEPLOYMENT.md new/docs/DEPLOYMENT.md
+--- orig/docs/DEPLOYMENT.md	2026-12-15 11:49:15.708988255 +0000
++++ new/docs/DEPLOYMENT.md	2026-12-15 11:49:34.289208583 +0000
+@@ -3 +3 @@
+-How to run the Smart Hostel Management System on a developer machine, what "build" means for this project, and
++How to run the University Administration Management System on a developer machine, what "build" means for this project, and
+@@ -300 +300 @@
+-Description=Smart Hostel Management System (Gunicorn)
++Description=University Administration Management System (Gunicorn)
+diff -r -U0 orig/docs/README.md new/docs/README.md
+--- orig/docs/README.md	2026-12-15 11:49:15.716437111 +0000
++++ new/docs/README.md	2026-12-15 11:49:34.288450868 +0000
+@@ -1 +1 @@
+-# Smart Hostel Management System (HMS) — Documentation
++# University Administration Management System (UniAdmin) — Documentation
+@@ -31 +31 @@
+-The **Smart Hostel Management System** replaces paper registers and spreadsheets in a university hostel with a
++The **University Administration Management System** replaces paper registers and spreadsheets in a university hostel with a
+diff -r -U0 orig/docs/USER_GUIDE.md new/docs/USER_GUIDE.md
+--- orig/docs/USER_GUIDE.md	2026-12-15 11:49:15.723303777 +0000
++++ new/docs/USER_GUIDE.md	2026-12-15 11:49:34.289628131 +0000
+@@ -3 +3 @@
+-Step-by-step instructions for everyone who uses the Smart Hostel Management System.
++Step-by-step instructions for everyone who uses the University Administration Management System.
+@@ -22 +22 @@
+-1. Open the site (for a local install: `http://127.0.0.1:8000/`). You are redirected to **HMS Portal Login**.
++1. Open the site (for a local install: `http://127.0.0.1:8000/`). You are redirected to **University Admin Portal Login**.
+diff -r -U0 orig/hostel/admin.py new/hostel/admin.py
+--- orig/hostel/admin.py	2026-12-15 11:49:15.760650791 +0000
++++ new/hostel/admin.py	2026-12-15 11:49:34.287545209 +0000
+@@ -179,0 +180,8 @@
++
++# ==========================
++# Admin site branding
++# ==========================
++from django.conf import settings as _settings
++admin.site.site_header = getattr(_settings, 'SITE_NAME', 'University Administration Management System')
++admin.site.site_title = getattr(_settings, 'SITE_SHORT_NAME', 'UniAdmin') + ' Admin'
++admin.site.index_title = 'Administration'
+diff -r -U0 orig/hostel/templates/base.html new/hostel/templates/base.html
+--- orig/hostel/templates/base.html	2026-12-15 11:49:15.730493118 +0000
++++ new/hostel/templates/base.html	2026-12-15 11:49:54.487218366 +0000
+@@ -8 +8 @@
+-    <title>{% block title %}Hostel Management System{% endblock %}</title>
++    <title>{% block title %}University Administration Management System{% endblock %}</title>
+@@ -176 +176 @@
+-            HMS
++            UniAdmin
+diff -r -U0 orig/hostel/templates/user_auth/login.html new/hostel/templates/user_auth/login.html
+--- orig/hostel/templates/user_auth/login.html	2026-12-15 11:49:15.737462510 +0000
++++ new/hostel/templates/user_auth/login.html	2026-12-15 11:49:34.285445087 +0000
+@@ -6 +6 @@
+-    <title>Login - HMS Portal</title>
++    <title>Login - UniAdmin Portal</title>
+@@ -117 +117 @@
+-                        <h2>HMS Portal Login</h2>
++                        <h2>University Admin Portal Login</h2>
+diff -r -U0 orig/hostel/templates/user_auth/register.html new/hostel/templates/user_auth/register.html
+--- orig/hostel/templates/user_auth/register.html	2026-12-15 11:49:15.746560319 +0000
++++ new/hostel/templates/user_auth/register.html	2026-12-15 11:49:34.285560409 +0000
+@@ -6 +6 @@
+-    <title>Register - Academic Portal</title>
++    <title>Register - UniAdmin Portal</title>
+diff -r -U0 orig/hostel/views.py new/hostel/views.py
+--- orig/hostel/views.py	2026-12-15 11:49:15.753372101 +0000
++++ new/hostel/views.py	2026-12-15 11:49:34.285779273 +0000
+@@ -1755 +1755 @@
+-    elements.append(Paragraph("Student Report", title_style))
++    elements.append(Paragraph("University Administration Management System – Student Report", title_style))
+@@ -1975 +1975 @@
+-Hostel Administration"""
++University Administration"""
+diff -r -U0 orig/hostel_management_system/settings.py new/hostel_management_system/settings.py
+--- orig/hostel_management_system/settings.py	2026-12-15 11:49:15.768954124 +0000
++++ new/hostel_management_system/settings.py	2026-12-15 11:49:34.287369266 +0000
+@@ -126,0 +127,4 @@
++
++# Branding (used for page titles and the Django admin site)
++SITE_NAME = 'University Administration Management System'
++SITE_SHORT_NAME = 'UniAdmin'

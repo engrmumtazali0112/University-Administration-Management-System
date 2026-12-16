@@ -177,3 +177,11 @@ class StudentShowcaseNoticeAdmin(admin.ModelAdmin):
 
 admin.site.register(ShowcaseNotice, ShowcaseNoticeAdmin)
 admin.site.register(StudentShowcaseNotice, StudentShowcaseNoticeAdmin)
+
+# ==========================
+# Admin site branding
+# ==========================
+from django.conf import settings as _settings
+admin.site.site_header = getattr(_settings, 'SITE_NAME', 'University Administration Management System')
+admin.site.site_title = getattr(_settings, 'SITE_SHORT_NAME', 'UniAdmin') + ' Admin'
+admin.site.index_title = 'Administration'
