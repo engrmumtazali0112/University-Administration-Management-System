@@ -258,7 +258,7 @@
 
         <!-- Back Button and Actions -->
         <div class="action-buttons">
-            {% if user.is_staff or user.is_superuser %}
+            {% if is_management_role %}
             <a href="{% url 'fee_management' %}" class="btn-back">
                 <i class="fas fa-arrow-left"></i> Back to Fee Management
             </a>

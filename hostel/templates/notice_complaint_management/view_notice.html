@@ -66,7 +66,7 @@
                     <a href="{% url 'list_of_notices' %}" class="btn btn-secondary btn-action">
                         <i class="fas fa-arrow-left mr-1"></i> Back
                     </a>
-                    {% if user.is_staff %}
+                    {% if is_staff_role %}
                     <div class="float-right">
                         <a href="{% url 'edit_notice' notice.Notice_ID %}" class="btn btn-primary btn-action">
                             <i class="fas fa-edit mr-1"></i> Edit

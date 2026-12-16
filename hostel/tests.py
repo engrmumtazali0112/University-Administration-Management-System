@@ -1,3 +1,383 @@
-from django.test import TestCase
+"""
+Role-based access control and email notification tests.
 
-# Create your tests here.
+Run with:  python manage.py test hostel
+They use a throwaway test database; your db.sqlite3 is never touched.
+"""
+from django.contrib.auth.models import User
+from django.core import mail
+from django.test import TestCase, override_settings
+from django.urls import URLPattern, get_resolver, reverse
+
+from hostel import roles
+from hostel.models import (
+    Admin, AuditLog, Complaint, Hostel, MessMembership, NotificationLog, Profile, Room, Student,
+    Visitor, VisitorRequest,
+)
+
+PASSWORD = 'Str0ng-pass-123'
+
+
+def make_hostel(name):
+    return Hostel.objects.create(Hostel_Name=name, No_Of_Students=300, No_Of_Rooms=1, One_Seater_Rooms=1)
+
+
+def make_user(username, role, email=None, **extra):
+    user = User.objects.create_user(username=username, password=PASSWORD,
+                                    email=email or f'{username}@example.com', **extra)
+    if role:
+        roles.set_user_role(user, role)
+    return user
+
+
+def make_student(username, hostel, room, reg):
+    user = User.objects.create_user(username=username, password=PASSWORD, email=f'{username}@example.com',
+                                    first_name=username.title())
+    student = Student.objects.create(
+        user=user, F_Name=username.title(), L_Name='Test', Registration_Number=reg, Contact_Info='0300',
+        Address='Campus', Department='CS', FatherName='Father', Hostel_ID=hostel, Room_ID=room,
+    )
+    roles.set_user_role(user, roles.STUDENT)
+    return student
+
+
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+                   PLATFORM_OWNER_EMAIL='owner-alerts@example.com',
+                   STAFF_SIGNUP_REQUIRES_APPROVAL=False)
+class RoleTestBase(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.hostel_a = make_hostel('Hostel A')
+        cls.hostel_b = make_hostel('Hostel B')
+        cls.room_a = Room.objects.create(Room_Type='One Seater', Capacity=1, Location='A', Room_No='A-1',
+                                         Floor_No=1, Hostel_ID=cls.hostel_a)
+        cls.room_b = Room.objects.create(Room_Type='One Seater', Capacity=1, Location='B', Room_No='B-1',
+                                         Floor_No=1, Hostel_ID=cls.hostel_b)
+        cls.owner = make_user('owner', roles.PLATFORM_OWNER)
+        cls.uni_admin = make_user('uniadmin', roles.UNIVERSITY_ADMIN)
+        Admin.objects.create(Name='uniadmin', Email='uniadmin@example.com', Contact_Information='x',
+                             Admin_Role='University Admin')
+        cls.warden = make_user('warden', roles.WARDEN)
+        Profile.objects.get(user=cls.warden).assigned_hostels.add(cls.hostel_a)
+        cls.student_a = make_student('alice', cls.hostel_a, cls.room_a, 'REG-A')
+        cls.student_b = make_student('bob', cls.hostel_b, cls.room_b, 'REG-B')
+
+    def login_as(self, user):
+        self.client.force_login(user)
+
+
+class RoleResolutionTests(RoleTestBase):
+    def test_roles_are_resolved(self):
+        self.assertEqual(roles.get_user_role(User.objects.get(pk=self.owner.pk)), roles.PLATFORM_OWNER)
+        self.assertEqual(roles.get_user_role(User.objects.get(pk=self.uni_admin.pk)), roles.UNIVERSITY_ADMIN)
+        self.assertEqual(roles.get_user_role(User.objects.get(pk=self.warden.pk)), roles.WARDEN)
+        self.assertEqual(roles.get_user_role(User.objects.get(pk=self.student_a.user.pk)), roles.STUDENT)
+
+    def test_django_flags_follow_role(self):
+        self.assertTrue(self.owner.is_superuser and self.owner.is_staff)
+        self.assertTrue(self.uni_admin.is_staff and not self.uni_admin.is_superuser)
+        self.assertFalse(self.warden.is_staff or self.warden.is_superuser)
+
+    def test_legacy_account_without_profile_role(self):
+        legacy_staff = User.objects.create_user('legacy', password=PASSWORD, is_staff=True)
+        self.assertEqual(roles.get_user_role(legacy_staff), roles.UNIVERSITY_ADMIN)
+
+    def test_stored_owner_role_without_superuser_is_not_trusted(self):
+        user = make_user('fake_owner', roles.WARDEN)
+        Profile.objects.filter(user=user).update(role=roles.PLATFORM_OWNER)
+        self.assertNotEqual(roles.get_user_role(User.objects.get(pk=user.pk)), roles.PLATFORM_OWNER)
+
+
+class LoginTests(RoleTestBase):
+    def post_login(self, username, tab):
+        return self.client.post(reverse('login'), {'username': username, 'password': PASSWORD, 'login_type': tab})
+
+    def test_each_role_lands_on_its_dashboard(self):
+        cases = [
+            ('owner', 'platform_owner', 'platform_owner_dashboard'),
+            ('uniadmin', 'university_admin', 'university_admin_dashboard'),
+            ('warden', 'warden', 'warden_dashboard'),
+            ('alice', 'student', 'student_dashboard'),
+        ]
+        for username, tab, url_name in cases:
+            with self.subTest(username=username):
+                response = self.post_login(username, tab)
+                self.assertRedirects(response, reverse(url_name), fetch_redirect_response=False)
+                self.assertEqual(self.client.get(reverse(url_name)).status_code, 200)
+                self.client.logout()
+
+    def test_wrong_tab_gives_precise_message(self):
+        response = self.post_login('warden', 'student')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'This account is registered as Warden. Please select the Warden tab.')
+        self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertTrue(AuditLog.objects.filter(action='login_wrong_role').exists())
+
+    def test_student_on_admin_tab(self):
+        response = self.post_login('alice', 'university_admin')
+        self.assertContains(response, 'This account is registered as Student. Please select the Student tab.')
+
+    def test_old_tab_values_still_work(self):
+        self.assertRedirects(self.post_login('alice', 'user'), reverse('student_dashboard'), fetch_redirect_response=False)
+        self.client.logout()
+        self.assertRedirects(self.post_login('uniadmin', 'admin'), reverse('university_admin_dashboard'),
+                             fetch_redirect_response=False)
+
+    def test_bad_password(self):
+        response = self.client.post(reverse('login'), {'username': 'alice', 'password': 'nope', 'login_type': 'student'})
+        self.assertContains(response, 'Invalid username or password.')
+
+    def test_dashboard_url_sends_user_to_own_dashboard(self):
+        self.login_as(self.warden)
+        self.assertRedirects(self.client.get(reverse('dashboard')), reverse('warden_dashboard'))
+
+    def test_login_page_shows_four_roles(self):
+        response = self.client.get(reverse('login'))
+        for label in ('Student', 'Warden', 'University Admin', 'Platform Owner', 'Authorized only'):
+            self.assertContains(response, label)
+
+
+class AccessMatrixTests(RoleTestBase):
+    def assertStatus(self, user, url, expected):
+        self.client.force_login(user)
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, expected, f"{user.username} GET {url}")
+        self.client.logout()
+
+    def test_anonymous_is_sent_to_login(self):
+        for name in ('list_students', 'platform_owner_dashboard', 'student_dashboard', 'warden_dashboard'):
+            response = self.client.get(reverse(name))
+            self.assertEqual(response.status_code, 302)
+            self.assertTrue(response['Location'].startswith(reverse('login')))
+
+    def test_student_cannot_open_staff_pages(self):
+        for name in ('list_students', 'list_hostels', 'list_rooms', 'add_student', 'fee_management',
+                     'platform_owner_dashboard', 'platform_owner_users', 'university_admin_dashboard',
+                     'warden_dashboard', 'manage_wardens', 'list_complaints', 'admin_manage_visitor_requests',
+                     'mess_request', 'admin_payment_requests', 'export_students_csv'):
+            with self.subTest(name=name):
+                self.assertStatus(self.student_a.user, reverse(name), 403)
+        self.assertStatus(self.student_a.user, reverse('view_student', args=[self.student_b.pk]), 403)
+        self.assertStatus(self.student_a.user, reverse('delete_student', args=[self.student_b.pk]), 403)
+
+    def test_warden_limits(self):
+        for name in ('platform_owner_dashboard', 'platform_owner_users', 'university_admin_dashboard',
+                     'manage_wardens', 'fee_management', 'add_hostel', 'add_student', 'admin_payment_requests',
+                     'student_dashboard', 'export_students_csv'):
+            with self.subTest(name=name):
+                self.assertStatus(self.warden, reverse(name), 403)
+        self.assertStatus(self.warden, reverse('edit_room', args=[self.room_a.pk]), 403)
+        self.assertStatus(self.warden, reverse('delete_hostel', args=[self.hostel_a.pk]), 403)
+        for name in ('warden_dashboard', 'list_students', 'list_complaints', 'admin_manage_visitor_requests',
+                     'mess_request', 'admin_showcase_notices'):
+            with self.subTest(name=name):
+                self.assertStatus(self.warden, reverse(name), 200)
+
+    def test_warden_only_sees_assigned_hostel(self):
+        self.assertStatus(self.warden, reverse('view_student', args=[self.student_a.pk]), 200)
+        self.assertStatus(self.warden, reverse('view_student', args=[self.student_b.pk]), 403)
+        self.assertStatus(self.warden, reverse('view_hostel_rooms', args=[self.hostel_b.pk]), 403)
+        self.client.force_login(self.warden)
+        response = self.client.get(reverse('list_students'))
+        self.assertContains(response, 'REG-A')
+        self.assertNotContains(response, 'REG-B')
+
+    def test_university_admin_limits(self):
+        for name in ('platform_owner_dashboard', 'platform_owner_users', 'platform_owner_audit_log', 'warden_dashboard'):
+            with self.subTest(name=name):
+                self.assertStatus(self.uni_admin, reverse(name), 403)
+        self.assertStatus(self.uni_admin, reverse('delete_student', args=[self.student_b.pk]), 403)
+        self.assertStatus(self.uni_admin, reverse('platform_owner_export', args=['users']), 403)
+        for name in ('university_admin_dashboard', 'manage_wardens', 'fee_management', 'list_students', 'add_student'):
+            with self.subTest(name=name):
+                self.assertStatus(self.uni_admin, reverse(name), 200)
+
+    def test_owner_can_open_everything_staff_side(self):
+        for name in ('platform_owner_dashboard', 'platform_owner_users', 'platform_owner_audit_log',
+                     'university_admin_dashboard', 'manage_wardens', 'fee_management', 'list_students',
+                     'list_hostels', 'list_complaints', 'admin_manage_visitor_requests', 'mess_request'):
+            with self.subTest(name=name):
+                self.assertStatus(self.owner, reverse(name), 200)
+        self.assertStatus(self.owner, reverse('view_student', args=[self.student_b.pk]), 200)
+        self.assertStatus(self.owner, reverse('platform_owner_export', args=['audit']), 200)
+
+    def test_denied_access_is_audited(self):
+        self.assertStatus(self.student_a.user, reverse('platform_owner_dashboard'), 403)
+        self.assertTrue(AuditLog.objects.filter(action='access_denied', actor=self.student_a.user).exists())
+
+    def test_every_route_declares_its_roles(self):
+        """No URL in the hostel app may be left without a role decorator (or an explicit public marker)."""
+        resolver = get_resolver()
+        missing = []
+
+        def walk(patterns, prefix=''):
+            for p in patterns:
+                if isinstance(p, URLPattern):
+                    if p.callback.__module__.split('.')[0] == 'hostel' and not hasattr(p.callback, 'allowed_roles'):
+                        missing.append(prefix + str(p.pattern))
+                else:
+                    walk(p.url_patterns, prefix + str(p.pattern))
+        walk(resolver.url_patterns)
+        self.assertEqual(missing, [])
+
+
+class OwnerUserManagementTests(RoleTestBase):
+    def test_owner_changes_role_and_emails_are_sent(self):
+        self.client.force_login(self.owner)
+        target = make_user('newstaff', roles.WARDEN)
+        mail.outbox.clear()
+        response = self.client.post(reverse('platform_owner_users'),
+                                    {'user_id': target.pk, 'action': 'change_role', 'role': roles.UNIVERSITY_ADMIN})
+        self.assertEqual(response.status_code, 302)
+        target.refresh_from_db()
+        self.assertEqual(roles.get_user_role(target), roles.UNIVERSITY_ADMIN)
+        self.assertTrue(target.is_staff)
+        recipients = [addr for m in mail.outbox for addr in m.to]
+        self.assertIn('owner-alerts@example.com', recipients)
+        self.assertIn('newstaff@example.com', recipients)
+        self.assertTrue(AuditLog.objects.filter(action='role_change', target_user=target).exists())
+
+    def test_owner_cannot_change_own_role(self):
+        self.client.force_login(self.owner)
+        self.client.post(reverse('platform_owner_users'),
+                         {'user_id': self.owner.pk, 'action': 'change_role', 'role': roles.STUDENT})
+        self.assertEqual(roles.get_user_role(User.objects.get(pk=self.owner.pk)), roles.PLATFORM_OWNER)
+
+    def test_university_admin_assigns_warden_hostels(self):
+        self.client.force_login(self.uni_admin)
+        self.client.post(reverse('manage_wardens'), {'user_id': self.warden.pk, 'action': 'assign',
+                                                     'hostels': [self.hostel_b.pk]})
+        self.assertEqual(roles.warden_hostel_ids(self.warden), [self.hostel_b.pk])
+
+    def test_university_admin_cannot_touch_non_wardens_on_warden_page(self):
+        self.client.force_login(self.uni_admin)
+        response = self.client.post(reverse('manage_wardens'), {'user_id': self.owner.pk, 'action': 'deactivate'})
+        self.assertEqual(response.status_code, 404)
+        self.owner.refresh_from_db()
+        self.assertTrue(self.owner.is_active)
+
+
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+                   PLATFORM_OWNER_EMAIL='owner-alerts@example.com')
+class RegistrationTests(TestCase):
+    def register(self, tab, username, **extra):
+        data = {'registration_type': tab, 'name': f'{username.title()} User', 'email': f'{username}@example.com',
+                'username': username, 'password': PASSWORD, 'confirm_password': PASSWORD}
+        data.update(extra)
+        return self.client.post(reverse('register'), data)
+
+    def test_warden_self_registration(self):
+        response = self.register('warden', 'wendy')
+        self.assertEqual(response.status_code, 302)
+        user = User.objects.get(username='wendy')
+        self.assertEqual(roles.get_user_role(user), roles.WARDEN)
+        self.assertFalse(user.is_staff)
+        recipients = [addr for m in mail.outbox for addr in m.to]
+        self.assertIn('wendy@example.com', recipients)            # welcome
+        self.assertIn('owner-alerts@example.com', recipients)     # owner alert
+        self.assertEqual(NotificationLog.objects.filter(event__in=['welcome', 'new_registration']).count(), 2)
+
+    def test_university_admin_self_registration(self):
+        self.register('university_admin', 'uma')
+        user = User.objects.get(username='uma')
+        self.assertEqual(roles.get_user_role(user), roles.UNIVERSITY_ADMIN)
+        self.assertTrue(user.is_staff)
+
+    def test_student_self_registration(self):
+        self.register('student', 'sam', registration_number='REG-S')
+        user = User.objects.get(username='sam')
+        self.assertEqual(roles.get_user_role(user), roles.STUDENT)
+        self.assertTrue(Student.objects.filter(user=user, Registration_Number='REG-S').exists())
+
+    def test_platform_owner_cannot_self_register(self):
+        response = self.register('platform_owner', 'mallory')
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.filter(username='mallory').exists())
+        self.assertContains(response, "Platform Owner accounts can")
+
+    @override_settings(STAFF_SIGNUP_REQUIRES_APPROVAL=True)
+    def test_staff_signup_approval_setting(self):
+        self.register('warden', 'pending_w')
+        self.assertFalse(User.objects.get(username='pending_w').is_active)
+        response = self.client.post(reverse('login'), {'username': 'pending_w', 'password': PASSWORD,
+                                                       'login_type': 'warden'})
+        self.assertContains(response, 'not active yet')
+
+
+class NotificationTriggerTests(RoleTestBase):
+    def test_complaint_emails_assigned_warden(self):
+        self.client.force_login(self.student_a.user)
+        mail.outbox.clear()
+        self.client.post(reverse('submit_complaint'), {'complaint_description': 'Fan broken', 'complaint_type': 'Maintenance'})
+        self.assertTrue(Complaint.objects.filter(Student_ID=self.student_a).exists())
+        self.assertIn('warden@example.com', [a for m in mail.outbox for a in m.to])
+
+    def test_visitor_request_and_decision(self):
+        self.client.force_login(self.student_a.user)
+        mail.outbox.clear()
+        self.client.post(reverse('request_visitor'), {
+            'visitor_name': 'Uncle', 'contact_info': '0300', 'cnic': '12345', 'purpose_of_visit': 'Visit',
+            'time_in': '2026-12-20T10:00', 'time_out': '2026-12-20T12:00'})
+        vr = VisitorRequest.objects.get(student=self.student_a)
+        self.assertEqual(vr.status, 'PENDING')
+        self.assertIn('warden@example.com', [a for m in mail.outbox for a in m.to])
+
+        mail.outbox.clear()
+        self.client.force_login(self.warden)
+        self.client.post(reverse('admin_manage_visitor_requests'), {'request_id': vr.pk, 'status': 'APPROVED'})
+        vr.refresh_from_db()
+        self.assertEqual(vr.status, 'APPROVED')
+        self.assertIn('alice@example.com', [a for m in mail.outbox for a in m.to])
+
+    def test_warden_cannot_decide_other_hostel_visitors(self):
+        visitor = Visitor.objects.create(name='X', contact_info='1', student=self.student_b,
+                                         Visitor_ID_Proof='1', purpose_of_visit='p')
+        vr = VisitorRequest.objects.create(student=self.student_b, visitor=visitor)
+        self.client.force_login(self.warden)
+        self.client.post(reverse('admin_manage_visitor_requests'), {'request_id': vr.pk, 'status': 'APPROVED'})
+        vr.refresh_from_db()
+        self.assertEqual(vr.status, 'PENDING')
+        self.assertEqual(self.client.post(reverse('update_visitor_request', args=[vr.pk]),
+                                          {'status': 'APPROVED'}).status_code, 403)
+
+    def test_mess_decision_emails_student(self):
+        from datetime import date
+        membership = MessMembership.objects.create(student=self.student_a, start_date=date.today(),
+                                                   end_date=date.today(), status='Pending')
+        self.client.force_login(self.warden)
+        mail.outbox.clear()
+        self.client.post(reverse('mess_request'), {'request_id': membership.pk, 'action': 'approve'})
+        membership.refresh_from_db()
+        self.assertTrue(membership.approved)
+        self.assertIn('alice@example.com', [a for m in mail.outbox for a in m.to])
+
+    def test_password_reset_goes_through_email_utility(self):
+        mail.outbox.clear()
+        self.client.post(reverse('password_reset'), {'email': 'alice@example.com'})
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertTrue(NotificationLog.objects.filter(event='password_reset', status='SENT').exists())
+
+    def test_fee_payment_emails(self):
+        from hostel.utils import email as notify
+        mail.outbox.clear()
+        with self.settings(LARGE_PAYMENT_THRESHOLD=1000):
+            notify.notify_fee_payment(self.student_a, 5000, receipt_number='R-1', semester='Fall-2026')
+        recipients = [a for m in mail.outbox for a in m.to]
+        self.assertIn('alice@example.com', recipients)          # student confirmation
+        self.assertIn('uniadmin@example.com', recipients)       # university admin
+        self.assertIn('owner-alerts@example.com', recipients)   # large payment
+
+    def test_email_failure_is_logged_not_raised(self):
+        from hostel.utils import email as notify
+        with self.settings(EMAIL_BACKEND='hostel.tests.BrokenBackend'):
+            ok = notify.send_notification('test', 'Subject', 'Body', ['x@example.com'])
+        self.assertFalse(ok)
+        self.assertTrue(NotificationLog.objects.filter(event='test', status='FAILED').exists())
+
+
+class BrokenBackend:
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def send_messages(self, messages):
+        raise OSError('SMTP down')

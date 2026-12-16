@@ -294,11 +294,11 @@
                                 {% for day in attendance_by_date %}
                                     <tr>
                                         <td data-label="Date">{{ day.date|date:"M d, Y" }}</td>
-                                        <td data-label="Breakfast">{% if day.meals.BF %}₹{{ day.meals.BF }}{% else %}-{% endif %}</td>
-                                        <td data-label="Lunch">{% if day.meals.LN %}₹{{ day.meals.LN }}{% else %}-{% endif %}</td>
-                                        <td data-label="Evening Tea">{% if day.meals.ET %}₹{{ day.meals.ET }}{% else %}-{% endif %}</td>
-                                        <td data-label="Dinner">{% if day.meals.DN %}₹{{ day.meals.DN }}{% else %}-{% endif %}</td>
-                                        <td data-label="Daily Total" class="font-weight-bold">₹{{ day.daily_total }}</td>
+                                        <td data-label="Breakfast">{% if day.meals.BF %}Rs{{ day.meals.BF }}{% else %}-{% endif %}</td>
+                                        <td data-label="Lunch">{% if day.meals.LN %}Rs{{ day.meals.LN }}{% else %}-{% endif %}</td>
+                                        <td data-label="Evening Tea">{% if day.meals.ET %}Rs{{ day.meals.ET }}{% else %}-{% endif %}</td>
+                                        <td data-label="Dinner">{% if day.meals.DN %}Rs{{ day.meals.DN }}{% else %}-{% endif %}</td>
+                                        <td data-label="Daily Total" class="font-weight-bold">Rs{{ day.daily_total }}</td>
                                     </tr>
                                 {% empty %}
                                     <tr>
@@ -309,7 +309,7 @@
                             <tfoot class="bg-light">
                                 <tr>
                                     <th colspan="5" class="text-right">Monthly Total:</th>
-                                    <th class="text-primary">₹{{ total_cost }}</th>
+                                    <th class="text-primary">Rs {{ total_cost }}</th>
                                 </tr>
                             </tfoot>
                         </table>

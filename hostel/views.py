@@ -10,7 +10,7 @@ from django.utils import timezone
 from datetime import datetime, timedelta, date
 from decimal import Decimal
 from django.urls import reverse
-from django.contrib.admin.views.decorators import staff_member_required
+from .roles import staff_member_required  # role-aware: Owner, University Admin, Warden
 
 # Stripe payment imports
 import stripe
@@ -55,9 +55,18 @@ from django.core.files.uploadedfile import InMemoryUploadedFile
 
 from .forms import *
 from .forms import  MessMembershipForm
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from .models import Complaint, Payment
 from .models import FeeReminder  # or wherever FeeReminder is defined
+from .models import AuditLog, NotificationLog
+from . import roles
+from .roles import (
+    get_user_role, set_user_role, is_staff_role, is_management, is_warden,
+    scope_queryset, can_access_student, can_access_hostel, forbidden, role_label,
+    warden_hostel_ids, warn_no_hostels,
+)
+from .utils import email as notify
+from .utils.audit import log_action
 
 # Define PAYMENT_STATUS_CHOICES if not already defined
 PAYMENT_STATUS_CHOICES = [
@@ -101,55 +110,111 @@ class CustomUserCreationForm(forms.Form):
 # User Logout Function
 # ===========================
 
+def _user_is_admin(user):
+    """Kept for older code paths: any management role (Platform Owner or University Admin)."""
+    return is_management(user)
+
+
+LOGIN_TABS = [
+    ('student', 'Student'),
+    ('warden', 'Warden'),
+    ('university_admin', 'University Admin'),
+    ('platform_owner', 'Platform Owner'),
+]
+REGISTER_TABS = [
+    ('student', 'Student'),
+    ('warden', 'Warden'),
+    ('university_admin', 'University Admin'),
+]
+
+
+def _dashboard_for(user):
+    return roles.ROLE_DASHBOARD_URL.get(get_user_role(user), 'login')
+
+
 def user_login(request):
+    from django.utils.http import url_has_allowed_host_and_scheme
+
+    selected_tab = request.POST.get('login_type') or request.GET.get('role') or 'student'
+    if selected_tab not in roles.TAB_TO_ROLE:
+        selected_tab = 'student'
+    selected_tab = roles.ROLE_TO_TAB[roles.TAB_TO_ROLE[selected_tab]]  # 'user' -> 'student', 'admin' -> 'university_admin'
+    context = {'login_tabs': LOGIN_TABS, 'selected_tab': selected_tab}
+
+    if request.method == 'GET' and request.user.is_authenticated and get_user_role(request.user):
+        return redirect(_dashboard_for(request.user))
+
     if request.method == 'POST':
-        username = request.POST['username']
-        password = request.POST['password']
-        login_type = request.POST.get('login_type', 'user')
+        username = request.POST.get('username', '').strip()
+        password = request.POST.get('password', '')
+        selected_role = roles.TAB_TO_ROLE[selected_tab]
 
         user = authenticate(request, username=username, password=password)
-        
-        if user is not None:
-            # Check if user is attempting to access admin panel
-            if login_type == 'admin':
-                try:
-                    admin = Admin.objects.get(Name=username)
-                    login(request, user)
-                    return redirect('dashboard')
-                except Admin.DoesNotExist:
-                    messages.error(request, "Access Denied. Please login as a student instead.")
-                    return render(request, 'user_auth/login.html')
+
+        if user is None:
+            inactive = User.objects.filter(username=username, is_active=False).first()
+            if inactive is not None and inactive.check_password(password):
+                messages.error(request, "This account is not active yet. It may be waiting for approval by the Platform Owner.")
             else:
-                # Check if user is a student trying to access student panel
-                try:
-                    student = Student.objects.get(user=user)
-                    login(request, user)
-                    return redirect('student_dashboard')
-                except Student.DoesNotExist:
-                    messages.error(request, "Access Denied. Please login as an admin instead.")
-                    return render(request, 'user_auth/login.html')
-        else:
-            messages.error(request, "Invalid username or password.")
-    
-    return render(request, 'user_auth/login.html')
+                messages.error(request, "Invalid username or password.")
+            return render(request, 'user_auth/login.html', context)
+
+        actual_role = get_user_role(user)
+        if actual_role is None:
+            messages.error(request, "No role is assigned to this account yet. Please contact the administration office.")
+            log_action(request, 'login_failed', target_user=user, actor=user, details='no role assigned')
+            return render(request, 'user_auth/login.html', context)
+
+        if actual_role != selected_role:
+            label = role_label(actual_role)
+            messages.error(request, f"This account is registered as {label}. Please select the {label} tab.")
+            context['suggested_tab'] = roles.ROLE_TO_TAB[actual_role]
+            log_action(request, 'login_wrong_role', target_user=user, actor=user,
+                       details=f"selected {role_label(selected_role)}, account is {label}")
+            return render(request, 'user_auth/login.html', context)
+
+        if actual_role == roles.STUDENT and not Student.objects.filter(user=user).exists():
+            messages.error(request, "No student profile is linked to this account. Please contact the hostel office.")
+            return render(request, 'user_auth/login.html', context)
+
+        login(request, user)
+        log_action(request, 'login', target_user=user, details=f"as {role_label(actual_role)}")
+        next_url = request.POST.get('next') or request.GET.get('next')
+        if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()},
+                                                         require_https=request.is_secure()):
+            return redirect(next_url)
+        return redirect(_dashboard_for(user))
+
+    return render(request, 'user_auth/login.html', context)
+
 
 def user_register(request):
-    if request.method == 'POST':
+    selected_tab = request.POST.get('registration_type') or request.GET.get('role') or 'student'
+    if selected_tab not in roles.TAB_TO_ROLE:
+        selected_tab = 'student'
+    role = roles.TAB_TO_ROLE[selected_tab]
+    context = {'register_tabs': REGISTER_TABS,
+               'staff_signup_requires_approval': getattr(settings, 'STAFF_SIGNUP_REQUIRES_APPROVAL', False)}
+
+    blocked = False
+    if role not in roles.SELF_REGISTER_ROLES:
+        # Platform Owner accounts are created with `python manage.py set_role`, never from this page.
+        if request.method == 'POST':
+            messages.error(request, "Platform Owner accounts can't be created from the registration page.")
+            log_action(request, 'register_blocked', details='attempted Platform Owner self-registration')
+            blocked = True
+        role = roles.STUDENT
+    selected_tab = roles.ROLE_TO_TAB[role]
+    context['selected_tab'] = selected_tab
+
+    if request.method == 'POST' and not blocked:
         form = CustomUserCreationForm(request.POST, request.FILES)
-        registration_type = request.POST.get('registration_type', 'user')
-        
-        # If registering as admin, only validate basic fields
-        if registration_type == 'admin':
-            # Filter validation to only check basic fields
-            form.fields['registration_number'].required = False
-            form.fields['department'].required = False
-            form.fields['contact_info'].required = False
-            form.fields['father_name'].required = False
-            form.fields['address'].required = False
-        else:
-            # Make student fields required when registering as student
-            form.fields['registration_number'].required = True
-            
+        context['form'] = form
+
+        # Student fields are only required for students.
+        is_student = role == roles.STUDENT
+        form.fields['registration_number'].required = is_student
+
         if form.is_valid():
             name = form.cleaned_data['name']
             email = form.cleaned_data['email']
@@ -157,83 +222,195 @@ def user_register(request):
             password = form.cleaned_data['password']
             confirm_password = form.cleaned_data['confirm_password']
 
-            # Password confirmation check
             if password != confirm_password:
                 messages.error(request, "Passwords do not match.")
-                return render(request, 'user_auth/register.html', {'form': form})
+                return render(request, 'user_auth/register.html', context)
 
-            try:
-                # Create the user object
-                user = User.objects.create_user(username=username, email=email, password=password)
-                user.first_name = name.split()[0]  # Extract first name
-                if len(name.split()) > 1:
-                    user.last_name = ' '.join(name.split()[1:])  # Extract last name(s) if available
-                user.save()
-
-                # Based on registration type, create appropriate profile
-                if registration_type == 'admin':
-                    Admin.objects.create(
-                        Name=name,
-                        Email=email,
-                        Password=password,  # Note: In production, use more secure password storage
-                        Admin_Role='Staff'
-                    )
-                    messages.success(request, "Admin registration successful. You can now log in.")
-                else:
-                    # Create student with the correct field names
-                    names = name.split()
-                    first_name = names[0]
-                    last_name = ' '.join(names[1:]) if len(names) > 1 else ""
-                    
-                    # Get data from form
-                    registration_number = form.cleaned_data['registration_number']
-                    department = form.cleaned_data['department']
-                    contact_info = form.cleaned_data['contact_info']
-                    father_name = form.cleaned_data['father_name']
-                    address = form.cleaned_data['address']
-                    profile_picture = form.cleaned_data['profile_picture']
-
-                    # Create student object
-                    student = Student.objects.create(
-                        user=user,
-                        F_Name=first_name,
-                        L_Name=last_name,
-                        Registration_Number=registration_number,
-                        Department=department,
-                        Contact_Info=contact_info,
-                        FatherName=father_name,
-                        Address=address,
-                        fee_status="Unpaid",  # Default fee status
-                        profile_picture=profile_picture,  # Save profile picture
-                    )
-                    
-                    student.save()  # Save the student
-                    
-                    messages.success(request, "Student registration successful. You can now log in.")
-
-                return redirect('login')
-
-            except IntegrityError:
+            if User.objects.filter(username=username).exists():
                 messages.error(request, "Username already exists. Please choose a different one.")
+                return render(request, 'user_auth/register.html', context)
+
+            needs_approval = (role in (roles.WARDEN, roles.UNIVERSITY_ADMIN)
+                              and getattr(settings, 'STAFF_SIGNUP_REQUIRES_APPROVAL', False))
+            try:
+                with transaction.atomic():
+                    user = User.objects.create_user(username=username, email=email, password=password)
+                    parts = name.split()
+                    user.first_name = parts[0] if parts else ''
+                    user.last_name = ' '.join(parts[1:])
+                    user.is_active = not needs_approval
+                    user.save()
+
+                    set_user_role(user, role)
+                    profile = Profile.objects.get(user=user)
+                    if form.cleaned_data.get('contact_info'):
+                        profile.contact_info = form.cleaned_data['contact_info']
+                        profile.save(update_fields=['contact_info'])
+
+                    if role == roles.UNIVERSITY_ADMIN:
+                        Admin.objects.create(
+                            Name=name,
+                            Email=email,
+                            Password=user.password,  # store the hash, never the plain password
+                            Contact_Information=form.cleaned_data.get('contact_info') or email,
+                            Admin_Role='University Admin',
+                        )
+                    elif role == roles.STUDENT:
+                        Student.objects.create(
+                            user=user,
+                            F_Name=user.first_name,
+                            L_Name=user.last_name,
+                            Registration_Number=form.cleaned_data['registration_number'],
+                            Department=form.cleaned_data['department'] or '',
+                            Contact_Info=form.cleaned_data['contact_info'] or '',
+                            FatherName=form.cleaned_data['father_name'] or '',
+                            Address=form.cleaned_data['address'] or '',
+                            fee_status="NOT_PAID",
+                            profile_picture=form.cleaned_data['profile_picture'],
+                        )
+            except IntegrityError:
+                messages.error(request, "That username or registration number is already taken.")
+                return render(request, 'user_auth/register.html', context)
             except Exception as e:
                 messages.error(request, f"Registration failed: {str(e)}")
+                return render(request, 'user_auth/register.html', context)
+
+            log_action(request, 'register', target_user=user, actor=user,
+                       details=f"self-registered as {role_label(role)}" + (" (pending approval)" if needs_approval else ""))
+            notify.notify_registration(user, role, pending_approval=needs_approval)
+
+            if needs_approval:
+                messages.success(request, f"{role_label(role)} registration received. You can sign in once the Platform Owner approves your account.")
+            else:
+                messages.success(request, f"{role_label(role)} registration successful. Select the {role_label(role)} tab to sign in.")
+            return redirect(f"{reverse('login')}?role={selected_tab}")
         else:
-            # Display form errors
             for field, errors in form.errors.items():
                 for error in errors:
                     messages.error(request, f"{field}: {error}")
     else:
-        form = CustomUserCreationForm()
-    
-    context = {
-        'form': form
-    }
-    
+        context['form'] = CustomUserCreationForm()
+
     return render(request, 'user_auth/register.html', context)
 
 def user_logout(request):
+    if request.user.is_authenticated:
+        log_action(request, 'logout')
     logout(request)
     return redirect('login')
+
+
+# ===========================
+# Forgot Password / Password Reset Functions
+# ===========================
+from django.contrib.auth.tokens import default_token_generator
+from django.contrib.auth.forms import SetPasswordForm
+from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
+from django.utils.encoding import force_bytes, force_str
+import logging
+
+password_reset_logger = logging.getLogger(__name__)
+
+
+def _email_is_console_backend():
+    return 'console' in getattr(settings, 'EMAIL_BACKEND', '')
+
+
+def password_reset_request(request):
+    """Step 1: user enters their registered email; a reset link is emailed to them."""
+    if request.method == 'POST':
+        email = request.POST.get('email', '').strip()
+
+        if not email:
+            messages.error(request, "Please enter your registered email address.")
+            return render(request, 'user_auth/password_reset_form.html')
+
+        users = User.objects.filter(email__iexact=email, is_active=True)
+        dev_links = []
+        send_failed = False
+
+        for user in users:
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = default_token_generator.make_token(user)
+            reset_link = request.build_absolute_uri(
+                reverse('password_reset_confirm', kwargs={'uidb64': uid, 'token': token})
+            )
+            valid_minutes = int(getattr(settings, 'PASSWORD_RESET_TIMEOUT', 3600) // 60)
+            subject = "Reset your UniAdmin password"
+            body = (
+                f"Hello {user.get_full_name() or user.username},\n\n"
+                f"We received a request to reset the password for your UniAdmin account "
+                f"(username: {user.username}).\n\n"
+                f"Open this link to choose a new password:\n{reset_link}\n\n"
+                f"This link can be used once and expires in {valid_minutes} minutes.\n"
+                f"If you did not request this, you can ignore this email."
+            )
+            try:
+                notify.send_notification('password_reset', subject, body, [user.email],
+                                         related_user=user, fail_silently=False)
+            except Exception as e:
+                send_failed = True
+                password_reset_logger.exception("Password reset email failed for user %s", user.pk)
+                print(f"[password-reset] Email sending failed ({e}). Reset link for {user.username}: {reset_link}")
+            if settings.DEBUG:
+                dev_links.append(reset_link)
+
+        if send_failed and not settings.DEBUG:
+            messages.error(request, "We couldn't send the reset email right now. Please try again later or contact the administrator.")
+            return render(request, 'user_auth/password_reset_form.html', {'email': email})
+
+        # Dev fallback: show the link on the next page when running locally (DEBUG=True).
+        request.session['password_reset_dev'] = {
+            'console': _email_is_console_backend(),
+            'links': dev_links,
+            'send_failed': send_failed,
+        } if settings.DEBUG else None
+
+        # Same response whether or not the email exists, so accounts can't be discovered.
+        return redirect('password_reset_done')
+
+    return render(request, 'user_auth/password_reset_form.html')
+
+
+def password_reset_done(request):
+    """Step 2: tell the user to check their inbox."""
+    dev_info = request.session.pop('password_reset_dev', None)
+    return render(request, 'user_auth/password_reset_done.html', {'dev_info': dev_info})
+
+
+def password_reset_confirm(request, uidb64, token):
+    """Step 3: validate the token from the email link and let the user set a new password."""
+    try:
+        uid = force_str(urlsafe_base64_decode(uidb64))
+        user = User.objects.get(pk=uid)
+    except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+        user = None
+
+    if user is None or not default_token_generator.check_token(user, token):
+        return render(request, 'user_auth/password_reset_confirm.html', {'validlink': False})
+
+    if request.method == 'POST':
+        form = SetPasswordForm(user, request.POST)
+        if form.is_valid():
+            form.save()  # hashes the password; this also invalidates the reset token
+            messages.success(request, "Your password has been reset. You can now sign in with your new password.")
+            return redirect('password_reset_complete')
+        for field, errors in form.errors.items():
+            for error in errors:
+                messages.error(request, error)
+    else:
+        form = SetPasswordForm(user)
+
+    return render(request, 'user_auth/password_reset_confirm.html', {
+        'validlink': True,
+        'form': form,
+        'reset_user': user,
+    })
+
+
+def password_reset_complete(request):
+    """Step 4: success page that sends the user back to login."""
+    return render(request, 'user_auth/password_reset_complete.html')
 
 
 # ===========================
@@ -359,7 +536,14 @@ def student_dashboard(request):
     # Get all attendance records for the student for the current month
     today = timezone.now().date()
     first_day = today.replace(day=1)
-    last_day = today.replace(day=1, month=today.month + 1) - timezone.timedelta(days=1)
+    
+    # FIXED: Calculate last day of month properly
+    if today.month == 12:
+        # For December, next month is January of next year
+        last_day = today.replace(year=today.year + 1, month=1, day=1) - timezone.timedelta(days=1)
+    else:
+        # For other months, go to next month
+        last_day = today.replace(month=today.month + 1, day=1) - timezone.timedelta(days=1)
     
     attendance_records = MessAttendance.objects.filter(
         student=student,
@@ -422,7 +606,6 @@ def student_dashboard(request):
     
     # Render the student dashboard page
     return render(request, 'student_dashboard.html', context)
-
 # ===========================
 # Student Profile View Function
 # ===========================
@@ -450,7 +633,7 @@ def std_profile(request):
     # Get all attendance records for the student for the current month
     today = timezone.now().date()
     first_day = today.replace(day=1)
-    last_day = today.replace(day=1, month=today.month + 1) - timezone.timedelta(days=1)
+    last_day = (first_day.replace(year=first_day.year + 1, month=1) if first_day.month == 12 else first_day.replace(month=first_day.month + 1)) - timezone.timedelta(days=1)
     
     attendance_records = MessAttendance.objects.filter(
         student=student,
@@ -525,9 +708,11 @@ def std_profile(request):
 def assign_hostel(request):
     # Logic to assign hostel or show a form for the student to select a hostel
     return render(request, 'assign_hostel.html')
+
 def list_hostels(request):
     # Fetch all hostel objects from the database and order by Hostel_ID
-    hostels = Hostel.objects.all().order_by('Hostel_ID')
+    hostels = scope_queryset(request.user, Hostel.objects.all(), 'Hostel_ID').order_by('Hostel_ID')
+    warn_no_hostels(request)
 
     # Pagination logic: Display 10 hostels per page
     paginator = Paginator(hostels, 10)
@@ -562,9 +747,12 @@ def list_hostels(request):
     }
     
     return render(request, 'hostel_management/list_hostels.html', context)
+
 def view_hostel_rooms(request, hostel_id):
     # Fetch the hostel
     hostel = get_object_or_404(Hostel, Hostel_ID=hostel_id)
+    if not can_access_hostel(request.user, hostel.Hostel_ID):
+        return forbidden(request, message="You are not assigned to this residence.")
     
     # Check if we need to auto-generate rooms (no rooms exist for this hostel)
     rooms_count = Room.objects.filter(Hostel_ID=hostel).count()
@@ -770,6 +958,8 @@ def view_hostel_rooms(request, hostel_id):
     }
     
     return render(request, 'hostel_management/view_hostel_rooms.html', context)
+
+
 def add_hostel(request):
     if request.method == "POST":
         # Retrieve data from the POST request
@@ -956,35 +1146,107 @@ def delete_hostel(request, hostel_id):
 # Delete Room Function
 # ===========================
 
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from django.db import IntegrityError
+from django.core.exceptions import ValidationError
+import re
+
+import re
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError
+from django.db.models import Q
+from .models import Room, Hostel  # Make sure to import your models
+
 @login_required
 def add_room(request):
     # Get hostel_id from query parameters if available
     hostel_id = request.GET.get('hostel', None)
-    hostel = None
+    selected_hostel = None
     
     if hostel_id:
-        hostel = get_object_or_404(Hostel, Hostel_ID=hostel_id)
+        try:
+            selected_hostel = get_object_or_404(Hostel, Hostel_ID=hostel_id)
+        except:
+            selected_hostel = None
     
     if request.method == 'POST':
         # Retrieve values from the form
-        room_no = request.POST.get('room_no')
-        room_type = request.POST.get('room_type')
-        floor_no = request.POST.get('floor_no')
-        location = request.POST.get('location')
-        hostel_id = request.POST.get('hostel_id')
+        room_no = request.POST.get('room_no', '').strip()
+        room_type = request.POST.get('room_type', '').strip()
+        floor_no = request.POST.get('floor_no', '').strip()
+        location = request.POST.get('location', '').strip()
+        hostel_id = request.POST.get('hostel_id', '').strip()
         
-        # Convert numeric fields to integers
-        try:
-            floor_no = int(floor_no)
-        except ValueError:
-            messages.error(request, "Invalid input. Please enter a valid integer for floor number.")
-            return redirect('add_room')
+        # Validation flags
+        validation_errors = []
+        form_data = {
+            'room_no': room_no,
+            'room_type': room_type,
+            'floor_no': floor_no,
+            'location': location,
+            'hostel_id': hostel_id
+        }
         
-        # Map room types to their capacities
+        # 1. Check if all required fields are provided
+        if not room_no:
+            validation_errors.append("Room number is required.")
+        
+        if not room_type:
+            validation_errors.append("Room type is required.")
+            
+        if not floor_no:
+            validation_errors.append("Floor number is required.")
+            
+        if not location:
+            validation_errors.append("Location is required.")
+            
+        if not hostel_id:
+            validation_errors.append("Hostel selection is required.")
+        
+        # 2. Validate room number format
+        if room_no:
+                    if not re.match(r'^[A-Za-z0-9]+$', room_no):
+                        validation_errors.append("Room number must only contain letters and numbers (no spaces or symbols).")
+                    elif room_no.isdigit() and int(room_no) > 9999:
+                        validation_errors.append("If the room number is numeric, it must be less than 5 digits.")
+                    elif len(room_no) > 10:
+                        validation_errors.append("Room number must not exceed 10 characters.")
+
+        # 3. Validate floor number
+        floor_no_int = None
+        if floor_no:
+            try:
+                floor_no_int = int(floor_no)
+                if floor_no_int < 0:
+                    validation_errors.append("Floor number cannot be negative.")
+                elif floor_no_int > 50:
+                    validation_errors.append("Floor number seems unreasonably high (max 50).")
+            except ValueError:
+                validation_errors.append("Floor number must be a valid integer.")
+        
+        # 4. Validate location
+        if location:
+            if len(location) > 100:
+                validation_errors.append("Location description is too long (max 100 characters).")
+        
+        # 5. Validate hostel exists
+        selected_hostel = None
+        if hostel_id:
+            try:
+                selected_hostel = Hostel.objects.get(Hostel_ID=hostel_id)
+            except Hostel.DoesNotExist:
+                validation_errors.append("Selected hostel does not exist.")
+        
+        # 6. Map room types to their capacities
         capacity_map = {
-            "One Seater": 1, 
-            "Two Seater": 2, 
-            "Three Seater": 3, 
+            "One Seater": 1,
+            "Two Seater": 2,
+            "Three Seater": 3,
             "Four Seater": 4,
             "Five Seater": 5,
             "Six Seater": 6,
@@ -996,50 +1258,114 @@ def add_room(request):
         
         capacity = capacity_map.get(room_type)
         if not capacity:
-            messages.error(request, "Invalid room type selected.")
-            return redirect('add_room')
+            validation_errors.append("Invalid room type selected.")
         
-        # Check if the room number already exists in the hostel
-        existing_room = Room.objects.filter(Room_No=room_no, Hostel_ID=hostel_id).first()
-        if existing_room:
-            messages.error(request, f"Room number {room_no} already exists in this hostel.")
-            return redirect('add_room')
+        # 7. Check if room number already exists in the hostel (case-insensitive)
+        if room_no and hostel_id and not validation_errors:
+            existing_room = Room.objects.filter(
+                Room_No__iexact=room_no,
+                Hostel_ID=hostel_id
+            ).first()
+            if existing_room:
+                validation_errors.append(f"Room number '{room_no}' already exists in this hostel.")
         
-        # Create new room
-        room = Room(
-            Room_No=room_no,
-            Room_Type=room_type,
-            Capacity=capacity,
-            Floor_No=floor_no,
-            Location=location,
-            Students_Alloted=0,  # Initially no students
-            Hostel_ID_id=hostel_id
-        )
+        # 8. Advanced validation: Check for reasonable room distribution per floor
+        if floor_no_int is not None and hostel_id and not validation_errors:
+            try:
+                rooms_on_floor = Room.objects.filter(
+                    Hostel_ID=hostel_id,
+                    Floor_No=floor_no_int
+                ).count()
+                if rooms_on_floor >= 50:
+                    validation_errors.append(f"Floor {floor_no_int} already has {rooms_on_floor} rooms. Consider using a different floor.")
+            except Exception:
+                pass  # Skip this validation if there's an issue
         
-        # Save the new room
-        room.save()
+        # If there are validation errors, display them and return
+        if validation_errors:
+            for error in validation_errors:
+                messages.error(request, error)
+            
+            # Get hostels for dropdown
+            hostels = Hostel.objects.all().order_by('Hostel_Name')
+            
+            context = {
+                'hostels': hostels,
+                'selected_hostel': selected_hostel,
+                'form_data': form_data
+            }
+            return render(request, 'room_management/add_room.html', context)
         
-        messages.success(request, "Room added successfully!")
-        
-        # Redirect to hostel rooms if hostel_id is provided, otherwise to room list
-        if hostel_id:
-            return redirect('view_hostel_rooms', hostel_id=hostel_id)
-        else:
-            return redirect('list_rooms')
+        # If all validations pass, create the room
+        try:
+            # Create room instance
+            room = Room(
+                Room_No=room_no,
+                Room_Type=room_type,
+                Capacity=capacity,
+                Floor_No=floor_no_int,
+                Location=location,
+                Students_Alloted=0,  # Initially no students
+                Hostel_ID=selected_hostel  # Use the hostel object, not ID
+            )
+            
+            # Save the room
+            room.save()
+            
+            messages.success(request, f"Room '{room_no}' added successfully to {selected_hostel.Hostel_Name}!")
+            
+            # Redirect to hostel rooms if hostel_id is provided, otherwise to room list
+            if hostel_id:
+                return redirect('view_hostel_rooms', hostel_id=hostel_id)
+            else:
+                return redirect('list_rooms')
+                
+        except ValidationError as e:
+            # Handle model validation errors
+            if hasattr(e, 'message_dict'):
+                for field, errors in e.message_dict.items():
+                    for error in errors:
+                        messages.error(request, f"{field.replace('_', ' ').title()}: {error}")
+            else:
+                messages.error(request, str(e))
+                
+        except IntegrityError as e:
+            # Handle database constraint violations
+            error_message = str(e).lower()
+            if 'unique' in error_message or 'duplicate' in error_message:
+                messages.error(request, f"Room number '{room_no}' already exists in this hostel.")
+            else:
+                messages.error(request, "A database error occurred. Please check your input and try again.")
+                
+        except Exception as e:
+            # Handle any other unexpected errors
+            messages.error(request, f"An unexpected error occurred: {str(e)}")
+            
+        # If there was an error during save, return to form with data
+        hostels = Hostel.objects.all().order_by('Hostel_Name')
+        context = {
+            'hostels': hostels,
+            'selected_hostel': selected_hostel,
+            'form_data': form_data
+        }
+        return render(request, 'room_management/add_room.html', context)
     
     # For GET request, fetch all hostels for dropdown
-    hostels = Hostel.objects.all()
+    hostels = Hostel.objects.all().order_by('Hostel_Name')
     
     context = {
         'hostels': hostels,
-        'selected_hostel': hostel
+        'selected_hostel': selected_hostel
     }
     
     return render(request, 'room_management/add_room.html', context)
 
+
+
 def list_rooms(request):
     # Get all rooms with their related students
-    rooms = Room.objects.all().prefetch_related('students')
+    rooms = scope_queryset(request.user, Room.objects.all(), 'Hostel_ID').prefetch_related('students')
+    warn_no_hostels(request)
     
     # Get search query from GET parameters
     search_query = request.GET.get('search', '')
@@ -1327,6 +1653,10 @@ def add_student(request):
                 student.fee_status = "PARTIALLY_PAID"
             student.save()
 
+        set_user_role(user, roles.STUDENT)
+        log_action(request, 'student_admitted', target_user=user, details=f"{registration_number} -> room {room.Room_No}")
+        notify.notify_student_admission(student, actor=request.user)
+
         messages.success(request, f"Student added successfully! Room fee per semester: ₹{room_price}, Total fee: ₹{total_fee}")
         return redirect("list_students")
 
@@ -1395,7 +1725,8 @@ def list_students(request):
     sort_by = request.GET.get('sort', 'id')  # Default sort by ID
     sort_direction = request.GET.get('direction', 'asc')  # Default ascending
 
-    students = Student.objects.all().select_related('Room_ID', 'Hostel_ID', 'user')
+    students = scope_queryset(request.user, Student.objects.all(), 'Hostel_ID').select_related('Room_ID', 'Hostel_ID', 'user')
+    warn_no_hostels(request)
 
     if search_query:
         students = students.filter(
@@ -1499,6 +1830,8 @@ def list_students(request):
 def view_student(request, student_id):
     # Get the student object based on student_id
     student = get_object_or_404(Student, Student_ID=student_id)
+    if not can_access_student(request.user, student):
+        return forbidden(request, message="This student is not in a residence assigned to you.")
 
     return render(request, 'student_management/view_student.html', {'student': student})
 
@@ -1547,7 +1880,7 @@ def export_students_csv(request):
     # Write data rows
     for student in students:
         # Calculate fees for this student
-        total_fee = student.total_fee_amount
+        total_fee = student.total_fee
         paid_amount = student.total_paid_amount
         remaining = student.calculate_remaining_fee()
         
@@ -1607,7 +1940,7 @@ def export_students_pdf(request):
     
     # Add title
     title_style = getSampleStyleSheet()["Title"]
-    elements.append(Paragraph("Student Report", title_style))
+    elements.append(Paragraph("University Administration Management System – Student Report", title_style))
     elements.append(Spacer(1, 12))
     
     # Add date and time
@@ -1641,7 +1974,7 @@ def export_students_pdf(request):
     
     # Add student data rows
     for student in students:
-        total_fee = student.total_fee_amount
+        total_fee = student.total_fee
         paid_amount = student.total_paid_amount
         remaining = student.calculate_remaining_fee()
         
@@ -1758,7 +2091,7 @@ def bulk_fee_reminder(request):
         for student in students_to_remind:
             try:
                 # Calculate fee information
-                total_fee = student.total_fee_amount
+                total_fee = student.total_fee
                 paid_amount = student.total_paid_amount
                 due_amount = student.calculate_remaining_fee()
                 
@@ -1811,7 +2144,7 @@ def bulk_fee_reminder(request):
         
         # Calculate fee information for each student
         for student in students_to_remind:
-            student.total_fee = student.total_fee_amount
+            student.total_fee = getattr(student, "total_fee_amount", student.total_fee)
             student.total_paid_amount = student.total_paid_amount
             student.remaining_amount = student.calculate_remaining_fee()
         
@@ -1827,7 +2160,7 @@ Balance Due: Rs{due_amount}
 Please make the payment at your earliest convenience to avoid any penalties.
 
 Thank you,
-Hostel Administration"""
+University Administration"""
         
         return render(request, 'student_management/bulk_fee_reminder.html', {
             'students': students_to_remind,
@@ -1838,6 +2171,9 @@ Hostel Administration"""
 @login_required
 def edit_student(request, student_id):
     student = get_object_or_404(Student, Student_ID=student_id)
+    if not can_access_student(request.user, student):
+        return forbidden(request, message="This student is not in a residence assigned to you.")
+    warden_edit = is_warden(request.user)
 
     if request.method == 'POST':
         # Get the previous room before changes
@@ -1851,7 +2187,8 @@ def edit_student(request, student_id):
         student.Address = request.POST.get('address')
         student.Department = request.POST.get('department')
         student.FatherName = request.POST.get('father_name')
-        student.fee_status = request.POST.get('fee_status')
+        if not warden_edit:  # Wardens can't change fee data
+            student.fee_status = request.POST.get('fee_status')
 
         # Handle the registration number update and check if it's unique
         new_registration_number = request.POST.get('registration_number')
@@ -1872,6 +2209,11 @@ def edit_student(request, student_id):
         except (Room.DoesNotExist, Hostel.DoesNotExist):
             messages.error(request, "Invalid Room or Hostel ID selected!")
             return redirect('edit_student', student_id=student_id)
+        if warden_edit and not (can_access_hostel(request.user, student.Hostel_ID.Hostel_ID)
+                                and student.Room_ID.Hostel_ID_id == student.Hostel_ID.Hostel_ID):
+            messages.error(request, "Wardens can only allocate rooms inside their assigned residence.")
+            return redirect('edit_student', student_id=student_id)
+        room_changed = previous_room != student.Room_ID
 
         # Handle the room allocation properly
         if previous_room and student.Room_ID != previous_room:
@@ -1881,7 +2223,7 @@ def edit_student(request, student_id):
                 previous_room.save()
 
         # Update room allocations if the room changes
-        if student.Room_ID:
+        if student.Room_ID and room_changed:
             student.Room_ID.Students_Alloted += 1
             student.Room_ID.save()
 
@@ -1894,12 +2236,15 @@ def edit_student(request, student_id):
         student.user.save()  # Save the user model
         student.save()  # Save the student model
 
+        if room_changed:
+            notify.notify_room_allocation(student, actor=request.user)
+
         messages.success(request, 'Student updated successfully!')
         return redirect('list_students')
 
     # Render the edit student form with current student data
-    hostels = Hostel.objects.all()
-    rooms = Room.objects.all()
+    hostels = scope_queryset(request.user, Hostel.objects.all(), 'Hostel_ID')
+    rooms = scope_queryset(request.user, Room.objects.all(), 'Hostel_ID')
 
     return render(request, 'student_management/edit_student.html', {'student': student, 'hostels': hostels, 'rooms': rooms})
 
@@ -1941,7 +2286,7 @@ def delete_student(request, student_id):
 @login_required
 def add_notice(request):
     # Ensure that only admins can add notices
-    if not request.user.is_staff:
+    if not is_staff_role(request.user):
         return redirect('student_dashboard')  # Redirect non-admin users to their dashboard
     
     # Check if the user has a profile; if not, create one
@@ -1949,15 +2294,14 @@ def add_notice(request):
         Profile.objects.create(user=request.user)
     
     # Fetch the admin associated with the logged-in user
-    try:
-        admin = Admin.objects.get(Email=request.user.email)
-    except Admin.DoesNotExist:
-        # If the admin doesn't exist, create one
+    admin = Admin.objects.filter(Email=request.user.email).first() if request.user.email else None
+    if admin is None:
+        # If the admin doesn't exist, create one (Wardens publishing notices get one too)
         admin = Admin.objects.create(
             Name=request.user.username,
-            Admin_Role='Superuser',
+            Admin_Role=role_label(get_user_role(request.user)),
             Email=request.user.email,
-            Contact_Information=request.user.profile.contact_info if hasattr(request.user.profile, 'contact_info') else request.user.email
+            Contact_Information=request.user.profile.contact_info or request.user.email or '-'
         )
     
     # Handle POST request to create a new notice
@@ -1996,7 +2340,7 @@ def add_notice(request):
 @login_required
 def list_of_notices(request):
     # Ensure only admins can access the list of notices
-    if not request.user.is_staff:
+    if not is_staff_role(request.user):
         return redirect('student_notices')  # Redirect students to their notice page
         
     # Fetch all notices from the database, ordered by the most recent
@@ -2008,7 +2352,7 @@ def list_of_notices(request):
 @login_required
 def view_notice(request, notice_id):
     # Ensure only admins can view the notice (students are redirected to their version)
-    if not request.user.is_staff:
+    if not is_staff_role(request.user):
         return redirect('student_view_notice', notice_id=notice_id)
         
     try:
@@ -2023,7 +2367,7 @@ def view_notice(request, notice_id):
 @login_required
 def edit_notice(request, notice_id):
     # Ensure only admins can edit the notice
-    if not request.user.is_staff:
+    if not is_staff_role(request.user):
         return redirect('student_dashboard')  # Redirect non-admin users to their dashboard
     
     try:
@@ -2051,7 +2395,7 @@ def edit_notice(request, notice_id):
 @login_required
 def delete_notice(request, notice_id):
     # Ensure only admins can delete the notice
-    if not request.user.is_staff:
+    if not is_staff_role(request.user):
         return redirect('student_dashboard')  # Redirect non-admin users to their dashboard
 
     try:
@@ -2122,14 +2466,18 @@ def submit_complaint(request):
 
         # Fetch the first admin (in a real app, choose an appropriate admin)
         admin = Admin.objects.first()
+        if admin is None:
+            messages.error(request, "Complaints can't be filed yet because no administrator account exists. Please contact the hostel office.")
+            return redirect('student_dashboard')
 
         # Create and save the complaint
-        Complaint.objects.create(
+        complaint = Complaint.objects.create(
             Student_ID=student,
             Admin_ID=admin,
             Complaint_Description=complaint_description,
             Complaint_Type=complaint_type,
         )
+        notify.notify_complaint(complaint)
 
         # Notify the student about successful complaint submission
         messages.success(request, "Your complaint has been submitted successfully.")
@@ -2142,6 +2490,11 @@ def submit_complaint(request):
 def view_complaint(request, complaint_id):
     # Fetch the specific complaint by its ID
     complaint = get_object_or_404(Complaint, Complaint_ID=complaint_id)
+    if not can_access_student(request.user, complaint.Student_ID):
+        return forbidden(request, message="This complaint belongs to a residence you are not assigned to.")
+    if not complaint.is_read:
+        complaint.is_read = True
+        complaint.save(update_fields=['is_read'])
 
     # Render the complaint details page
     return render(request, 'notice_complaint_management/view_complaint.html', {'complaint': complaint})
@@ -2149,10 +2502,11 @@ def view_complaint(request, complaint_id):
 @login_required
 def list_complaints(request):
     # Fetch all complaints ordered by creation date (latest first)
-    complaints = Complaint.objects.all().order_by('-Created_At')
+    complaints = scope_queryset(request.user, Complaint.objects.all(), 'Student_ID__Hostel_ID').order_by('-Created_At')
+    warn_no_hostels(request)
 
-    # Mark all complaints as read when the user views them
-    Complaint.objects.filter(is_read=False).update(is_read=True)
+    # Mark the complaints this user can see as read
+    complaints.filter(is_read=False).update(is_read=True)
     
     # Reset the unread complaints count in the session
     request.session['unread_complaints'] = 0
@@ -2190,13 +2544,14 @@ def request_visitor(request):
         )
 
         # Create the visitor request
-        VisitorRequest.objects.create(
+        visitor_request = VisitorRequest.objects.create(
             student=request.user.student,
             visitor=visitor,
             time_in=time_in,
             time_out=time_out,
-            status="Pending"  # Default status is Pending
+            status="PENDING"  # Default status is Pending
         )
+        notify.notify_visitor_request(visitor_request)
 
         messages.success(request, "Visitor request submitted successfully.")
         return redirect('std_request_history')
@@ -2205,47 +2560,57 @@ def request_visitor(request):
 
 def update_visitor_request(request, id):
     visitor_request = get_object_or_404(VisitorRequest, id=id)
+    if not can_access_student(request.user, visitor_request.student):
+        return forbidden(request, message="This visitor request belongs to a residence you are not assigned to.")
 
     if request.method == 'POST':
         status = request.POST.get('status')
 
         if status not in ['PENDING', 'APPROVED', 'REJECTED']:
             messages.error(request, "Invalid status selected.")
-            return redirect('visitor_requests')
+            return redirect('admin_manage_visitor_requests')
 
+        changed = visitor_request.status != status
         visitor_request.status = status
         visitor_request.save()
+        if changed:
+            notify.notify_visitor_decision(visitor_request)
 
         messages.success(request, "Visitor request updated successfully.")
-        return redirect('visitor_requests')
+        return redirect('admin_manage_visitor_requests')
 
     return render(request, 'visitor_management/update_visitor_request.html', {'visitor_request': visitor_request})
 
 # Admin manages visitor requests
 @login_required
 def admin_manage_visitor_requests(request):
-    if not request.user.is_staff:
-        messages.error(request, "You do not have permission to view this page.")
-        return redirect('home')
+    if not is_staff_role(request.user):
+        return forbidden(request, roles.STAFF_ROLES)
 
-    # Get all unread visitor requests first (before marking them as read)
-    visitor_requests = VisitorRequest.objects.all()
+    # Wardens only see requests from students in their residences
+    visitor_requests = scope_queryset(request.user, VisitorRequest.objects.all(), 'student__Hostel_ID')
+    warn_no_hostels(request)
 
     if request.method == 'POST':
         request_id = request.POST.get('request_id')
         status = request.POST.get('status')
 
         try:
-            visitor_request = VisitorRequest.objects.get(id=request_id)
-            visitor_request.status = status
-            visitor_request.save()
-
-            messages.success(request, "Visitor request updated successfully.")
+            visitor_request = visitor_requests.get(id=request_id)
+            if status not in ['PENDING', 'APPROVED', 'REJECTED']:
+                messages.error(request, "Invalid status selected.")
+            else:
+                changed = visitor_request.status != status
+                visitor_request.status = status
+                visitor_request.save()
+                if changed:
+                    notify.notify_visitor_decision(visitor_request)
+                messages.success(request, "Visitor request updated successfully.")
         except VisitorRequest.DoesNotExist:
             messages.error(request, "Visitor request not found.")
     
     # Only mark them as read AFTER processing the request
-    VisitorRequest.objects.filter(is_read=False).update(is_read=True)
+    visitor_requests.filter(is_read=False).update(is_read=True)
 
     return render(request, 'visitor_management/admin_manage_visitor_requests.html', {'visitor_requests': visitor_requests})
   
@@ -2284,7 +2649,7 @@ def unread_notices_count(request):
                 read=False
             ).count()
             return {'student_unread_showcase_notices': student_unread_showcase_notices}
-        elif request.user.is_staff:
+        elif is_staff_role(request.user):
             unread_showcase_notices = ShowcaseNotice.objects.filter(
                 studentshowcasenotice__read=False
             ).distinct().count()
@@ -2293,9 +2658,11 @@ def unread_notices_count(request):
 
 # Admin Views for Showcase Notices
 @login_required
-@user_passes_test(lambda u: u.is_staff)
+@user_passes_test(is_staff_role)
 def admin_showcase_notices(request):
     notices = ShowcaseNotice.objects.all().order_by('-created_date')
+    if is_warden(request.user):
+        notices = notices.filter(students__Hostel_ID__in=warden_hostel_ids(request.user)).distinct()
     
     context = {
         'notices': notices,
@@ -2303,7 +2670,7 @@ def admin_showcase_notices(request):
     return render(request, 'student_showcaseNotice/admin_showcase_notices.html', context)
 
 @login_required
-@user_passes_test(lambda u: u.is_staff)
+@user_passes_test(is_staff_role)
 def create_showcase_notice(request):
     if request.method == 'POST':
         form = ShowcaseNoticeForm(request.POST)
@@ -2313,9 +2680,17 @@ def create_showcase_notice(request):
             notice.save()
             
             # Add selected students to the notice
-            selected_students = form.cleaned_data['students']
+            selected_students = list(form.cleaned_data['students'])
+            if is_warden(request.user):
+                outside = [st for st in selected_students if not can_access_student(request.user, st)]
+                if outside:
+                    notice.delete()
+                    messages.error(request, "You can only issue notices to students in your assigned residence.")
+                    return render(request, 'student_showcaseNotice/create_showcase_notice.html', {'form': form})
             for student in selected_students:
                 StudentShowcaseNotice.objects.create(student=student, notice=notice)
+            notify.notify_disciplinary_notice(notice, selected_students)
+            log_action(request, 'disciplinary_notice', details=f"notice {notice.pk} to {len(selected_students)} student(s)")
             
             messages.success(request, 'Disciplinary notice created successfully.')
             return redirect('admin_showcase_notices')  # Use the URL name, not the path
@@ -2328,7 +2703,7 @@ def create_showcase_notice(request):
     return render(request, 'student_showcaseNotice/create_showcase_notice.html', context)
 
 @login_required
-@user_passes_test(lambda u: u.is_staff)
+@user_passes_test(is_staff_role)
 def view_showcase_notice(request, notice_id):
     notice = get_object_or_404(ShowcaseNotice, id=notice_id)
     student_notices = StudentShowcaseNotice.objects.filter(notice=notice)
@@ -2340,7 +2715,7 @@ def view_showcase_notice(request, notice_id):
     return render(request, 'student_showcaseNotice/view_showcase_notice.html', context)
 
 @login_required
-@user_passes_test(lambda u: u.is_staff)
+@user_passes_test(is_staff_role)
 def edit_showcase_notice(request, notice_id):
     # Fetch the notice using its ID
     notice = get_object_or_404(ShowcaseNotice, id=notice_id)
@@ -2381,7 +2756,7 @@ def edit_showcase_notice(request, notice_id):
 
 
 @login_required
-@user_passes_test(lambda u: u.is_staff)
+@user_passes_test(is_staff_role)
 def delete_showcase_notice(request, notice_id):
     notice = get_object_or_404(ShowcaseNotice, id=notice_id)
     
@@ -2431,7 +2806,7 @@ def view_student_showcase_notice(request, notice_id):
 
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
-from django.contrib.admin.views.decorators import staff_member_required
+from .roles import staff_member_required  # role-aware: Owner, University Admin, Warden
 from django.contrib import messages
 from django.utils import timezone
 from datetime import datetime, date
@@ -2440,7 +2815,7 @@ import base64
 
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
-from django.contrib.admin.views.decorators import staff_member_required
+from .roles import staff_member_required  # role-aware: Owner, University Admin, Warden
 from django.contrib import messages
 from django.utils import timezone
 from datetime import datetime, date
@@ -2626,6 +3001,7 @@ def apply_for_mess(request):
                     
                     messages.success(request, "Mess membership application with fingerprint submitted successfully. Please wait for approval.")
 
+                notify.notify_mess_application(request.user.student)
                 return redirect('mess_status')
                 
             except Exception as e:
@@ -2814,10 +3190,12 @@ urlpatterns = [
 @staff_member_required
 def admin_mess_management(request):
     # Fetch different categories of memberships
-    active_memberships = MessMembership.objects.filter(approved=True, is_active=True).order_by('-date_applied')
-    inactive_memberships = MessMembership.objects.filter(approved=True, is_active=False).order_by('-date_applied')
-    rejected_memberships = MessMembership.objects.filter(status="Rejected").order_by('-date_applied')
-    pending_requests = MessMembership.objects.filter(approved=False, status="Pending").order_by('-date_applied')
+    memberships = scope_queryset(request.user, MessMembership.objects.all(), 'student__Hostel_ID')
+    warn_no_hostels(request)
+    active_memberships = memberships.filter(approved=True, is_active=True).order_by('-date_applied')
+    inactive_memberships = memberships.filter(approved=True, is_active=False).order_by('-date_applied')
+    rejected_memberships = memberships.filter(status="Rejected").order_by('-date_applied')
+    pending_requests = memberships.filter(approved=False, status="Pending").order_by('-date_applied')
     
     # Handle activation/deactivation of memberships
     if request.method == 'POST':
@@ -2825,7 +3203,7 @@ def admin_mess_management(request):
         action = request.POST.get('action')
         
         try:
-            mess_request = MessMembership.objects.get(id=request_id)
+            mess_request = memberships.get(id=request_id)
             
             if action == 'activate':
                 mess_request.is_active = True
@@ -2855,20 +3233,23 @@ def admin_mess_management(request):
 @staff_member_required
 def mess_request(request):
     # Fetch pending requests
-    pending_requests = MessMembership.objects.filter(approved=False, status="Pending").order_by('-date_applied')
+    memberships = scope_queryset(request.user, MessMembership.objects.all(), 'student__Hostel_ID')
+    warn_no_hostels(request)
+    pending_requests = memberships.filter(approved=False, status="Pending").order_by('-date_applied')
     
     if request.method == 'POST':
         request_id = request.POST.get('request_id')
         action = request.POST.get('action')
         
         try:
-            mess_request = MessMembership.objects.get(id=request_id)
+            mess_request = memberships.get(id=request_id)
             
             if action == 'approve':
                 mess_request.approved = True
                 mess_request.is_active = True
                 mess_request.status = "Approved"
                 mess_request.save()
+                notify.notify_mess_decision(mess_request, approved=True)
                 messages.success(request, f"Membership for {mess_request.student} approved successfully!")
             
             elif action == 'reject':
@@ -2876,6 +3257,7 @@ def mess_request(request):
                 mess_request.is_active = False
                 mess_request.status = "Rejected"
                 mess_request.save()
+                notify.notify_mess_decision(mess_request, approved=False)
                 messages.success(request, f"Membership request for {mess_request.student} rejected successfully!")
             
             elif action == 'deactivate':
@@ -2903,13 +3285,13 @@ def mess_request(request):
 @staff_member_required
 def inactive_memberships(request):
     # Fetch inactive mess memberships (students who have mess membership but not active)
-    inactive_memberships = MessMembership.objects.filter(
+    inactive_memberships = scope_queryset(request.user, MessMembership.objects.filter(
         approved=True, 
         is_active=False
-    ).order_by('-date_applied')
+    ), 'student__Hostel_ID').order_by('-date_applied')
 
     # Fetch students who are in a hostel but do not have a mess membership (haven't joined the mess)
-    students_not_in_mess = Student.objects.filter(
+    students_not_in_mess = scope_queryset(request.user, Student.objects.all(), 'Hostel_ID').filter(
         Room_ID__isnull=False  # Ensure the student is assigned to a room (i.e., in a hostel)
     ).exclude(
         messmembership__isnull=False  # Ensure they have no mess membership
@@ -2945,7 +3327,7 @@ def inactive_memberships(request):
 @staff_member_required
 def rejected_applications(request):
     # Fetch rejected applications
-    rejected_memberships = MessMembership.objects.filter(status="Rejected").order_by('-date_applied')
+    rejected_memberships = scope_queryset(request.user, MessMembership.objects.filter(status="Rejected"), 'student__Hostel_ID').order_by('-date_applied')
     
     context = {
         'rejected_memberships': rejected_memberships,
@@ -2964,7 +3346,7 @@ def rejected_applications(request):
 
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
-from django.contrib.admin.views.decorators import staff_member_required
+from .roles import staff_member_required  # role-aware: Owner, University Admin, Warden
 from django.contrib import messages
 from django.utils import timezone
 from django.db.models import Q
@@ -2978,7 +3360,7 @@ def manage_attendance(request):
     meal_filter = request.GET.get('meal')
     
     # Base queryset
-    base_query = MessAttendance.objects.all()
+    base_query = scope_queryset(request.user, MessAttendance.objects.all(), 'student__Hostel_ID')
     
     # Apply date filter
     if date_filter:
@@ -3297,7 +3679,7 @@ def breakfast_attendance(request):
     student_search = request.GET.get('student', '').strip()
     
     # Base queryset for breakfast records
-    breakfast_query = MessAttendance.objects.filter(meal_time='BF')
+    breakfast_query = scope_queryset(request.user, MessAttendance.objects.filter(meal_time='BF'), 'student__Hostel_ID')
     
     # Apply date filter
     if date_search:
@@ -3334,7 +3716,7 @@ def lunch_attendance(request):
     student_search = request.GET.get('student', '').strip()
     
     # Base queryset for lunch records
-    lunch_query = MessAttendance.objects.filter(meal_time='LN')
+    lunch_query = scope_queryset(request.user, MessAttendance.objects.filter(meal_time='LN'), 'student__Hostel_ID')
     
     # Apply date filter
     if date_search:
@@ -3371,7 +3753,7 @@ def tea_break_attendance(request):
     student_search = request.GET.get('student', '').strip()
     
     # Base queryset for tea break records
-    tea_query = MessAttendance.objects.filter(meal_time='ET')
+    tea_query = scope_queryset(request.user, MessAttendance.objects.filter(meal_time='ET'), 'student__Hostel_ID')
     
     # Apply date filter
     if date_search:
@@ -3408,7 +3790,7 @@ def dinner_attendance(request):
     student_search = request.GET.get('student', '').strip()
     
     # Base queryset for dinner records
-    dinner_query = MessAttendance.objects.filter(meal_time='DN')
+    dinner_query = scope_queryset(request.user, MessAttendance.objects.filter(meal_time='DN'), 'student__Hostel_ID')
     
     # Apply date filter
     if date_search:
@@ -3962,13 +4344,13 @@ def mess_account_book(request, student_id=None):
     if student_id is None:
         if hasattr(request.user, 'student'):
             student = request.user.student
-        elif request.user.is_staff:
+        elif is_staff_role(request.user):
             return redirect('fee_management')  # Redirect to fee management if the user is staff
         else:
             return redirect('dashboard')  # Redirect to dashboard for non-students
     else:
         # Only staff can view other students' account books
-        if not request.user.is_staff:
+        if not is_staff_role(request.user):
             return redirect('dashboard')
         student = get_object_or_404(Student, Student_ID=student_id)
 
@@ -4160,7 +4542,7 @@ def mess_bill(request):
 
 def is_admin(user):
     """Check if user is an admin or staff"""
-    return user.is_staff or user.is_superuser
+    return is_staff_role(user)
 
 
 
@@ -4238,6 +4620,7 @@ def payment_request_form(request):
             # Update milestone days
             payment_request.milestone_days = attendance_days
             payment_request.save()
+            notify.notify_mess_payment_request(payment_request)
             
             messages.success(request, "Payment request submitted successfully. Awaiting approval.")
             return redirect('mess_bill')
@@ -4356,7 +4739,7 @@ def admin_payment_requests(request):
 # Helper function to check if user is admin
 def is_admin(user):
     """Check if user is an admin or staff"""
-    return user.is_staff or user.is_superuser
+    return is_staff_role(user)
 
 @login_required
 @staff_member_required
@@ -4574,7 +4957,7 @@ def student_mess_payment_details(request, student_id):
 # Search Student 
 # ===========================
 @login_required
-@user_passes_test(lambda u: u.is_staff)
+@user_passes_test(is_staff_role)
 
 def search_students(request):
     query = request.GET.get('q', '')
@@ -4793,6 +5176,21 @@ def add_payment(request):
     
     return render(request, 'payment_management/add_payment.html', context)
 
+def _after_fee_payment(stripe_payment, payment):
+    """Emails after a Stripe hostel-fee payment completes (student, University Admin, Owner if large)."""
+    try:
+        notify.notify_fee_payment(
+            stripe_payment.student,
+            stripe_payment.amount,
+            receipt_number=getattr(payment, 'Receipt_Number', ''),
+            semester=getattr(payment, 'Fee_Type', '') or stripe_payment.semester or '',
+            voucher_no=getattr(payment, 'Voucher_No', '') or '',
+            method='Stripe (online)',
+        )
+    except Exception:
+        logging.getLogger(__name__).exception("Fee payment email failed")
+
+
 @login_required
 def stripe_success(request):
     """
@@ -4836,10 +5234,18 @@ def stripe_success(request):
             'receipt_number': None
         }
         
+        if stripe_payment and get_user_role(request.user) == roles.STUDENT and stripe_payment.student.user_id != request.user.pk:
+            # A student may only confirm their own payment.
+            log_action(request, 'stripe_foreign_session', details=f"stripe payment {stripe_payment.pk}")
+            return forbidden(request, message="This payment belongs to another student.")
+
         if stripe_payment:
             # Complete the payment and create a payment record
             try:
+                already_paid = stripe_payment.status == 'COMPLETED'
                 payment = stripe_payment.complete_payment(stripe_payment_intent_id=payment_intent)
+                if not already_paid:
+                    _after_fee_payment(stripe_payment, payment)
                 
                 # Set success context
                 context = {
@@ -4888,15 +5294,21 @@ def stripe_webhook(request):
     payload = request.body
     sig_header = request.META.get('HTTP_STRIPE_SIGNATURE')
     
+    webhook_secret = getattr(settings, 'STRIPE_WEBHOOK_SECRET', '')
+    if not webhook_secret:
+        notify.notify_webhook_failure("STRIPE_WEBHOOK_SECRET is not set, so the webhook can't be verified.")
+        return HttpResponse(status=400)
     try:
         event = stripe.Webhook.construct_event(
-            payload, sig_header, settings.STRIPE_WEBHOOK_SECRET
+            payload, sig_header, webhook_secret
         )
     except ValueError as e:
         # Invalid payload
+        notify.notify_webhook_failure("Invalid payload", str(e))
         return HttpResponse(status=400)
     except stripe.error.SignatureVerificationError as e:
         # Invalid signature
+        notify.notify_webhook_failure("Signature verification failed", str(e))
         return HttpResponse(status=400)
         
     # Handle the checkout.session.completed event
@@ -4928,11 +5340,12 @@ def stripe_webhook(request):
             if stripe_payment and stripe_payment.status == 'PENDING':
                 try:
                     # Complete the payment
-                    stripe_payment.complete_payment(stripe_payment_intent_id=payment_intent_id)
+                    payment = stripe_payment.complete_payment(stripe_payment_intent_id=payment_intent_id)
+                    _after_fee_payment(stripe_payment, payment)
                 except Exception as e:
                     # Log error but return success to Stripe
-                    # You should implement proper logging here
                     print(f"Error completing payment via webhook: {str(e)}")
+                    notify.notify_webhook_failure("Could not complete payment", f"Stripe payment {stripe_payment.pk}: {e}")
     
     return HttpResponse(status=200)
 
@@ -4946,7 +5359,7 @@ def account_book(request, student_id=None):
     if student_id is None:
         if hasattr(request.user, 'student'):
             student = request.user.student
-        elif request.user.is_staff:
+        elif is_staff_role(request.user):
             messages.error(request, "Please select a student to view their account book.")
             return redirect('fee_management')
         else:
@@ -4954,7 +5367,7 @@ def account_book(request, student_id=None):
             return redirect('dashboard')
     else:
         # Only staff can view other students' account books
-        if not request.user.is_staff:
+        if not is_staff_role(request.user):
             messages.error(request, "You are not authorized to view other students' account books.")
             return redirect('dashboard')
         student = get_object_or_404(Student, Student_ID=student_id)

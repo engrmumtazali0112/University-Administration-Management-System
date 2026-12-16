@@ -177,3 +177,52 @@ class StudentShowcaseNoticeAdmin(admin.ModelAdmin):
 
 admin.site.register(ShowcaseNotice, ShowcaseNoticeAdmin)
 admin.site.register(StudentShowcaseNotice, StudentShowcaseNoticeAdmin)
+
+# ==========================
+# Admin site branding
+# ==========================
+from django.conf import settings as _settings
+admin.site.site_header = getattr(_settings, 'SITE_NAME', 'University Administration Management System')
+admin.site.site_title = getattr(_settings, 'SITE_SHORT_NAME', 'UniAdmin') + ' Admin'
+admin.site.index_title = 'Administration'
+
+# ==========================
+# Roles, audit log and email log
+# ==========================
+from .models import Profile as _Profile, AuditLog as _AuditLog, NotificationLog as _NotificationLog
+
+
+@admin.register(_Profile)
+class ProfileAdmin(admin.ModelAdmin):
+    list_display = ('user', 'role', 'contact_info')
+    list_filter = ('role',)
+    search_fields = ('user__username', 'user__email')
+    filter_horizontal = ('assigned_hostels',)
+
+
+@admin.register(_AuditLog)
+class AuditLogAdmin(admin.ModelAdmin):
+    list_display = ('created_at', 'action', 'actor', 'target_user', 'ip_address')
+    list_filter = ('action',)
+    search_fields = ('details', 'actor__username', 'target_user__username')
+    readonly_fields = [f.name for f in _AuditLog._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(_NotificationLog)
+class NotificationLogAdmin(admin.ModelAdmin):
+    list_display = ('created_at', 'event', 'recipients', 'subject', 'status')
+    list_filter = ('event', 'status')
+    search_fields = ('recipients', 'subject')
+    readonly_fields = [f.name for f in _NotificationLog._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+{% block title %}Users &amp; Roles | UniAdmin{% endblock %}
+{% block content %}
+<div class="max-w-7xl mx-auto">
+    <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+            <p class="text-xs font-bold uppercase tracking-wider text-indigo-600">Platform Owner</p>
+            <h1 class="text-2xl font-bold text-slate-800">Users &amp; roles</h1>
+            <p class="text-slate-500 text-sm">Change any account's role, or activate and deactivate accounts. Every change is emailed and logged.</p>
+        </div>
+        <a href="{% url 'platform_owner_export' 'users' %}" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50"><i class="fas fa-file-csv mr-1"></i> Export CSV</a>
+    </div>
+
+    {% include 'roles/_messages.html' %}
+
+    <form method="get" class="flex flex-wrap gap-2 mb-4">
+        <input type="search" name="q" value="{{ q }}" placeholder="Search name, username or email"
+               class="flex-1 min-w-[220px] rounded-lg border border-slate-300 px-3 py-2 text-sm">
+        <select name="role" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            <option value="">All roles</option>
+            {% for value, label in role_choices %}<option value="{{ value }}" {% if role_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            <option value="NONE" {% if role_filter == 'NONE' %}selected{% endif %}>No role</option>
+            <option value="INACTIVE" {% if role_filter == 'INACTIVE' %}selected{% endif %}>Inactive / pending approval</option>
+        </select>
+        <button class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold">Filter</button>
+    </form>
+
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+        <table class="min-w-full text-sm">
+            <thead class="bg-slate-50 text-slate-500 text-left">
+                <tr>
+                    <th class="px-4 py-3 font-semibold">User</th>
+                    <th class="px-4 py-3 font-semibold">Email</th>
+                    <th class="px-4 py-3 font-semibold">Role</th>
+                    <th class="px-4 py-3 font-semibold">Status</th>
+                    <th class="px-4 py-3 font-semibold">Change role</th>
+                    <th class="px-4 py-3 font-semibold"></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for u in page_obj %}
+                <tr>
+                    <td class="px-4 py-3">
+                        <div class="font-medium text-slate-800">{{ u.get_full_name|default:u.username }}</div>
+                        <div class="text-slate-500">{{ u.username }}</div>
+                    </td>
+                    <td class="px-4 py-3 text-slate-600">{{ u.email|default:"-" }}</td>
+                    <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">{{ u.role_label }}</span></td>
+                    <td class="px-4 py-3">
+                        {% if u.is_active %}<span class="text-green-700">Active</span>{% else %}<span class="text-amber-700">Inactive</span>{% endif %}
+                    </td>
+                    <td class="px-4 py-3">
+                        {% if u.pk == request.user.pk %}
+                        <span class="text-slate-400">This is you</span>
+                        {% else %}
+                        <form method="post" class="flex gap-2">
+                            {% csrf_token %}
+                            <input type="hidden" name="user_id" value="{{ u.pk }}">
+                            <input type="hidden" name="action" value="change_role">
+                            <select name="role" class="rounded-lg border border-slate-300 px-2 py-1 text-sm">
+                                {% for value, label in role_choices %}<option value="{{ value }}" {% if u.role == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                            </select>
+                            <button class="px-3 py-1 rounded-lg bg-slate-800 text-white text-xs font-semibold">Save</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-right">
+                        {% if u.pk != request.user.pk %}
+                        <form method="post">
+                            {% csrf_token %}
+                            <input type="hidden" name="user_id" value="{{ u.pk }}">
+                            {% if u.is_active %}
+                            <button name="action" value="deactivate" class="px-3 py-1 rounded-lg border border-red-200 text-red-700 text-xs font-semibold hover:bg-red-50">Deactivate</button>
+                            {% else %}
+                            <button name="action" value="activate" class="px-3 py-1 rounded-lg bg-green-600 text-white text-xs font-semibold hover:bg-green-700">Activate</button>
+                            {% endif %}
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">No users match.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if page_obj.has_other_pages %}
+    <div class="flex justify-between items-center mt-4 text-sm">
+        {% if page_obj.has_previous %}<a class="text-indigo-600" href="?page={{ page_obj.previous_page_number }}&role={{ role_filter }}&q={{ q|urlencode }}">← Previous</a>{% else %}<span></span>{% endif %}
+        <span class="text-slate-500">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}<a class="text-indigo-600" href="?page={{ page_obj.next_page_number }}&role={{ role_filter }}&q={{ q|urlencode }}">Next →</a>{% else %}<span></span>{% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

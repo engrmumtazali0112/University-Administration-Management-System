@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% block title %}Audit &amp; Email Log | UniAdmin{% endblock %}
+{% block content %}
+<div class="max-w-7xl mx-auto">
+    <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+            <p class="text-xs font-bold uppercase tracking-wider text-indigo-600">Platform Owner</p>
+            <h1 class="text-2xl font-bold text-slate-800">Audit &amp; email log</h1>
+            <p class="text-slate-500 text-sm">Sign-ins, role changes, denied access and every email the system sent.</p>
+        </div>
+        <a href="{% if tab == 'email' %}{% url 'platform_owner_export' 'emails' %}{% else %}{% url 'platform_owner_export' 'audit' %}{% endif %}"
+           class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50"><i class="fas fa-file-csv mr-1"></i> Export CSV</a>
+    </div>
+
+    <div class="flex gap-2 mb-4">
+        <a href="?tab=audit" class="px-4 py-2 rounded-lg text-sm font-semibold {% if tab != 'email' %}bg-indigo-600 text-white{% else %}bg-white border border-slate-300 text-slate-700{% endif %}">Audit log</a>
+        <a href="?tab=email" class="px-4 py-2 rounded-lg text-sm font-semibold {% if tab == 'email' %}bg-indigo-600 text-white{% else %}bg-white border border-slate-300 text-slate-700{% endif %}">Email log</a>
+        <form method="get" class="ml-auto flex gap-2">
+            <input type="hidden" name="tab" value="{{ tab }}">
+            <select name="event" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" onchange="this.form.submit()">
+                <option value="">All {% if tab == 'email' %}events{% else %}actions{% endif %}</option>
+                {% for e in events %}<option value="{{ e }}" {% if e == event %}selected{% endif %}>{{ e }}</option>{% endfor %}
+            </select>
+        </form>
+    </div>
+
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+        <table class="min-w-full text-sm">
+            {% if tab == 'email' %}
+            <thead class="bg-slate-50 text-slate-500 text-left">
+                <tr><th class="px-4 py-3">Time</th><th class="px-4 py-3">Event</th><th class="px-4 py-3">To</th><th class="px-4 py-3">Subject</th><th class="px-4 py-3">Status</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for n in page_obj %}
+                <tr class="align-top">
+                    <td class="px-4 py-3 whitespace-nowrap text-slate-500">{{ n.created_at|date:"d M Y, H:i" }}</td>
+                    <td class="px-4 py-3 font-medium text-slate-800">{{ n.event }}</td>
+                    <td class="px-4 py-3 text-slate-600">{{ n.recipients }}</td>
+                    <td class="px-4 py-3">
+                        <details>
+                            <summary class="cursor-pointer text-slate-800">{{ n.subject }}</summary>
+                            <pre class="mt-2 whitespace-pre-wrap text-xs text-slate-600 bg-slate-50 rounded p-3">{{ n.body }}</pre>
+                        </details>
+                    </td>
+                    <td class="px-4 py-3">
+                        {% if n.status == 'SENT' %}<span class="text-green-700">Sent</span> <span class="text-slate-400 text-xs">({{ n.backend }})</span>
+                        {% else %}<span class="text-red-700" title="{{ n.error }}">Failed</span>{% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="px-4 py-8 text-center text-slate-500">No emails yet.</td></tr>
+                {% endfor %}
+            </tbody>
+            {% else %}
+            <thead class="bg-slate-50 text-slate-500 text-left">
+                <tr><th class="px-4 py-3">Time</th><th class="px-4 py-3">Action</th><th class="px-4 py-3">By</th><th class="px-4 py-3">Account</th><th class="px-4 py-3">Details</th><th class="px-4 py-3">IP</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for a in page_obj %}
+                <tr>
+                    <td class="px-4 py-3 whitespace-nowrap text-slate-500">{{ a.created_at|date:"d M Y, H:i" }}</td>
+                    <td class="px-4 py-3 font-medium {% if a.action == 'access_denied' or a.action == 'login_wrong_role' %}text-red-700{% else %}text-slate-800{% endif %}">{{ a.action }}</td>
+                    <td class="px-4 py-3 text-slate-600">{{ a.actor.username|default:"anonymous" }}</td>
+                    <td class="px-4 py-3 text-slate-600">{{ a.target_user.username|default:"-" }}</td>
+                    <td class="px-4 py-3 text-slate-600">{{ a.details }}</td>
+                    <td class="px-4 py-3 text-slate-400">{{ a.ip_address|default:"" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">Nothing logged yet.</td></tr>
+                {% endfor %}
+            </tbody>
+            {% endif %}
+        </table>
+    </div>
+
+    {% if page_obj.has_other_pages %}
+    <div class="flex justify-between items-center mt-4 text-sm">
+        {% if page_obj.has_previous %}<a class="text-indigo-600" href="?tab={{ tab }}&event={{ event|urlencode }}&page={{ page_obj.previous_page_number }}">← Newer</a>{% else %}<span></span>{% endif %}
+        <span class="text-slate-500">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}<a class="text-indigo-600" href="?tab={{ tab }}&event={{ event|urlencode }}&page={{ page_obj.next_page_number }}">Older →</a>{% else %}<span></span>{% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
