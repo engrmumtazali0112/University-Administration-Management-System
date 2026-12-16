@@ -1,4 +1,4 @@
-"""
+﻿"""
 Django settings for hostel_management_system (Vercel + Neon ready).
 All secrets come from environment variables - never hard-code them.
 """
@@ -132,15 +132,12 @@ EMAIL_TO = os.environ.get("EMAIL_TO", EMAIL_HOST_USER)
 STRIPE_PUBLIC_KEY = os.environ.get("STRIPE_PUBLIC_KEY", "")
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
 
-<<<<<<< HEAD
 
 # Branding (used for page titles and the Django admin site)
 SITE_NAME = 'University Administration Management System'
 SITE_SHORT_NAME = 'UniAdmin'
-=======
 # ---------------------------------------------------------------- Security (production)
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
->>>>>>> origin/main
