@@ -227,10 +227,10 @@
 <div class="container-fluid">
     <div class="header-section">
         <h1 class="page-title">List of Rooms</h1>
-        <a href="{% url 'add_room' %}" class="add-room-btn">
+        {% if is_management_role %}<a href="{% url 'add_room' %}" class="add-room-btn">
             <i class="fas fa-plus"></i>
             Add Room
-        </a>
+        </a>{% endif %}
     </div>
 
     <form method="GET" action="{% url 'list_rooms' %}" class="search-container">
@@ -290,9 +290,9 @@
                         </td>
                         <td>
                             <div class="action-buttons">
-                                <a href="{% url 'edit_room' room.Room_ID %}" class="action-btn edit-btn">
+                                {% if is_management_role %}<a href="{% url 'edit_room' room.Room_ID %}" class="action-btn edit-btn">
                                     <i class="fas fa-edit"></i>
-                                </a>
+                                </a>{% endif %}
                                 <form action="{% url 'delete_room' room.Room_ID %}" method="post" class="d-inline">
                                     {% csrf_token %}
                                     <button type="submit" class="action-btn delete-btn">

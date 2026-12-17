@@ -81,9 +81,9 @@
                                         <td data-label="Processed Date">{{ request.processed_date|date:"M d, Y H:i"|default:"-" }}</td>
                                         <td data-label="Admin Note">{{ request.admin_note|default:"-" }}</td>
                                         <td data-label="View Details">
-                                            <a href="{% url 'student_mess_payment_details' student_id=student.Student_ID %}" class="btn btn-sm btn-info">
+                                            {% if is_management_role %}<a href="{% url 'student_mess_payment_details' student_id=student.Student_ID %}" class="btn btn-sm btn-info">
                                                 <i class="fas fa-eye"></i> View
-                                            </a>
+                                            </a>{% else %}<span class="text-muted">-</span>{% endif %}
                                             
                                         </td>
                                     </tr>

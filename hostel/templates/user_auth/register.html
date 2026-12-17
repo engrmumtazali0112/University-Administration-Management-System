@@ -1,37 +1,45 @@
 {% extends 'user_auth/auth_base.html' %}
 
 {% block title %}Register{% endblock %}
-{% block shell_width %}1080px{% endblock %}
+{% block shell_width %}1120px{% endblock %}
 
-{% block aside_title %}Join your campus portal.{% endblock %}
-{% block aside_text %}Students apply for hostels and mess, pay fees online and track requests. Wardens and University Admins manage residences and university operations.{% endblock %}
+{% block aside_body %}{% include 'user_auth/_role_showcase.html' %}{% endblock %}
 
 {% block extra_css %}
     .section-label {
         grid-column: 1 / -1;
-        font-size: .75rem;
+        display: flex; align-items: center; gap: 10px;
+        font-size: .72rem;
         font-weight: 700;
-        letter-spacing: .08em;
+        letter-spacing: .09em;
         text-transform: uppercase;
         color: var(--muted);
-        margin: 8px 0 -4px;
+        margin: 6px 0 -2px;
     }
+    .section-label::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+    .pw-meter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 2px; }
+    .pw-meter span { height: 4px; border-radius: 4px; background: #e6e8f2; transition: background .25s ease; }
+    .pw-meter[data-score="1"] span:nth-child(-n+1) { background: #e5484d; }
+    .pw-meter[data-score="2"] span:nth-child(-n+2) { background: #f5a524; }
+    .pw-meter[data-score="3"] span:nth-child(-n+3) { background: #4f9cf9; }
+    .pw-meter[data-score="4"] span:nth-child(-n+4) { background: #30a46c; }
+    .pw-meter-text { font-size: .74rem; color: var(--muted); min-height: 1em; }
 {% endblock %}
 
 {% block content %}
 <div class="auth-head">
     <h1>Create your account</h1>
-    <p>Pick a role. Students fill in a few extra details.</p>
+    <p>Pick your role. Students fill in a few extra details.</p>
 </div>
 
 <div class="role-tabs" role="tablist" aria-label="Register as" style="--tabs: 4;" data-active="{{ selected_tab|default:'student' }}">
     {% for value, label in register_tabs %}
-    <button type="button" class="role-btn" id="role-{{ value }}" data-role="{{ value }}" data-label="{{ label }}" role="tab" aria-selected="false">
+    <button type="button" class="role-btn" id="role-{{ value }}" data-role="{{ value }}" data-label="{{ label }}" role="tab" aria-selected="false" aria-controls="registerForm">
         {% include 'user_auth/_role_icon.html' with tab=value %}
         <span>{{ label }}</span>
     </button>
     {% endfor %}
-    <button type="button" class="role-btn" data-role="platform_owner" role="tab" aria-disabled="true" tabindex="-1"
+    <button type="button" class="role-btn is-restricted" id="role-platform_owner" data-role="platform_owner" data-label="Platform Owner" role="tab" aria-selected="false" aria-controls="ownerRegisterNotice"
             title="Platform Owner accounts are issued by the system administrator">
         {% include 'user_auth/_role_icon.html' with tab='platform_owner' %}
         <span>Platform Owner</span>
@@ -39,72 +47,89 @@
     </button>
 </div>
 
-<form method="POST" enctype="multipart/form-data" id="registerForm">
+<!-- Platform Owner: preview only, no self-registration -->
+<div id="ownerRegisterNotice" class="notice-box fade-in is-hidden" role="note">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M12 8v4M12 15.5v.01"/></svg>
+    <div>
+        <strong>Authorized personnel only.</strong> Platform Owner accounts are issued by the system administrator and can't be created from this page.
+        If you already have one, <a href="{% url 'login' %}?role=platform_owner">sign in as Platform Owner</a>.
+    </div>
+</div>
+
+<form method="POST" enctype="multipart/form-data" id="registerForm" data-validate>
     {% csrf_token %}
     <input type="hidden" name="registration_type" id="registrationType" value="{{ selected_tab|default:'student' }}">
 
     <div class="form-grid">
         <div class="section-label">Account</div>
 
-        <div class="field">
-            <label for="id_name">Full name</label>
+        <div class="field{% if form.name.errors %} is-invalid{% endif %}">
+            <label for="id_name">Full name<span class="req" aria-hidden="true">*</span></label>
             <div class="input-wrap">
                 <input type="text" class="form-control" id="id_name" name="name" placeholder="e.g. Ali Raza"
-                       value="{{ request.POST.name|default:'' }}" autocomplete="name" required>
+                       value="{{ request.POST.name|default:'' }}" autocomplete="name" maxlength="255" required{% if form.name.errors %} aria-invalid="true" aria-describedby="id_name-error"{% endif %}>
             </div>
+            <span class="field-error" id="id_name-error" data-for="id_name" aria-live="polite">{% if form.name.errors %}{{ form.name.errors|first }}{% endif %}</span>
         </div>
 
-        <div class="field">
-            <label for="id_email">Email address</label>
+        <div class="field{% if form.email.errors %} is-invalid{% endif %}">
+            <label for="id_email">Email address<span class="req" aria-hidden="true">*</span></label>
             <div class="input-wrap">
                 <input type="email" class="form-control" id="id_email" name="email" placeholder="you@university.edu"
-                       value="{{ request.POST.email|default:'' }}" autocomplete="email" required>
+                       value="{{ request.POST.email|default:'' }}" autocomplete="email" required{% if form.email.errors %} aria-invalid="true" aria-describedby="id_email-error"{% endif %}>
             </div>
+            <span class="field-error" id="id_email-error" data-for="id_email" aria-live="polite">{% if form.email.errors %}{{ form.email.errors|first }}{% endif %}</span>
         </div>
 
-        <div class="field span-2">
-            <label for="id_username">Username</label>
-            <div class="input-wrap">
+        <div class="field span-2{% if form.username.errors %} is-invalid{% endif %}">
+            <label for="id_username">Username<span class="req" aria-hidden="true">*</span></label>
+            <div class="input-wrap has-icon">
+                <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
                 <input type="text" class="form-control" id="id_username" name="username" placeholder="Choose a username"
-                       value="{{ request.POST.username|default:'' }}" autocomplete="username" autocapitalize="none" required>
+                       value="{{ request.POST.username|default:'' }}" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="150" required{% if form.username.errors %} aria-invalid="true" aria-describedby="id_username-error"{% endif %}>
             </div>
+            <span class="field-error" id="id_username-error" data-for="id_username" aria-live="polite">{% if form.username.errors %}{{ form.username.errors|first }}{% endif %}</span>
         </div>
 
-        <div class="field">
-            <label for="id_password">Password</label>
+        <div class="field{% if form.password.errors %} is-invalid{% endif %}">
+            <label for="id_password">Password<span class="req" aria-hidden="true">*</span></label>
             <div class="input-wrap">
                 <input type="password" class="form-control" id="id_password" name="password" placeholder="Create a password"
-                       autocomplete="new-password" required data-pw-toggle>
+                       autocomplete="new-password" required data-pw-toggle aria-describedby="pwStrengthText">
             </div>
+            <div class="pw-meter" id="pwMeter" data-score="0" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+            <span class="pw-meter-text" id="pwStrengthText" aria-live="polite"></span>
+            <span class="field-error" id="id_password-error" data-for="id_password" aria-live="polite">{% if form.password.errors %}{{ form.password.errors|first }}{% endif %}</span>
         </div>
 
-        <div class="field">
-            <label for="id_confirm_password">Confirm password</label>
+        <div class="field{% if form.confirm_password.errors %} is-invalid{% endif %}">
+            <label for="id_confirm_password">Confirm password<span class="req" aria-hidden="true">*</span></label>
             <div class="input-wrap">
                 <input type="password" class="form-control" id="id_confirm_password" name="confirm_password" placeholder="Repeat the password"
                        autocomplete="new-password" required data-pw-toggle>
             </div>
-            <span class="field-error is-hidden" id="pwMismatch" role="alert">Passwords do not match.</span>
+            <span class="field-error" id="id_confirm_password-error" data-for="id_confirm_password" aria-live="polite">{% if form.confirm_password.errors %}{{ form.confirm_password.errors|first }}{% endif %}</span>
         </div>
     </div>
 
     <!-- Student-specific fields -->
-    <div id="studentFields" class="form-grid fade-in" style="margin-top:14px;">
+    <div id="studentFields" class="form-grid fade-in" style="margin-top:16px;">
         <div class="section-label">Student details</div>
 
-        <div class="field">
-            <label for="id_registration_number">Registration number</label>
+        <div class="field{% if form.registration_number.errors %} is-invalid{% endif %}">
+            <label for="id_registration_number">Registration number<span class="req" aria-hidden="true">*</span></label>
             <div class="input-wrap">
                 <input type="text" class="form-control student-field" id="id_registration_number" name="registration_number"
-                       placeholder="e.g. FA21-BCS-001" value="{{ request.POST.registration_number|default:'' }}" required>
+                       placeholder="e.g. FA21-BCS-001" value="{{ request.POST.registration_number|default:'' }}" maxlength="20" required{% if form.registration_number.errors %} aria-invalid="true" aria-describedby="id_registration_number-error"{% endif %}>
             </div>
+            <span class="field-error" id="id_registration_number-error" data-for="id_registration_number" aria-live="polite">{% if form.registration_number.errors %}{{ form.registration_number.errors|first }}{% endif %}</span>
         </div>
 
         <div class="field">
             <label for="id_department">Department <span class="opt">(optional)</span></label>
             <div class="input-wrap">
                 <input type="text" class="form-control" id="id_department" name="department" placeholder="e.g. Computer Science"
-                       value="{{ request.POST.department|default:'' }}">
+                       value="{{ request.POST.department|default:'' }}" maxlength="100">
             </div>
         </div>
 
@@ -112,7 +137,8 @@
             <label for="id_contact_info">Contact number <span class="opt">(optional)</span></label>
             <div class="input-wrap">
                 <input type="tel" class="form-control" id="id_contact_info" name="contact_info" placeholder="03xx-xxxxxxx"
-                       value="{{ request.POST.contact_info|default:'' }}" autocomplete="tel">
+                       value="{{ request.POST.contact_info|default:'' }}" autocomplete="tel" maxlength="15"
+                       pattern="[0-9+\-\s\(\)]{7,15}" data-pattern-msg="Use digits only, for example 0300-1234567.">
             </div>
         </div>
 
@@ -120,7 +146,7 @@
             <label for="id_father_name">Father's name <span class="opt">(optional)</span></label>
             <div class="input-wrap">
                 <input type="text" class="form-control" id="id_father_name" name="father_name" placeholder="Father's full name"
-                       value="{{ request.POST.father_name|default:'' }}">
+                       value="{{ request.POST.father_name|default:'' }}" maxlength="100">
             </div>
         </div>
 
@@ -132,26 +158,31 @@
             </div>
         </div>
 
-        <div class="field span-2">
+        <div class="field span-2{% if form.profile_picture.errors %} is-invalid{% endif %}">
             <label for="profile_picture">Profile picture <span class="opt">(optional)</span></label>
             <div class="input-wrap">
                 <input type="file" class="form-control" name="profile_picture" id="profile_picture" accept="image/*">
             </div>
+            <span class="field-error" id="profile_picture-error" data-for="profile_picture" aria-live="polite">{% if form.profile_picture.errors %}{{ form.profile_picture.errors|first }}{% endif %}</span>
         </div>
     </div>
 
-    <!-- Admin notice -->
-    <div id="adminNotice" class="notice-box fade-in is-hidden" style="margin-top:16px;">
-        You are registering as a <strong id="adminNoticeRole">Warden</strong>. Only your name, email, username and password are needed.
-        The Platform Owner is notified of every staff registration{% if staff_signup_requires_approval %}, and your account stays inactive until it is approved{% endif %}.
+    <!-- Staff notice -->
+    <div id="adminNotice" class="notice-box fade-in is-hidden" style="margin-top:18px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v5M12 7.5v.01"/></svg>
+        <div>
+            You are registering as a <strong id="adminNoticeRole">Warden</strong>. Only your name, email, username and password are needed.
+            The Platform Owner is notified of every staff registration{% if staff_signup_requires_approval %}, and your account stays inactive until it is approved{% endif %}.
+        </div>
     </div>
 
     <button type="submit" class="btn-primary" id="registerSubmit">
-        <span id="registerSubmitText">Create student account</span>
+        <span id="registerSubmitText">Create {% for value, label in register_tabs %}{% if value == selected_tab %}{{ label }}{% endif %}{% endfor %} account</span>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
     </button>
 </form>
 
+<div class="auth-divider" aria-hidden="true"></div>
 <div class="auth-foot">
     Already have an account? <a href="{% url 'login' %}">Sign in</a>
 </div>
@@ -160,39 +191,68 @@
 {% block extra_js %}
 <script>
     (function () {
+        var form = document.getElementById('registerForm');
         var registrationTypeInput = document.getElementById('registrationType');
         var studentFields = document.getElementById('studentFields');
         var adminNotice = document.getElementById('adminNotice');
+        var ownerNotice = document.getElementById('ownerRegisterNotice');
         var submitText = document.getElementById('registerSubmitText');
+        var lastRealRole = registrationTypeInput.value || 'student';
 
-        // Same behaviour as before: student-only fields are shown and required for students,
-        // hidden and not required for admins.
+        // Student-only fields are shown and required for students, hidden and not required for staff.
+        // Platform Owner is a preview only: the form is hidden and cannot be submitted.
         window.onRoleChange = function (role) {
             var btn = document.querySelector('.role-btn[data-role="' + role + '"]');
             var label = btn ? btn.getAttribute('data-label') : 'Student';
+            var isOwner = role === 'platform_owner';
             var isStudent = role === 'student';
+
+            form.classList.toggle('is-hidden', isOwner);
+            ownerNotice.classList.toggle('is-hidden', !isOwner);
+            form.dataset.blocked = isOwner ? 'true' : 'false';
+            if (isOwner) return;
+
+            lastRealRole = role;
             registrationTypeInput.value = role;
             studentFields.classList.toggle('is-hidden', !isStudent);
             adminNotice.classList.toggle('is-hidden', isStudent);
             document.getElementById('adminNoticeRole').textContent = label;
             document.querySelectorAll('.student-field').forEach(function (field) {
                 if (isStudent) { field.setAttribute('required', 'required'); }
-                else { field.removeAttribute('required'); }
+                else {
+                    field.removeAttribute('required');
+                    var f = field.closest('.field');
+                    if (f) { f.classList.remove('is-invalid'); var e = f.querySelector('.field-error'); if (e) e.textContent = ''; }
+                }
             });
             submitText.textContent = 'Create ' + label + ' account';
         };
 
-        // Live "passwords do not match" hint (the server still checks too).
+        // Live "passwords do not match" check (the server still checks too).
         var pw = document.getElementById('id_password');
         var cpw = document.getElementById('id_confirm_password');
-        var hint = document.getElementById('pwMismatch');
         function checkMatch() {
             var mismatch = cpw.value.length > 0 && pw.value !== cpw.value;
-            hint.classList.toggle('is-hidden', !mismatch);
             cpw.setCustomValidity(mismatch ? 'Passwords do not match.' : '');
+            if (window.authValidate && (cpw.value.length > 0 || cpw.closest('.field.is-invalid'))) window.authValidate(cpw, true);
         }
         pw.addEventListener('input', checkMatch);
         cpw.addEventListener('input', checkMatch);
+
+        // Password strength hint (advice only, does not block submission).
+        var meter = document.getElementById('pwMeter');
+        var meterText = document.getElementById('pwStrengthText');
+        var LABELS = ['', 'Weak password', 'Fair password', 'Good password', 'Strong password'];
+        pw.addEventListener('input', function () {
+            var v = pw.value, score = 0;
+            if (v.length >= 8) score++;
+            if (/[a-z]/.test(v) && /[A-Z]/.test(v)) score++;
+            if (/\d/.test(v)) score++;
+            if (/[^A-Za-z0-9]/.test(v) || v.length >= 12) score++;
+            if (v.length && score === 0) score = 1;
+            meter.setAttribute('data-score', v.length ? score : 0);
+            meterText.textContent = v.length ? LABELS[score] : '';
+        });
     })();
 </script>
 {% endblock %}

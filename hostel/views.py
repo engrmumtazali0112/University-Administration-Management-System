@@ -499,9 +499,7 @@ def student_dashboard(request):
     student = request.user.student
     
     # Get recent notices for the student
-    recent_notices = NoticeBoard.objects.filter(
-        Is_Active=True
-    ).order_by('-Created_At')[:5]
+    recent_notices = live_notices().order_by('-Created_At')[:5]
     
     # Fetch the student's associated Showcase Notices
     student_showcase_notices = StudentShowcaseNotice.objects.filter(student=student).order_by('-notice__created_date')
@@ -613,12 +611,12 @@ def student_dashboard(request):
 @login_required
 def std_profile(request):
     # Get the logged-in student's profile information
-    student = Student.objects.get(user=request.user)
-    
-    # Check if the student has a hostel assigned
-    if student.Hostel_ID is None:
-        messages.error(request, "This student is not assigned to any hostel.")
-        return redirect('assign_hostel')  # Replace 'assign_hostel' with the actual URL name for assigning a hostel
+    student = get_object_or_404(Student, user=request.user)
+
+    # A student without a hostel still sees their profile; the admin assigns the room.
+    if student.Hostel_ID is None or student.Room_ID is None:
+        messages.warning(request, "You have not been assigned a hostel room yet. "
+                                  "The University Admin will allocate one (Assign Hostel).")
     
     # Calculate remaining fee
     remaining_fee = student.calculate_remaining_fee()
@@ -706,8 +704,103 @@ def std_profile(request):
 
 
 def assign_hostel(request):
-    # Logic to assign hostel or show a form for the student to select a hostel
-    return render(request, 'assign_hostel.html')
+    """Allocate a student to a hostel and room (University Admin / Platform Owner).
+
+    GET  lists students (unassigned first) with a hostel -> room picker that only offers rooms
+         with a free seat. ?student=<id> preselects a student.
+    POST validates the choice on the server, moves the student, updates both rooms'
+         occupancy and re-prices the 8 semester installments.
+    """
+    import json
+    from .allocation import AllocationError, allocate_student, room_semester_price
+    from .validation import FormValidator
+
+    hostels = scope_queryset(request.user, Hostel.objects.all(), 'Hostel_ID').order_by('Hostel_Name')
+    students = scope_queryset(request.user, Student.objects.select_related('Hostel_ID', 'Room_ID', 'user'), 'Hostel_ID')
+
+    if request.method == 'POST':
+        v = FormValidator(request.POST)
+        student_id = v.integer('student_id', 'Student', min_value=1)
+        hostel_id = v.integer('hostel_id', 'Hostel', min_value=1)
+        room_id = v.integer('room_id', 'Room', min_value=1)
+        student = students.filter(pk=student_id).first() if student_id else None
+        hostel = hostels.filter(pk=hostel_id).first() if hostel_id else None
+        room = Room.objects.filter(pk=room_id).select_related('Hostel_ID').first() if room_id else None
+        if v.ok:
+            if student is None:
+                v.error("The selected student was not found.")
+            if hostel is None:
+                v.error("The selected hostel was not found.")
+            if room is None:
+                v.error("The selected room was not found.")
+            elif hostel is not None and room.Hostel_ID_id != hostel.pk:
+                v.error(f"Room {room.Room_No} does not belong to {hostel.Hostel_Name}.")
+        if v.ok:
+            try:
+                changed = allocate_student(student, room)
+            except AllocationError as exc:
+                v.error(str(exc))
+            else:
+                if changed:
+                    log_action(request, 'room_allocated', target_user=student.user,
+                               details=f"{student.Registration_Number} -> {hostel.Hostel_Name} room {room.Room_No}")
+                    notify.notify_room_allocation(student, actor=request.user)
+                    messages.success(request, f"{student.F_Name} {student.L_Name} is now in {hostel.Hostel_Name}, "
+                                              f"room {room.Room_No}. Fee: Rs {student.room_price:,.0f} per semester.")
+                else:
+                    messages.info(request, f"{student.F_Name} {student.L_Name} is already in room {room.Room_No}. "
+                                           "Fees were re-checked.")
+                return redirect(f"{reverse('assign_hostel')}?student={student.pk}")
+        v.flash(request)
+        return redirect(f"{reverse('assign_hostel')}?student={student_id or ''}")
+
+    query = (request.GET.get('q') or '').strip()
+    show = request.GET.get('show', 'unassigned')
+    listed = students
+    if query:
+        listed = listed.filter(Q(F_Name__icontains=query) | Q(L_Name__icontains=query) |
+                               Q(Registration_Number__icontains=query) | Q(user__email__icontains=query))
+    if show == 'unassigned':
+        listed = listed.filter(Q(Room_ID__isnull=True) | Q(Hostel_ID__isnull=True))
+    listed = listed.order_by('Room_ID', 'F_Name', 'L_Name')
+    page_obj = Paginator(listed, 15).get_page(request.GET.get('page'))
+
+    selected_student = None
+    selected_id = request.GET.get('student')
+    if selected_id and str(selected_id).isdigit():
+        selected_student = students.filter(pk=int(selected_id)).first()
+
+    rooms = (Room.objects.filter(Hostel_ID__in=hostels).select_related('room_type_info')
+             .order_by('Hostel_ID', 'Floor_No', 'Room_No'))
+    room_data = []
+    for room in rooms:
+        free = max(0, room.Capacity - room.Students_Alloted)
+        is_current = selected_student is not None and selected_student.Room_ID_id == room.pk
+        if free <= 0 and not is_current:
+            continue
+        room_data.append({
+            'id': room.pk, 'hostel': room.Hostel_ID_id, 'no': room.Room_No, 'type': room.Room_Type,
+            'floor': room.Floor_No, 'free': free, 'capacity': room.Capacity,
+            'price': float(room_semester_price(room)), 'current': is_current,
+        })
+
+    total_beds = sum(r.Capacity for r in rooms)
+    used_beds = sum(min(r.Students_Alloted, r.Capacity) for r in rooms)
+    context = {
+        'hostels': hostels,
+        'page_obj': page_obj,
+        'query': query,
+        'show': show,
+        'selected_student': selected_student,
+        'room_data_json': json.dumps(room_data),
+        'stats': {
+            'unassigned': students.filter(Q(Room_ID__isnull=True) | Q(Hostel_ID__isnull=True)).count(),
+            'students': students.count(),
+            'free_beds': max(0, total_beds - used_beds),
+            'occupancy': round(used_beds * 100 / total_beds) if total_beds else 0,
+        },
+    }
+    return render(request, 'hostel_management/assign_hostel.html', context)
 
 def list_hostels(request):
     # Fetch all hostel objects from the database and order by Hostel_ID
@@ -961,36 +1054,42 @@ def view_hostel_rooms(request, hostel_id):
 
 
 def add_hostel(request):
+    from .allocation import DEFAULT_ROOM_PRICES, ensure_room_types
+    from .validation import FormValidator
+
     if request.method == "POST":
-        # Retrieve data from the POST request
-        hostel_name = request.POST.get("hostel_name")
-        no_of_rooms = int(request.POST.get("no_of_rooms"))
-        no_of_students = int(request.POST.get("no_of_students"))
-        
-        # Get all room type counts
-        one_seater = int(request.POST.get("one_seater", 0))
-        two_seater = int(request.POST.get("two_seater", 0))
-        three_seater = int(request.POST.get("three_seater", 0))
-        four_seater = int(request.POST.get("four_seater", 0))
-        five_seater = int(request.POST.get("five_seater", 0))
-        six_seater = int(request.POST.get("six_seater", 0))
-        seven_seater = int(request.POST.get("seven_seater", 0))
-        eight_seater = int(request.POST.get("eight_seater", 0))
-        nine_seater = int(request.POST.get("nine_seater", 0))
-        ten_seater = int(request.POST.get("ten_seater", 0))
-        
-        # Get all room type prices
-        one_seater_price = int(request.POST.get("one_seater_price", 12000))
-        two_seater_price = int(request.POST.get("two_seater_price", 10000))
-        three_seater_price = int(request.POST.get("three_seater_price", 9000))
-        four_seater_price = int(request.POST.get("four_seater_price", 8000))
-        five_seater_price = int(request.POST.get("five_seater_price", 7500))
-        six_seater_price = int(request.POST.get("six_seater_price", 7000))
-        seven_seater_price = int(request.POST.get("seven_seater_price", 6500))
-        eight_seater_price = int(request.POST.get("eight_seater_price", 6000))
-        nine_seater_price = int(request.POST.get("nine_seater_price", 5500))
-        ten_seater_price = int(request.POST.get("ten_seater_price", 5000))
-        
+        v = FormValidator(request.POST)
+        hostel_name = v.text("hostel_name", "Hostel name", max_length=255, min_length=3)
+        no_of_rooms = v.integer("no_of_rooms", "Number of rooms", min_value=1, max_value=5000)
+        no_of_students = v.integer("no_of_students", "Student capacity", min_value=300, max_value=20000)
+
+        seat_types = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+        labels = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
+        counts, prices = {}, {}
+        for key, label in zip(seat_types, labels):
+            counts[key] = v.integer(f"{key}_seater", f"{label}-seater rooms", required=False, min_value=0, max_value=5000, default=0) or 0
+            prices[key] = v.integer(f"{key}_seater_price", f"{label}-seater price", required=False, min_value=0,
+                                    max_value=10_000_000, default=DEFAULT_ROOM_PRICES[f"{label} Seater"])
+            if prices[key] is None:
+                prices[key] = DEFAULT_ROOM_PRICES[f"{label} Seater"]
+        if v.ok:
+            total_rooms = sum(counts.values())
+            total_beds = sum(counts[key] * (i + 1) for i, key in enumerate(seat_types))
+            if total_rooms != no_of_rooms:
+                v.error(f"The room types add up to {total_rooms} rooms, but Number of rooms is {no_of_rooms}.")
+            if total_beds < no_of_students:
+                messages.warning(request, f"Note: these rooms provide {total_beds} beds, fewer than the student "
+                                          f"capacity of {no_of_students}. Add more rooms later if needed.")
+        if not v.ok:
+            v.flash(request)
+            return render(request, 'hostel_management/add_hostel.html',
+                          {'room_types': ensure_room_types().values(), 'form_data': request.POST})
+
+        one_seater, two_seater, three_seater, four_seater, five_seater = (counts[k] for k in seat_types[:5])
+        six_seater, seven_seater, eight_seater, nine_seater, ten_seater = (counts[k] for k in seat_types[5:])
+        one_seater_price, two_seater_price, three_seater_price, four_seater_price, five_seater_price = (prices[k] for k in seat_types[:5])
+        six_seater_price, seven_seater_price, eight_seater_price, nine_seater_price, ten_seater_price = (prices[k] for k in seat_types[5:])
+
         # Validate if the hostel name is unique
         if Hostel.objects.filter(Hostel_Name=hostel_name).exists():
             messages.error(request, "Hostel name already exists!")
@@ -1016,15 +1115,19 @@ def add_hostel(request):
                 Seven_Seater_Rooms=seven_seater,
                 Eight_Seater_Rooms=eight_seater,
                 Nine_Seater_Rooms=nine_seater,
-                Ten_Seater_Rooms=ten_seater
+                Ten_Seater_Rooms=ten_seater,
+                One_Seater_Price=one_seater_price, Two_Seater_Price=two_seater_price,
+                Three_Seater_Price=three_seater_price, Four_Seater_Price=four_seater_price,
+                Five_Seater_Price=five_seater_price, Six_Seater_Price=six_seater_price,
+                Seven_Seater_Price=seven_seater_price, Eight_Seater_Price=eight_seater_price,
+                Nine_Seater_Price=nine_seater_price, Ten_Seater_Price=ten_seater_price,
             )
         except ValidationError as e:
             messages.error(request, str(e))
             return redirect("add_hostel")
         
-        # Get all room types from the database
-        room_types_from_db = RoomType.objects.all()
-        room_type_mapping = {rt.type_name: rt for rt in room_types_from_db}
+        # Get all room types (created on first use, so rooms are always generated)
+        room_type_mapping = ensure_room_types()
         
         # Create or update room types with prices
         room_types_with_prices = [
@@ -1102,32 +1205,73 @@ def add_hostel(request):
         return redirect("list_hostels")
     
     # If GET request, fetch all room types to populate the form
-    room_types = RoomType.objects.all()
+    room_types = ensure_room_types().values()
     context = {'room_types': room_types}
     
     # Render the hostel creation form
     return render(request, 'hostel_management/add_hostel.html', context)
 
 def edit_hostel(request, hostel_id):
-    # Retrieve the hostel object or return 404 if not found
+    """Rename a hostel, change its student capacity and its per-semester room prices.
+
+    Room counts are fixed once rooms are generated (add or remove rooms on the Rooms
+    page), so they are shown read-only here. A price change re-prices that hostel's
+    rooms of the type; students' unpaid installments follow on their next allocation."""
+    from .allocation import DEFAULT_ROOM_PRICES
+    from .validation import FormValidator
+
     hostel = get_object_or_404(Hostel, Hostel_ID=hostel_id)
+    types = [('One', 1), ('Two', 2), ('Three', 3), ('Four', 4), ('Five', 5),
+             ('Six', 6), ('Seven', 7), ('Eight', 8), ('Nine', 9), ('Ten', 10)]
+    rows = []
+    for label, seats in types:
+        count = getattr(hostel, f'{label}_Seater_Rooms') or 0
+        price = getattr(hostel, f'{label}_Seater_Price') or 0
+        if not price:
+            room = hostel.room_set.filter(Room_Type=f'{label} Seater', Price__gt=0).first()
+            price = room.Price if room else DEFAULT_ROOM_PRICES[f'{label} Seater']
+        rows.append({'label': label, 'key': label.lower(), 'seats': seats, 'count': count, 'price': price})
+    beds = sum(hostel.room_set.values_list('Capacity', flat=True))
+    occupied = sum(hostel.room_set.values_list('Students_Alloted', flat=True))
+
     if request.method == 'POST':
-        # Update hostel fields based on the POST data
-        hostel.Hostel_Name = request.POST.get('hostel_name')
-        hostel.No_Of_Rooms = request.POST.get('no_of_rooms')
-        hostel.No_Of_Students = request.POST.get('no_of_students')
-        hostel.Single_Seater_Rooms = request.POST.get('single_seater')
-        hostel.Two_Seater_Rooms = request.POST.get('two_seater')
-        hostel.Three_Seater_Rooms = request.POST.get('three_seater')
-        hostel.Six_Seater_Rooms = request.POST.get('six_seater')
-        
-        # Save the updated hostel information
-        hostel.save()
-        messages.success(request, "Hostel updated successfully!")
+        v = FormValidator(request.POST)
+        name = v.text('hostel_name', 'Hostel name', max_length=255, min_length=3)
+        capacity = v.integer('no_of_students', 'Student capacity', min_value=300, max_value=20000)
+        new_prices = {}
+        for r in rows:
+            new_prices[r['label']] = v.integer(f"{r['key']}_seater_price", f"{r['label']}-seater price",
+                                               required=False, min_value=0, max_value=10_000_000, default=None)
+        if v.ok:
+            if Hostel.objects.filter(Hostel_Name__iexact=name).exclude(pk=hostel.pk).exists():
+                v.error("Another hostel already uses this name.")
+            if capacity < occupied:
+                v.error(f"Student capacity cannot be below the {occupied} students already living here.")
+        if not v.ok:
+            v.flash(request)
+            return render(request, 'hostel_management/edit_hostel.html',
+                          {'hostel': hostel, 'rows': rows, 'beds': beds, 'occupied': occupied, 'form_data': request.POST})
+        with transaction.atomic():
+            hostel.Hostel_Name = name
+            hostel.No_Of_Students = capacity
+            for r in rows:
+                price = new_prices[r['label']]
+                if price is not None:
+                    setattr(hostel, f"{r['label']}_Seater_Price", price)
+                    hostel.room_set.filter(Room_Type=f"{r['label']} Seater").update(Price=price)
+            hostel.No_Of_Rooms = hostel.total_rooms()
+            try:
+                hostel.save()
+            except ValidationError as exc:
+                transaction.set_rollback(True)
+                messages.error(request, ' '.join(exc.messages))
+                return redirect('edit_hostel', hostel_id=hostel.pk)
+        log_action(request, 'hostel_updated', details=f"{hostel.Hostel_Name} (capacity {capacity})")
+        messages.success(request, f"Hostel '{hostel.Hostel_Name}' updated successfully!")
         return redirect('list_hostels')
 
-    # Render the edit hostel form with the current hostel data
-    return render(request, 'hostel_management/edit_hostel.html', {'hostel': hostel})
+    return render(request, 'hostel_management/edit_hostel.html',
+                  {'hostel': hostel, 'rows': rows, 'beds': beds, 'occupied': occupied})
 
 def delete_hostel(request, hostel_id):
     # Retrieve the hostel object or return 404 if not found
@@ -1237,10 +1381,12 @@ def add_room(request):
         # 5. Validate hostel exists
         selected_hostel = None
         if hostel_id:
-            try:
-                selected_hostel = Hostel.objects.get(Hostel_ID=hostel_id)
-            except Hostel.DoesNotExist:
+            selected_hostel = Hostel.objects.filter(Hostel_ID=hostel_id).first() if hostel_id.isdigit() else None
+            if selected_hostel is None:
                 validation_errors.append("Selected hostel does not exist.")
+                hostel_id = ''
+            elif not can_access_hostel(request.user, selected_hostel.Hostel_ID):
+                validation_errors.append("You can only add rooms to your assigned residence.")
         
         # 6. Map room types to their capacities
         capacity_map = {
@@ -1262,12 +1408,10 @@ def add_room(request):
         
         # 7. Check if room number already exists in the hostel (case-insensitive)
         if room_no and hostel_id and not validation_errors:
-            existing_room = Room.objects.filter(
-                Room_No__iexact=room_no,
-                Hostel_ID=hostel_id
-            ).first()
+            existing_room = Room.objects.filter(Room_No__iexact=room_no).select_related('Hostel_ID').first()
             if existing_room:
-                validation_errors.append(f"Room number '{room_no}' already exists in this hostel.")
+                where = 'this hostel' if existing_room.Hostel_ID_id == selected_hostel.Hostel_ID else existing_room.Hostel_ID.Hostel_Name
+                validation_errors.append(f"Room number '{room_no}' is already used in {where}. Room numbers must be unique.")
         
         # 8. Advanced validation: Check for reasonable room distribution per floor
         if floor_no_int is not None and hostel_id and not validation_errors:
@@ -1299,6 +1443,10 @@ def add_room(request):
         # If all validations pass, create the room
         try:
             # Create room instance
+            from .allocation import DEFAULT_ROOM_PRICES, ensure_room_types
+            room_type_obj = ensure_room_types().get(room_type)
+            type_price = getattr(selected_hostel, room_type.replace(' ', '_') + '_Price', 0) or \
+                (room_type_obj.price if room_type_obj else 0) or DEFAULT_ROOM_PRICES.get(room_type, 5000)
             room = Room(
                 Room_No=room_no,
                 Room_Type=room_type,
@@ -1306,7 +1454,9 @@ def add_room(request):
                 Floor_No=floor_no_int,
                 Location=location,
                 Students_Alloted=0,  # Initially no students
-                Hostel_ID=selected_hostel  # Use the hostel object, not ID
+                Hostel_ID=selected_hostel,  # Use the hostel object, not ID
+                room_type_info=room_type_obj,
+                Price=type_price,
             )
             
             # Save the room
@@ -1406,63 +1556,37 @@ def edit_room(request, room_id):
     room = get_object_or_404(Room, Room_ID=room_id)
     
     if request.method == 'POST':
-        # Retrieve updated values from the form
-        room_no = request.POST.get('room_no')
-        room_type = request.POST.get('room_type')
-        floor_no = request.POST.get('floor_no')
-        location = request.POST.get('location')
-        students_alloted = request.POST.get('students_alloted', '0')
-        
-        # Convert numeric fields to integers
-        try:
-            floor_no = int(floor_no)
-            students_alloted = int(students_alloted)
-        except ValueError:
-            messages.error(request, "Invalid input. Please enter valid integers for floor number and students allocated.")
+        from .allocation import ROOM_TYPE_CAPACITY, refresh_room_availability
+        from .validation import FormValidator
+        v = FormValidator(request.POST)
+        room_no = v.text('room_no', 'Room number', max_length=10)
+        room_type = v.choice('room_type', 'Room type', list(ROOM_TYPE_CAPACITY))
+        floor_no = v.integer('floor_no', 'Floor number', min_value=0, max_value=50)
+        location = v.text('location', 'Location', max_length=100, required=False, default=room.Location)
+        if room_no and not re.match(r'^[A-Za-z0-9-]+$', room_no):
+            v.error("Room number may only contain letters, numbers and dashes.")
+        # Occupancy always comes from the students actually in the room, never from the form.
+        occupants = room.students.count()
+        capacity = ROOM_TYPE_CAPACITY.get(room_type)
+        if v.ok and capacity < occupants:
+            v.error(f"A {room_type.lower()} holds {capacity}, but {occupants} students live in this room. "
+                    "Move students out first (Assign Hostel).")
+        if v.ok and Room.objects.exclude(Room_ID=room_id).filter(Room_No__iexact=room_no).exists():
+            v.error(f"Room number {room_no} already exists.")
+        if not v.ok:
+            v.flash(request)
             return redirect('edit_room', room_id=room_id)
-        
-        # Map room types to their capacities
-        capacity_map = {
-            "One Seater": 1, 
-            "Two Seater": 2, 
-            "Three Seater": 3, 
-            "Four Seater": 4,
-            "Five Seater": 5,
-            "Six Seater": 6,
-            "Seven Seater": 7,
-            "Eight Seater": 8,
-            "Nine Seater": 9,
-            "Ten Seater": 10,
-        }
-        
-        capacity = capacity_map.get(room_type)
-        if not capacity:
-            messages.error(request, "Invalid room type selected.")
-            return redirect('edit_room', room_id=room_id)
-        
-        # Ensure students allocated doesn't exceed room capacity
-        if students_alloted > capacity:
-            messages.error(request, f"Allocated students ({students_alloted}) cannot exceed room capacity ({capacity}).")
-            return redirect('edit_room', room_id=room_id)
-        
-        # Check if the new room number already exists (except for the current room)
-        existing_room = Room.objects.exclude(Room_ID=room_id).filter(Room_No=room_no).first()
-        if existing_room:
-            messages.error(request, f"Room number {room_no} already exists.")
-            return redirect('edit_room', room_id=room_id)
-        
-        # Update the room details
+
         room.Room_No = room_no
         room.Room_Type = room_type
         room.Capacity = capacity
         room.Floor_No = floor_no
-        room.Location = location
-        room.Students_Alloted = students_alloted
-        
-        # Save the updated room details
+        room.Location = location or room.Location
+        room.Students_Alloted = occupants
         room.save()
-        
-        messages.success(request, "Room updated successfully!")
+        refresh_room_availability(room)
+
+        messages.success(request, f"Room {room.Room_No} updated successfully!")
         return redirect('list_rooms')
 
     # For GET request, load the current room details for editing
@@ -1477,12 +1601,16 @@ def delete_room(request, room_id):
     room = get_object_or_404(Room, Room_ID=room_id)
 
     if request.method == 'POST':
-        # Delete the room if confirmed
+        occupants = room.students.count()
+        if occupants:
+            messages.error(request, f"Room {room.Room_No} still has {occupants} student(s). "
+                                    "Move them to another room before deleting it.")
+            return redirect('list_rooms')
         room.delete()
         messages.success(request, "Room deleted successfully!")
         return redirect('list_rooms')
 
-    return render(request, 'delete_room_confirmation.html', {'room': room})
+    return render(request, 'room_management/delete_room_confirmation.html', {'room': room})
 
 
 # ===========================#
@@ -1521,143 +1649,90 @@ def compress_image(image):
 @login_required
 def add_student(request):
     if request.method == "POST":
-        email = request.POST.get("email")
-        room_id = request.POST.get("room_id")
-        hostel_id = request.POST.get("hostel_id")
-        registration_number = request.POST.get("registration_number")
-
-        # Check if the username or email already exists
-        if User.objects.filter(username=email).exists():
-            messages.error(request, "A user with this email already exists.")
+        from .allocation import allocate_student, AllocationError
+        from .validation import FormValidator, parse_int
+        v = FormValidator(request.POST)
+        first_name = v.text("first_name", "First name", max_length=50)
+        last_name = v.text("last_name", "Last name", max_length=50)
+        email = v.email("email").lower()
+        password = v.password("password")
+        registration_number = v.text("registration_number", "Registration number", max_length=20, min_length=3)
+        contact_info = v.phone("contact_info", "Contact number")
+        address = v.text("address", "Address", max_length=500, min_length=3)
+        department = v.text("department", "Department", max_length=100)
+        father_name = v.text("father_name", "Father's name", max_length=50)
+        initial_fee = v.decimal("initial_payment", "Initial payment", required=False, min_value=0, default=0)
+        room = hostel = None
+        room_id = parse_int(request.POST.get("room_id"))
+        hostel_id = parse_int(request.POST.get("hostel_id"))
+        if hostel_id is None:
+            v.error("Please select a hostel.")
+        else:
+            hostel = Hostel.objects.filter(pk=hostel_id).first()
+            if hostel is None:
+                v.error("The selected hostel does not exist.")
+        if room_id is None:
+            v.error("Please select a room.")
+        else:
+            room = Room.objects.filter(pk=room_id).first()
+            if room is None:
+                v.error("The selected room does not exist.")
+        if room and hostel and room.Hostel_ID_id != hostel.pk:
+            v.error("The selected room does not belong to the selected hostel.")
+        if room and room.Students_Alloted >= room.Capacity:
+            v.error(f"Room {room.Room_No} is full.")
+        if email and (User.objects.filter(username__iexact=email).exists() or User.objects.filter(email__iexact=email).exists()):
+            v.error("A user with this email already exists.")
+        if registration_number and Student.objects.filter(Registration_Number__iexact=registration_number).exists():
+            v.error("A student with this registration number already exists.")
+        if not v.ok:
+            v.flash(request)
             return redirect("add_student")
 
-        # Check if the registration number already exists
-        if Student.objects.filter(Registration_Number=registration_number).exists():
-            messages.error(request, "A student with this registration number already exists.")
-            return redirect("add_student")
-
-        try:
-            # Fetch room and hostel details
-            room = Room.objects.get(pk=room_id)
-            hostel = Hostel.objects.get(pk=hostel_id)
-        except (Room.DoesNotExist, Hostel.DoesNotExist):
-            messages.error(request, "Invalid room or hostel selection.")
-            return redirect("add_student")
-
-        # Check if room has remaining capacity
-        if room.remaining_capacity <= 0:
-            messages.error(request, "The selected room is full.")
-            return redirect("add_student")
-
-        # Create the user
-        user = User.objects.create_user(
-            username=email,
-            email=email,
-            password=request.POST.get("password"),
-            first_name=request.POST.get("first_name"),
-            last_name=request.POST.get("last_name"),
-        )
-        user.save()
-
-        # Process profile picture upload
         profile_picture = request.FILES.get("profile_picture")
         if profile_picture:
-            # Optional: Compress the image before saving
+            content_type = getattr(profile_picture, "content_type", "") or ""
+            if not content_type.startswith("image/"):
+                messages.error(request, "Profile picture must be an image file.")
+                return redirect("add_student")
             profile_picture = compress_image(profile_picture)
 
-        # Get room price - first check Room.Price, then room_type_info.price
-        room_price = 0
-        if hasattr(room, 'Price') and room.Price > 0:
-            room_price = room.Price
-        elif hasattr(room, 'room_type_info') and room.room_type_info and hasattr(room.room_type_info, 'price'):
-            room_price = room.room_type_info.price
-        
-        # If still no price, use default based on room type
-        if room_price == 0:
-            room_type_prices = {
-                "One Seater": 12000,
-                "Two Seater": 10000,
-                "Three Seater": 9000,
-                "Four Seater": 8000,
-                "Five Seater": 7500,
-                "Six Seater": 7000,
-                "Seven Seater": 6500,
-                "Eight Seater": 6000,
-                "Nine Seater": 5500,
-                "Ten Seater": 5000,
-                # Add default fallback
-                "Default": 5000
-            }
-            room_price = room_type_prices.get(room.Room_Type, room_type_prices["Default"])
+        try:
+            with transaction.atomic():
+                user = User.objects.create_user(
+                    username=email, email=email, password=password,
+                    first_name=first_name, last_name=last_name,
+                )
+                student = Student.objects.create(
+                    user=user, F_Name=first_name, L_Name=last_name,
+                    Contact_Info=contact_info, Address=address, Department=department,
+                    FatherName=father_name, fee_status="NOT_PAID",
+                    Registration_Number=registration_number, profile_picture=profile_picture,
+                )
+                allocate_student(student, room)
+                student.refresh_from_db()
+                room_price = student.room_price
+                total_fee = student.total_fee
+                if initial_fee and initial_fee > 0:
+                    first_payment = Payment.objects.filter(Student_ID=student, Installment_Number=1).first()
+                    if first_payment and initial_fee >= (first_payment.Amount_Due or 0):
+                        first_payment.Amount_Paid = first_payment.Amount_Due
+                        first_payment.Fee_Status = "PAID"
+                        first_payment.Payment_Mode = "CASH"
+                        first_payment.Payment_Date = timezone.now()
+                        first_payment.save()
+                        Payment.update_student_fee_status(student)
+                    elif first_payment:
+                        messages.warning(request, "The initial payment was less than the first installment, so it was not recorded. Record it from the student's fee page instead.")
+                set_user_role(user, roles.STUDENT)
+        except AllocationError as exc:
+            messages.error(request, str(exc))
+            return redirect("add_student")
 
-        # Calculate total fee (room price for each semester - 8 semesters total)
-        total_fee = room_price * 8  # 4 years, 2 semesters per year
-
-        # Create the student record with room price and total fee
-        student = Student.objects.create(
-            user=user,
-            F_Name=request.POST.get("first_name"),
-            L_Name=request.POST.get("last_name"),
-            Contact_Info=request.POST.get("contact_info"),
-            Address=request.POST.get("address"),
-            Department=request.POST.get("department"),
-            FatherName=request.POST.get("father_name"),
-            fee_status="NOT_PAID",
-            Room_ID=room,
-            Hostel_ID=hostel,
-            Registration_Number=registration_number,
-            profile_picture=profile_picture,
-            room_price=room_price,  # Store the room price for the student
-            total_fee=total_fee     # Store the total fee for all semesters
-        )
-
-        # Increment Students_Alloted in the Room
-        room.Students_Alloted += 1
-        room.save()
-
-        # Create fee records for each semester
-        current_year = timezone.now().year
-        semesters = []
-        for i in range(4):  # 4 years
-            semesters.extend([f'Fall-{current_year + i}', f'Spring-{current_year + i + 1}'])
-        
-        # Create fee records for each semester
-        for i, semester in enumerate(semesters, 1):
-            Payment.objects.create(
-                Student_ID=student,
-                Fee_Type=semester,
-                Amount_Due=room_price,  # Set the Amount_Due field
-                Amount_Paid=0,  # Initially 0
-                Receipt_Number=f"{registration_number}-{i}",
-                Fee_Status="UNPAID",  # Change from "NOT_PAID" to "UNPAID" to match the model choices
-                Payment_Mode="",  # Leave blank instead of "PENDING"
-                Installment_Number=i,
-                Due_Date=None  # No due date initially
-            )
-        # Handle initial payment if provided
-        initial_fee = request.POST.get("initial_payment", 0)
-        if initial_fee and float(initial_fee) > 0:
-            # Find the first semester payment record
-            first_payment = Payment.objects.filter(Student_ID=student, Installment_Number=1).first()
-            if first_payment:
-                first_payment.Amount_Paid = float(initial_fee)
-                first_payment.Fee_Status = "PAID"
-                first_payment.Payment_Mode = "CASH"  # Default or could be from form
-                first_payment.Payment_Date = timezone.now()
-                first_payment.save()
-
-            # Update student fee status
-            if float(initial_fee) >= total_fee:
-                student.fee_status = "FULLY_PAID"
-            elif float(initial_fee) >= room_price:
-                student.fee_status = "PARTIALLY_PAID"
-            student.save()
-
-        set_user_role(user, roles.STUDENT)
         log_action(request, 'student_admitted', target_user=user, details=f"{registration_number} -> room {room.Room_No}")
         notify.notify_student_admission(student, actor=request.user)
 
-        messages.success(request, f"Student added successfully! Room fee per semester: ₹{room_price}, Total fee: ₹{total_fee}")
+        messages.success(request, f"Student added successfully! Room fee per semester: Rs {room_price:,.0f}, total fee: Rs {total_fee:,.0f}")
         return redirect("list_students")
 
     # For GET request, load hostels and rooms for selection with prices
@@ -2074,14 +2149,22 @@ def bulk_fee_reminder(request):
             Q(fee_status='NOT_PAID') | Q(fee_status='PARTIALLY_PAID')
         ).select_related('user', 'Room_ID', 'Hostel_ID')
         
-        # Check if any students were selected
-        selected_students = request.POST.getlist('selected_students')
-        if selected_students:
-            students_to_remind = students_to_remind.filter(Student_ID__in=selected_students)
-        
-        # Get reminder message from form
-        reminder_subject = request.POST.get('reminder_subject', 'Fee Payment Reminder')
-        reminder_message = request.POST.get('reminder_message', '')
+        # Only the students ticked on the form (never "everyone" by accident)
+        selected_students = [sid for sid in request.POST.getlist('selected_students') if str(sid).isdigit()]
+        reminder_subject = (request.POST.get('reminder_subject') or '').strip()
+        reminder_message = (request.POST.get('reminder_message') or '').strip()
+        problems = []
+        if not selected_students:
+            problems.append("Select at least one student to remind.")
+        if not reminder_subject:
+            problems.append("Subject is required.")
+        if len(reminder_message) < 20:
+            problems.append("Message must be at least 20 characters.")
+        if problems:
+            for problem in problems:
+                messages.error(request, problem)
+            return redirect('bulk_fee_reminder')
+        students_to_remind = students_to_remind.filter(Student_ID__in=selected_students)
         
         # Track successful and failed emails
         success_count = 0
@@ -2176,67 +2259,74 @@ def edit_student(request, student_id):
     warden_edit = is_warden(request.user)
 
     if request.method == 'POST':
-        # Get the previous room before changes
-        previous_room = student.Room_ID
+        from .allocation import allocate_student, AllocationError
+        from .validation import FormValidator, parse_int
+        v = FormValidator(request.POST)
+        first_name = v.text('first_name', 'First name', max_length=50)
+        last_name = v.text('last_name', 'Last name', max_length=50)
+        email = v.email('email').lower()
+        contact_info = v.phone('contact_info', 'Contact number')
+        address = v.text('address', 'Address', max_length=500, min_length=3)
+        department = v.text('department', 'Department', max_length=100)
+        father_name = v.text('father_name', "Father's name", max_length=50)
+        new_registration_number = v.text('registration_number', 'Registration number', max_length=20, min_length=3)
+        fee_status = None
+        if not warden_edit:
+            fee_status = v.choice('fee_status', 'Fee status', Student.PAYMENT_STATUS_CHOICES,
+                                  required=False, default=student.fee_status)
+        if new_registration_number and new_registration_number != student.Registration_Number and \
+                Student.objects.filter(Registration_Number__iexact=new_registration_number).exclude(pk=student.pk).exists():
+            v.error("The registration number already exists. Please choose a different one.")
+        if email and student.user and User.objects.filter(email__iexact=email).exclude(pk=student.user.pk).exists():
+            v.error("Another account already uses this email address.")
 
-        # Update student details from form data
-        student.F_Name = request.POST.get('first_name')
-        student.L_Name = request.POST.get('last_name')
-        student.user.email = request.POST.get('email')  # Update user email
-        student.Contact_Info = request.POST.get('contact_info')
-        student.Address = request.POST.get('address')
-        student.Department = request.POST.get('department')
-        student.FatherName = request.POST.get('father_name')
-        if not warden_edit:  # Wardens can't change fee data
-            student.fee_status = request.POST.get('fee_status')
+        room = Room.objects.select_related('Hostel_ID').filter(pk=parse_int(request.POST.get('room_id'), -1)).first()
+        hostel = Hostel.objects.filter(pk=parse_int(request.POST.get('hostel_id'), -1)).first()
+        if room is None or hostel is None:
+            v.error("Please select a valid hostel and room.")
+        elif room.Hostel_ID_id != hostel.pk:
+            v.error("The selected room does not belong to the selected hostel.")
+        elif warden_edit and not can_access_hostel(request.user, hostel.Hostel_ID):
+            v.error("Wardens can only allocate rooms inside their assigned residence.")
 
-        # Handle the registration number update and check if it's unique
-        new_registration_number = request.POST.get('registration_number')
-        if new_registration_number != student.Registration_Number:
-            if Student.objects.filter(Registration_Number=new_registration_number).exists():
-                messages.error(request, "The registration number already exists. Please choose a different one.")
-                return redirect('edit_student', student_id=student_id)
-            student.Registration_Number = new_registration_number  # Update the registration number
-
-        # Fetch room and hostel details from the form
-        room_id = request.POST.get('room_id')
-        hostel_id = request.POST.get('hostel_id')
-
-        try:
-            # Update room and hostel
-            student.Room_ID = get_object_or_404(Room, Room_ID=room_id)
-            student.Hostel_ID = get_object_or_404(Hostel, Hostel_ID=hostel_id)
-        except (Room.DoesNotExist, Hostel.DoesNotExist):
-            messages.error(request, "Invalid Room or Hostel ID selected!")
-            return redirect('edit_student', student_id=student_id)
-        if warden_edit and not (can_access_hostel(request.user, student.Hostel_ID.Hostel_ID)
-                                and student.Room_ID.Hostel_ID_id == student.Hostel_ID.Hostel_ID):
-            messages.error(request, "Wardens can only allocate rooms inside their assigned residence.")
-            return redirect('edit_student', student_id=student_id)
-        room_changed = previous_room != student.Room_ID
-
-        # Handle the room allocation properly
-        if previous_room and student.Room_ID != previous_room:
-            # Decrease the capacity of the previous room (remove the student)
-            if previous_room.Students_Alloted > 0:
-                previous_room.Students_Alloted -= 1
-                previous_room.save()
-
-        # Update room allocations if the room changes
-        if student.Room_ID and room_changed:
-            student.Room_ID.Students_Alloted += 1
-            student.Room_ID.save()
-
-        # Handle profile picture upload
         profile_picture = request.FILES.get('profile_picture')
+        if profile_picture and not (getattr(profile_picture, 'content_type', '') or '').startswith('image/'):
+            v.error("Profile picture must be an image file.")
+
+        if not v.ok:
+            v.flash(request)
+            return redirect('edit_student', student_id=student_id)
+
+        student.F_Name = first_name
+        student.L_Name = last_name
+        student.Contact_Info = contact_info
+        student.Address = address
+        student.Department = department
+        student.FatherName = father_name
+        student.Registration_Number = new_registration_number
+        if fee_status:
+            student.fee_status = fee_status
         if profile_picture:
             student.profile_picture = profile_picture
-
-        # Save the user and student details
-        student.user.save()  # Save the user model
-        student.save()  # Save the student model
+        try:
+            with transaction.atomic():
+                if student.user:
+                    student.user.email = email
+                    if student.user.username == (student.user.email or '') or '@' in (student.user.username or ''):
+                        if not User.objects.filter(username__iexact=email).exclude(pk=student.user.pk).exists():
+                            student.user.username = email
+                    student.user.first_name = first_name
+                    student.user.last_name = last_name
+                    student.user.save()
+                student.save()
+                room_changed = allocate_student(student, room)
+        except AllocationError as exc:
+            messages.error(request, str(exc))
+            return redirect('edit_student', student_id=student_id)
 
         if room_changed:
+            log_action(request, 'room_allocated', target_user=student.user,
+                       details=f"{student.Registration_Number} -> room {room.Room_No}")
             notify.notify_room_allocation(student, actor=request.user)
 
         messages.success(request, 'Student updated successfully!')
@@ -2254,26 +2344,20 @@ def delete_student(request, student_id):
     room = student.Room_ID  # Get the assigned room
 
     if request.method == "POST":
-        # Delete the student from the database
-        student.delete()
-        
-        # Update the room allocation count
-        if room:
-            # Ensure the room doesn't go below 0 students
-            room.Students_Alloted = max(room.Students_Alloted - 1, 0)
-            
-            # Save the room after updating the student count
-            room.save()
-            
-            # No need to manually set remaining_capacity since it's a property
-            # that calculates automatically
+        from .allocation import release_student
+        with transaction.atomic():
+            release_student(student)
+            user = student.user
+            log_action(request, 'student_deleted', target_user=user,
+                       details=f"{student.Registration_Number} removed")
+            student.delete()
 
         # Display success message and redirect to the student list
         messages.success(request, "Student deleted successfully, and room availability updated!")
         return redirect("list_students")  # Redirect to student list
 
     # Render confirmation template
-    return render(request, "confirm_delete.html", {"student": student})
+    return render(request, "student_management/delete_student_confirmation.html", {"student": student})
 
 # ===========================
 # Add Notice View Function (Admin only)
@@ -2306,34 +2390,30 @@ def add_notice(request):
     
     # Handle POST request to create a new notice
     if request.method == 'POST':
-        title = request.POST.get('title')
-        content = request.POST.get('content')
-        expiry_date_str = request.POST.get('expiry_date')
-        
-        # Handle expiry date properly
+        from .validation import FormValidator
+        v = FormValidator(request.POST)
+        title = v.text('title', 'Title', max_length=255, min_length=3)
+        content = v.text('content', 'Notice content', min_length=10)
+        expiry = v.date('expiry_date', 'Expiry date', required=False, not_before=timezone.localdate())
+        if not v.ok:
+            v.flash(request)
+            return render(request, 'notice_complaint_management/add_notice.html', {'form_data': request.POST})
         expiry_date = None
-        if expiry_date_str and expiry_date_str.strip():
-            try:
-                expiry_date = timezone.make_aware(datetime.strptime(expiry_date_str, '%Y-%m-%d'))
-            except ValueError:
-                messages.error(request, 'Invalid date format. Please use YYYY-MM-DD format.')
-                return render(request, 'add_notice.html')
-        
-        # Create and save the new notice
-        notice = NoticeBoard.objects.create(
+        if expiry:
+            # A notice stays visible until the end of its expiry day.
+            expiry_date = timezone.make_aware(datetime.combine(expiry, datetime.max.time().replace(microsecond=0)))
+
+        NoticeBoard.objects.create(
             Title=title,
             Content=content,
             Expiry_Date=expiry_date,
             Admin_ID=admin,  # Automatically link the notice to the admin
             Is_Active=True
         )
-        
-        # Display success message
-        messages.success(request, 'Notice created successfully!')
-        
-        # Redirect to dashboard to see the notice right away
-        return redirect('dashboard')  # Changed from 'list_of_notices'
-    
+        log_action(request, 'notice_published', details=title[:120])
+        messages.success(request, 'Notice published successfully!')
+        return redirect('list_of_notices')
+
     # Render the notice creation page
     return render(request, 'notice_complaint_management/add_notice.html')
 
@@ -2362,7 +2442,7 @@ def view_notice(request, notice_id):
     except NoticeBoard.DoesNotExist:
         # Handle the case where the notice doesn't exist
         messages.error(request, 'Notice not found!')
-        return redirect('notice_complaint_management/list_of_notices')
+        return redirect('list_of_notices')
 
 @login_required
 def edit_notice(request, notice_id):
@@ -2375,16 +2455,24 @@ def edit_notice(request, notice_id):
         notice = NoticeBoard.objects.get(Notice_ID=notice_id)
         
         if request.method == 'POST':
-            # Update notice fields from the form data
-            notice.Title = request.POST.get('title')
-            notice.Content = request.POST.get('content')
-            notice.Expiry_Date = request.POST.get('expiry_date') or None
+            from .validation import FormValidator
+            v = FormValidator(request.POST)
+            title = v.text('title', 'Title', max_length=255, min_length=3)
+            content = v.text('content', 'Notice content', min_length=10)
+            expiry = v.date('expiry_date', 'Expiry date', required=False)
+            if not v.ok:
+                v.flash(request)
+                return render(request, 'notice_complaint_management/edit_notice.html', {'notice': notice})
+            notice.Title = title
+            notice.Content = content
+            notice.Expiry_Date = (timezone.make_aware(datetime.combine(expiry, datetime.max.time().replace(microsecond=0)))
+                                  if expiry else None)
             notice.Is_Active = 'is_active' in request.POST
             notice.save()
-            
+
             messages.success(request, 'Notice updated successfully!')
             return redirect('view_notice', notice_id=notice_id)
-            
+
         # Render the edit form with current notice data
         return render(request, 'notice_complaint_management/edit_notice.html', {'notice': notice})
     except NoticeBoard.DoesNotExist:
@@ -2408,7 +2496,7 @@ def delete_notice(request, notice_id):
 
     # Handle GET request to show the delete confirmation page
     if request.method == 'GET':
-        return render(request, 'delete_notice_confirmation.html', {'notice': notice})
+        return render(request, 'notice_complaint_management/delete_notice_confirmation.html', {'notice': notice})
 
     # Handle POST request to delete the notice
     if request.method == 'POST':
@@ -2421,11 +2509,17 @@ def delete_notice(request, notice_id):
 #Student view All Notices
 # ===========================
 
+def live_notices():
+    """Published notices students can see: active and not past their expiry date."""
+    return NoticeBoard.objects.filter(Is_Active=True).filter(
+        Q(Expiry_Date__isnull=True) | Q(Expiry_Date__gte=timezone.now()))
+
+
 @login_required
 def student_notices(request):
     # Fetch all active notices from the database
-    notices = NoticeBoard.objects.filter(Is_Active=True).order_by('-Created_At')
-    
+    notices = live_notices().order_by('-Created_At')
+
     # Render the notice board for students
     return render(request, 'notice_complaint_management/student_notices.html', {'notices': notices})
 
@@ -2433,7 +2527,7 @@ def student_notices(request):
 def student_view_notice(request, notice_id):
     try:
         # Attempt to retrieve the notice by its ID and ensure it is active
-        notice = get_object_or_404(NoticeBoard, Notice_ID=notice_id, Is_Active=True)
+        notice = get_object_or_404(live_notices(), Notice_ID=notice_id)
         
         # Render the notice details for the student
         return render(request, 'notice_complaint_management/view_notice_student.html', {'notice': notice})
@@ -2460,9 +2554,15 @@ def submit_complaint(request):
     student = request.user.student  # Get the student object related to the user
 
     if request.method == "POST":
-        # Capture complaint details from the form
-        complaint_description = request.POST.get('complaint_description')
-        complaint_type = request.POST.get('complaint_type')
+        from .validation import FormValidator
+        v = FormValidator(request.POST)
+        complaint_type = v.choice('complaint_type', 'Complaint type',
+                                  ['Academic', 'Administrative', 'Facility', 'Technical', 'Other',
+                                   'Maintenance', 'Mess', 'Room', 'Security', 'Cleanliness'])
+        complaint_description = v.text('complaint_description', 'Description', min_length=10, max_length=2000)
+        if not v.ok:
+            v.flash(request)
+            return render(request, 'notice_complaint_management/submit_complaint.html', {'form_data': request.POST})
 
         # Fetch the first admin (in a real app, choose an appropriate admin)
         admin = Admin.objects.first()
@@ -2527,12 +2627,36 @@ def list_complaints(request):
 @login_required
 def request_visitor(request):
     if request.method == 'POST':
-        visitor_name = request.POST['visitor_name']
-        contact_info = request.POST['contact_info']
-        visitor_id_proof = request.POST['cnic']  # Use Visitor_ID_Proof field
-        purpose_of_visit = request.POST['purpose_of_visit']
-        time_in = request.POST['time_in']
-        time_out = request.POST['time_out']
+        from .validation import FormValidator
+        v = FormValidator(request.POST)
+        visitor_name = v.text('visitor_name', 'Visitor name', min_length=3, max_length=255)
+        contact_info = v.phone('contact_info', 'Visitor contact number')
+        visitor_id_proof = v.cnic('cnic', 'Visitor CNIC')
+        purpose_of_visit = v.text('purpose_of_visit', 'Purpose of visit', min_length=3, max_length=255)
+        time_in = time_out = None
+        for field, label in (('time_in', 'Time in'), ('time_out', 'Time out')):
+            raw = (request.POST.get(field) or '').strip()
+            value = None
+            for fmt in ('%Y-%m-%dT%H:%M', '%Y-%m-%dT%H:%M:%S', '%Y-%m-%d %H:%M'):
+                try:
+                    value = timezone.make_aware(datetime.strptime(raw, fmt))
+                    break
+                except ValueError:
+                    continue
+            if value is None:
+                v.error(f"{label} is required and must be a valid date and time.")
+            if field == 'time_in':
+                time_in = value
+            else:
+                time_out = value
+        if time_in and time_out:
+            if time_out <= time_in:
+                v.error("Time out must be after time in.")
+            if time_in < timezone.now() - timedelta(minutes=5):
+                v.error("Time in cannot be in the past.")
+        if not v.ok:
+            v.flash(request)
+            return render(request, 'visitor_management/request_visitor.html', {'form_data': request.POST})
 
         # Ensure that the visitor is linked to the logged-in student
         visitor = Visitor.objects.create(
@@ -2673,7 +2797,7 @@ def admin_showcase_notices(request):
 @user_passes_test(is_staff_role)
 def create_showcase_notice(request):
     if request.method == 'POST':
-        form = ShowcaseNoticeForm(request.POST)
+        form = _scoped_notice_form(request, ShowcaseNoticeForm(request.POST))
         if form.is_valid():
             notice = form.save(commit=False)
             notice.created_by = request.user
@@ -2694,13 +2818,20 @@ def create_showcase_notice(request):
             
             messages.success(request, 'Disciplinary notice created successfully.')
             return redirect('admin_showcase_notices')  # Use the URL name, not the path
+        messages.error(request, 'Please fix the highlighted fields.')
     else:
-        form = ShowcaseNoticeForm()
-    
+        form = _scoped_notice_form(request, ShowcaseNoticeForm())
+
     context = {
         'form': form,
     }
     return render(request, 'student_showcaseNotice/create_showcase_notice.html', context)
+
+
+def _scoped_notice_form(request, form):
+    """Wardens may only pick students from their assigned residences."""
+    form.fields['students'].queryset = scope_queryset(request.user, form.fields['students'].queryset, 'Hostel_ID')
+    return form
 
 @login_required
 @user_passes_test(is_staff_role)
@@ -2722,7 +2853,7 @@ def edit_showcase_notice(request, notice_id):
     
     if request.method == 'POST':
         # Create the form instance with POST data
-        form = ShowcaseNoticeForm(request.POST, instance=notice)
+        form = _scoped_notice_form(request, ShowcaseNoticeForm(request.POST, instance=notice))
         if form.is_valid():
             # Save the notice
             notice = form.save()
@@ -2743,9 +2874,9 @@ def edit_showcase_notice(request, notice_id):
             
             messages.success(request, 'Disciplinary notice updated successfully.')
             return redirect('admin_showcase_notices')  # Redirect to the notices list
-            
+        messages.error(request, 'Please fix the highlighted fields.')
     else:
-        form = ShowcaseNoticeForm(instance=notice)
+        form = _scoped_notice_form(request, ShowcaseNoticeForm(instance=notice))
         form.initial['students'] = notice.students.all()  # Pre-populate the students field
     
     context = {
@@ -2769,6 +2900,25 @@ def delete_showcase_notice(request, notice_id):
         'notice': notice,
     }
     return render(request, 'student_showcaseNotice/delete_showcase_notice.html', context)
+
+def mark_showcase_fine_paid(request, student_notice_id):
+    """Staff mark one student's disciplinary fine as paid (POST only)."""
+    student_notice = get_object_or_404(StudentShowcaseNotice.objects.select_related('student', 'notice'), pk=student_notice_id)
+    if request.method != 'POST':
+        return redirect('view_showcase_notice', notice_id=student_notice.notice_id)
+    if not can_access_student(request.user, student_notice.student):
+        return forbidden(request, message="This student is not in a residence assigned to you.")
+    if not student_notice.notice.fine_amount:
+        messages.warning(request, "This notice has no fine to pay.")
+    elif student_notice.paid:
+        messages.info(request, "This fine is already marked as paid.")
+    else:
+        student_notice.mark_as_paid()
+        log_action(request, 'fine_paid', target_user=student_notice.student.user,
+                   details=f"notice {student_notice.notice_id}: Rs {student_notice.notice.fine_amount}")
+        messages.success(request, f"Fine marked as paid for {student_notice.student.F_Name} {student_notice.student.L_Name}.")
+    return redirect('view_showcase_notice', notice_id=student_notice.notice_id)
+
 
 # Student Views for Showcase Notices
 @login_required
@@ -3021,58 +3171,68 @@ def apply_for_mess(request):
     })
 
 
+def _fingerprint_mock_enabled():
+    return getattr(settings, 'FINGERPRINT_MOCK', True)
+
+
 @login_required
 @require_http_methods(["GET"])
 def check_flask_service_status(request):
-    """Check if Flask fingerprint service is running"""
+    """Is the local fingerprint (Flask) service running? Reports mock mode when it is not."""
     try:
-        response = requests.get(f"{FLASK_SERVICE_URL}/status", timeout=5)
+        response = requests.get(f"{FLASK_SERVICE_URL}/status", timeout=2)
         if response.status_code == 200:
             data = response.json()
             return JsonResponse({
                 'success': True,
+                'mock': False,
                 'status': data.get('status', 'unknown'),
                 'message': data.get('message', 'Service is running'),
                 'sdk_available': data.get('sdk_available', False)
             })
-        else:
-            return JsonResponse({
-                'success': False,
-                'message': 'Service not responding correctly'
-            })
-    except requests.exceptions.RequestException:
-        return JsonResponse({
-            'success': False,
-            'message': 'Flask service is not running. Please start the fingerprint service.'
-        })
+    except (requests.exceptions.RequestException, ValueError):
+        pass
+    if _fingerprint_mock_enabled():
+        return JsonResponse({'success': True, 'mock': True,
+                             'message': 'Scanner not connected - demo (mock) fingerprint mode is on.'})
+    return JsonResponse({'success': False, 'mock': False,
+                         'message': 'Fingerprint service is not running. Please start the fingerprint service.'})
+
 
 @login_required
 @require_http_methods(["POST"])
 def capture_fingerprint_api(request):
-    """API endpoint to capture fingerprint via Flask service"""
+    """Capture a fingerprint through the local Flask service.
+
+    When the scanner service is not running and FINGERPRINT_MOCK is on (the default for
+    this project), a demo template unique to the student is returned instead so the mess
+    application flow can be completed without hardware."""
     try:
-        # Make request to Flask service
         response = requests.get(f"{FLASK_SERVICE_URL}/capture", timeout=40)
-        
         if response.status_code == 200:
-            data = response.json()
-            return JsonResponse(data)
-        else:
-            return JsonResponse({
-                'success': False,
-                'message': 'Failed to communicate with fingerprint service'
-            })
-            
+            return JsonResponse(response.json())
+        service_error = 'Failed to communicate with fingerprint service'
     except requests.exceptions.Timeout:
-        return JsonResponse({
-            'success': False,
-            'message': 'Fingerprint capture timed out. Please try again.'
-        })
-    except requests.exceptions.RequestException as e:
-        return JsonResponse({
-            'success': False,
-            'message': f'Error connecting to fingerprint service: {str(e)}'
-        })
+        return JsonResponse({'success': False, 'message': 'Fingerprint capture timed out. Please try again.'})
+    except (requests.exceptions.RequestException, ValueError) as exc:
+        service_error = f'Fingerprint service is not reachable ({exc.__class__.__name__}).'
+
+    if _fingerprint_mock_enabled():
+        import hashlib
+        student = getattr(request.user, 'student', None)
+        seed = f"uniadmin-mock-{student.pk if student else request.user.pk}".encode()
+        template = base64.b64encode(hashlib.sha256(seed).digest() * 4).decode()
+        return JsonResponse({'success': True, 'mock': True, 'template': template,
+                             'message': 'Demo fingerprint captured (scanner not connected).'})
+    return JsonResponse({'success': False, 'message': service_error})
+
+
+@login_required
+@require_http_methods(["GET"])
+def check_fingerprint_enrollment(request):
+    student = getattr(request.user, 'student', None)
+    enrolled = bool(student) and Fingerprint.objects.filter(student=student).exists()
+    return JsonResponse({'enrolled': enrolled})
 
 @login_required
 @csrf_exempt
@@ -3433,7 +3593,7 @@ def mark_attendance(request):
     mess_membership = MessMembership.objects.filter(student=student, approved=True, is_active=True).first()
     if not mess_membership:
         messages.error(request, "You are not a mess member. Please apply for a mess membership first.")
-        return redirect('mess_apply')
+        return redirect('apply_for_mess')
 
     # Proceed with marking attendance if the student is a mess member
     today = timezone.now().date()
@@ -3829,33 +3989,19 @@ def dinner_attendance(request):
 @staff_member_required
 def add_mess_menu(request):
     if request.method == 'POST':
-        date_str = request.POST.get('date')
-        meal_time = request.POST.get('meal_time')
-        dish_name = request.POST.get('dish_name')
-        price_str = request.POST.get('price', '0')
-
-        # Convert price to Decimal (using '0' as a fallback)
-        try:
-            price = Decimal(price_str.strip() or '0')
-        except Exception:
-            price = Decimal('0')
-
-        # Parse the date string into a date object
-        try:
-            date_obj = datetime.strptime(date_str, '%Y-%m-%d').date()
-        except ValueError as e:
-            messages.error(request, f"Invalid date format: {e}")
+        from .validation import FormValidator
+        v = FormValidator(request.POST)
+        date_obj = v.date('date', 'Date')
+        meal_time = v.choice('meal_time', 'Meal', MessMenu.MEAL_CHOICES)
+        dish_name = v.text('dish_name', 'Dish name', min_length=2, max_length=500)
+        price = v.decimal('price', 'Price', min_value=0, max_value=9999)
+        if not v.ok:
+            v.flash(request)
             return redirect('add_mess_menu')
 
-        # Create and save the menu item (model save() will auto-calculate day, week_number, month, year)
-        menu_item = MessMenu(
-            date=date_obj,
-            meal_time=meal_time,
-            dish_name=dish_name,
-            price=price
-        )
-        menu_item.save()
-        messages.success(request, "Menu item added successfully!")
+        # Model save() auto-calculates day, week_number, month, year
+        MessMenu(date=date_obj, meal_time=meal_time, dish_name=dish_name, price=price).save()
+        messages.success(request, f"{dish_name} added to the menu for {date_obj:%d %b %Y}.")
         return redirect('view_mess_menu')
 
     context = {
@@ -3868,46 +4014,39 @@ def add_mess_menu(request):
 @staff_member_required
 def add_multiple_menu_items(request):
     if request.method == 'POST':
-        try:
-            start_date_str = request.POST.get('start_date')
-            end_date_str = request.POST.get('end_date')
-            days = request.POST.getlist('days')
-            meal_time = request.POST.get('meal_time')
-            dish_name = request.POST.get('dish_name')
-            price_str = request.POST.get('price', '0')
-            
-            # Convert price to Decimal
-            price = Decimal(price_str.strip() or '0')
-
-            # Parse the start and end dates
-            start_date_obj = datetime.strptime(start_date_str, '%Y-%m-%d').date()
-            end_date_obj = datetime.strptime(end_date_str, '%Y-%m-%d').date()
-
-            # Validate date range
+        from .validation import FormValidator
+        v = FormValidator(request.POST)
+        start_date_obj = v.date('start_date', 'Start date')
+        end_date_obj = v.date('end_date', 'End date')
+        meal_time = v.choice('meal_time', 'Meal', MessMenu.MEAL_CHOICES)
+        dish_name = v.text('dish_name', 'Dish name', min_length=2, max_length=500)
+        price = v.decimal('price', 'Price', min_value=0, max_value=9999)
+        valid_days = [code for code, _ in MessMenu.DAY_CHOICES]
+        days = [d for d in request.POST.getlist('days') if d in valid_days]
+        if not days:
+            v.error("Select at least one day of the week.")
+        if start_date_obj and end_date_obj:
             if start_date_obj > end_date_obj:
-                messages.error(request, "Start date must be before or equal to end date.")
-                return redirect('add_multiple_menu_items')
-
-            # Loop over the date range and add items for selected days
-            current_date = start_date_obj
-            while current_date <= end_date_obj:
-                # Calculate day code (e.g., 'MON', 'TUE', etc.)
-                day_code = current_date.strftime('%a').upper()[:3]
-                if day_code in days:
-                    menu_item = MessMenu(
-                        date=current_date,
-                        meal_time=meal_time,
-                        dish_name=dish_name,
-                        price=price
-                    )
-                    menu_item.save()
-                current_date += timedelta(days=1)
-
-            messages.success(request, "Multiple menu items added successfully!")
-            return redirect('view_mess_menu')
-        except ValueError as e:
-            messages.error(request, f"Invalid date format: {e}")
+                v.error("Start date must be before or equal to end date.")
+            elif (end_date_obj - start_date_obj).days > 366:
+                v.error("The date range can be at most one year.")
+        if not v.ok:
+            v.flash(request)
             return redirect('add_multiple_menu_items')
+
+        created = 0
+        current_date = start_date_obj
+        while current_date <= end_date_obj:
+            if current_date.strftime('%a').upper()[:3] in days:
+                MessMenu(date=current_date, meal_time=meal_time, dish_name=dish_name, price=price).save()
+                created += 1
+            current_date += timedelta(days=1)
+
+        if created:
+            messages.success(request, f"{created} menu item{'s' if created != 1 else ''} added successfully!")
+        else:
+            messages.warning(request, "No dates in that range fall on the selected days, so nothing was added.")
+        return redirect('view_mess_menu')
 
     context = {
         'meal_choices': MessMenu.MEAL_CHOICES,
@@ -3989,7 +4128,7 @@ def stripe_success(request):
     session_id = request.GET.get('session_id')
     if not session_id:
         messages.error(request, "No payment session found.")
-        return redirect('add_mess_payment')
+        return redirect('mess_bill')
     
     try:
         # Retrieve the session details
@@ -4100,11 +4239,11 @@ def stripe_success(request):
                 print(f"Payment completion error: {str(e)}")
         
         # Use the provided success.html template to show payment success
-        return render(request, 'mess_management/payment_success.html', context)
+        return render(request, 'mess_bill_payment/payment_success.html', context)
         
     except Exception as e:
         messages.error(request, f"Error processing payment: {str(e)}")
-        return redirect('add_mess_payment')
+        return redirect('mess_bill')
 
 
 @login_required
@@ -4113,7 +4252,7 @@ def stripe_cancel(request):
     Handle cancelled Stripe payment for mess payments
     """
     messages.info(request, "Payment was cancelled.")
-    return redirect('add_mess_payment')
+    return redirect('mess_bill')
 
 
 @csrf_exempt
@@ -4229,7 +4368,7 @@ def create_stripe_checkout_session(request):
     """
     if request.method != 'POST':
         messages.error(request, "Invalid request method.")
-        return redirect('add_mess_payment')
+        return redirect('mess_bill')
     
     # Only students can make mess payments
     if not hasattr(request.user, 'student'):
@@ -4244,7 +4383,7 @@ def create_stripe_checkout_session(request):
         
         if amount <= 0:
             messages.error(request, "Payment amount must be greater than zero.")
-            return redirect('add_mess_payment')
+            return redirect('mess_bill')
             
         # Convert to paise/cents for Stripe (smallest currency unit)
         stripe_amount = int(amount * 100)
@@ -4299,10 +4438,10 @@ def create_stripe_checkout_session(request):
         
     except ValueError:
         messages.error(request, "Invalid payment amount.")
-        return redirect('add_mess_payment')
+        return redirect('mess_bill')
     except Exception as e:
         messages.error(request, f"Error creating payment: {str(e)}")
-        return redirect('add_mess_payment')
+        return redirect('mess_bill')
 
 
 def generate_daily_bill(student, date):
@@ -4546,6 +4685,23 @@ def is_admin(user):
 
 
 
+MESS_REQUEST_METHODS = [
+    ('CASH', 'Cash'),
+    ('BANK', 'Bank Transfer'),
+    ('OTHER', 'Other (mobile wallet / UPI)'),
+]
+
+
+def _mess_payment_method(value):
+    """Map a request's payment method onto MessPayment.PAYMENT_METHODS (max 10 chars)."""
+    value = (value or '').upper()
+    if value in ('BANK_TRANSFER', 'BANK'):
+        return 'BANK'
+    if value in dict(MessPayment.PAYMENT_METHODS):
+        return value
+    return 'OTHER'
+
+
 @login_required
 def payment_request_form(request):
     """
@@ -4585,12 +4741,21 @@ def payment_request_form(request):
         if not amount:
             messages.error(request, "Please enter a valid amount.")
             return redirect('payment_request_form')
-        
+        if payment_method not in dict(MESS_REQUEST_METHODS) and payment_method not in ('BANK_TRANSFER', 'UPI'):
+            messages.error(request, "Please choose a payment method.")
+            return redirect('payment_request_form')
+        if screenshot and not (getattr(screenshot, 'content_type', '') or '').startswith('image/'):
+            messages.error(request, "The payment screenshot must be an image file.")
+            return redirect('payment_request_form')
+        if MessPaymentRequest.objects.filter(student=student, status='PENDING').exists():
+            messages.warning(request, "You already have a payment request awaiting approval. Please wait for it to be processed.")
+            return redirect('mess_bill')
+
         try:
-            # Convert amount to float
-            amount = float(amount)
-            if amount <= 0:
-                raise ValueError("Amount must be positive")
+            amount = Decimal(str(amount).strip())
+            if not amount.is_finite() or amount <= 0 or amount > 1000000:
+                raise ValueError("Amount out of range")
+            amount = amount.quantize(Decimal('0.01'))
             
             # Create payment request
             payment_request = MessPaymentRequest.objects.create(
@@ -4625,8 +4790,8 @@ def payment_request_form(request):
             messages.success(request, "Payment request submitted successfully. Awaiting approval.")
             return redirect('mess_bill')
             
-        except ValueError:
-            messages.error(request, "Please enter a valid amount.")
+        except (ValueError, ArithmeticError):
+            messages.error(request, "Please enter a valid amount greater than 0.")
             return redirect('payment_request_form')
     
     # Get current month's dues for reference
@@ -4677,12 +4842,7 @@ def payment_request_form(request):
         'attendance_days': attendance_days,
         'days_until_eligible': days_until_eligible,
         'is_eligible': attendance_days >= 5,
-        'payment_methods': [
-            ('CASH', 'Cash'),
-            ('BANK_TRANSFER', 'Bank Transfer'),
-            ('UPI', 'UPI Payment'),
-            ('OTHER', 'Other')
-        ]
+        'payment_methods': MESS_REQUEST_METHODS,
     }
     
     return render(request, 'mess_bill_payment/payment_request_form.html', context)
@@ -4824,8 +4984,19 @@ def process_payment_request(request, request_id):
     
     if request.method == 'POST':
         action = request.POST.get('action')
-        admin_note = request.POST.get('admin_note', '')
-        
+        admin_note = (request.POST.get('admin_note', '') or '').strip()[:500]
+        if not can_access_student(request.user, payment_request.student):
+            return forbidden(request, message="This student is not in a residence assigned to you.")
+        if payment_request.status != 'PENDING':
+            messages.warning(request, f"This payment request was already {payment_request.get_status_display().lower()}.")
+            return redirect('admin_payment_requests')
+        if action not in ('approve', 'reject'):
+            messages.error(request, "Choose approve or reject.")
+            return redirect('process_payment_request', request_id=request_id)
+        if action == 'reject' and not admin_note:
+            messages.error(request, "Please give a reason when rejecting a payment request.")
+            return redirect('process_payment_request', request_id=request_id)
+
         if action == 'approve':
             # Approve the payment request
             payment_request.status = 'APPROVED'
@@ -4859,13 +5030,14 @@ def process_payment_request(request, request_id):
                         bill=bill,  # Associate with this specific bill
                         amount=payment_amount,
                         payment_date=timezone.now(),
-                        payment_method=payment_request.payment_method,
-                        payment_note=f'Payment request #{payment_request.id} approved. {admin_note}'
+                        payment_method=_mess_payment_method(payment_request.payment_method),
+                        payment_note=f'Payment request #{payment_request.id} approved. {admin_note}'[:255]
                     )
                     
                     # Update bill status if fully paid
                     if payment_amount >= bill_due:
                         bill.paid_status = True
+                        bill.save(update_fields=['paid_status'])
                     
                     # Update remaining amount
                     remaining_amount -= payment_amount
@@ -4884,8 +5056,8 @@ def process_payment_request(request, request_id):
                         bill=any_bill,  # We need to associate with some bill
                         amount=remaining_amount,
                         payment_date=timezone.now(),
-                        payment_method=payment_request.payment_method,
-                        payment_note=f'Payment request #{payment_request.id} approved (credit). {admin_note}'
+                        payment_method=_mess_payment_method(payment_request.payment_method),
+                        payment_note=f'Payment request #{payment_request.id} approved (credit). {admin_note}'[:255]
                     )
             
             messages.success(request, f"Payment request for {payment_request.student} approved successfully.")
@@ -4960,77 +5132,20 @@ def student_mess_payment_details(request, student_id):
 @user_passes_test(is_staff_role)
 
 def search_students(request):
-    query = request.GET.get('q', '')
-    students = []
-
-    if query and len(query) >= 2:
-        # Search by name (first name or last name) or registration number
-        students = Student.objects.filter(
-            Q(first_name__icontains=query) | 
-            Q(last_name__icontains=query) | 
-            Q(registration_number__icontains=query)
-        )[:20]  # Limit to 20 results for performance
-        
-        students = [
-            {
-                'id': student.id,
-                'full_name': f"{student.first_name} {student.last_name}",
-                'registration_number': student.registration_number
-            }
-            for student in students
-        ]
-    
-    return JsonResponse({'students': students})
-
-    query = request.GET.get('q', '')
-    students = []
-    
-    if query and len(query) >= 2:
-        # Search by name (first name or last name) or registration number
-        students = Student.objects.filter(
-            Q(first_name__icontains=query) | 
-            Q(last_name__icontains=query) | 
-            Q(registration_number__icontains=query)
-        )[:20]  # Limit to 20 results for performance
-        
-        students = [
-            {
-                'id': student.id,
-                'full_name': f"{student.first_name} {student.last_name}",
-                'registration_number': student.registration_number
-            }
-            for student in students
-        ]
-    
-    return JsonResponse({'students': students})
-
-    """
-    Handle AJAX requests to search for students by name or registration number.
-    Used by the Select2 widget in the create_showcase_notice form.
-    """
-    query = request.GET.get('q', '')
-    students = []
-    
-    if query and len(query) >= 2:
-        # Search by name (first name or last name) or registration number
-        students = Student.objects.filter(
-            models.Q(first_name__icontains=query) | 
-            models.Q(last_name__icontains=query) | 
-            models.Q(registration_number__icontains=query)
-        )[:20]  # Limit to 20 results for performance
-        
-        # Format the results for Select2
-        students = [
-            {
-                'id': student.id,
-                'full_name': f"{student.first_name} {student.last_name}",
-                'registration_number': student.registration_number
-            }
-            for student in students
-        ]
-    
-    return JsonResponse({'students': students})
-
+    """JSON search used by the disciplinary-notice student picker (Select2 AJAX)."""
+    query = (request.GET.get('q') or '').strip()
+    results = []
+    if len(query) >= 2:
+        qs = scope_queryset(request.user, Student.objects.select_related('user'), 'Hostel_ID').filter(
+            Q(F_Name__icontains=query) | Q(L_Name__icontains=query) |
+            Q(Registration_Number__icontains=query) | Q(user__email__icontains=query)
+        ).order_by('F_Name', 'L_Name')[:20]
+        results = [{
+            'id': st.pk,
+            'full_name': f"{st.F_Name} {st.L_Name}".strip(),
+            'registration_number': st.Registration_Number or '',
+        } for st in qs]
+    return JsonResponse({'students': results})
 
 # ==========================
 # Hostel Payment System
@@ -5115,14 +5230,20 @@ def add_payment(request):
     if request.method == 'POST':
         amount = request.POST.get('amount')
         try:
-            # Convert to float for validation
-            amount = float(amount)
+            try:
+                amount = round(float(amount), 2)
+            except (TypeError, ValueError):
+                raise ValueError("Enter the amount to pay as a number.")
+            if amount != amount or amount in (float('inf'), float('-inf')):
+                raise ValueError("Enter the amount to pay as a number.")
             if amount <= 0:
-                raise ValueError("Amount must be greater than zero")
-                
-            if amount > remaining_fee:
-                raise ValueError(f"Amount cannot be greater than the remaining fee ({remaining_fee})")
-                
+                raise ValueError("Amount must be greater than zero.")
+            if amount > float(remaining_fee):
+                raise ValueError(f"Amount cannot be greater than the remaining fee (Rs {remaining_fee:,.0f}).")
+            if not settings.STRIPE_SECRET_KEY:
+                raise ValueError("Online payment is not set up yet (STRIPE_SECRET_KEY is missing in .env). "
+                                 "Please pay at the hostel office or ask the admin to configure Stripe.")
+
             # Create a payment intent
             stripe.api_key = settings.STRIPE_SECRET_KEY
             stripe_session = stripe.checkout.Session.create(
@@ -5206,6 +5327,9 @@ def stripe_success(request):
         stripe.api_key = settings.STRIPE_SECRET_KEY
         session = stripe.checkout.Session.retrieve(session_id)
         payment_intent = session.payment_intent
+        if getattr(session, 'payment_status', 'paid') != 'paid':
+            messages.warning(request, "This payment has not been completed yet, so no installment was marked as paid.")
+            return redirect('add_payment')
         
         # First try to find by payment intent ID
         stripe_payment = StripePayment.objects.filter(

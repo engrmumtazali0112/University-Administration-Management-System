@@ -1,89 +1,120 @@
 {% extends 'base.html' %}
 {% block title %}Platform Owner Dashboard | UniAdmin{% endblock %}
 {% block content %}
-<div class="max-w-7xl mx-auto">
-    <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
-        <div>
-            <p class="text-xs font-bold uppercase tracking-wider text-indigo-600">Platform Owner</p>
-            <h1 class="text-2xl font-bold text-slate-800">System overview</h1>
-            <p class="text-slate-500 text-sm">Everything across UniAdmin: every hostel, account and payment.</p>
+{% include 'roles/_dashboard_styles.html' %}
+<div class="ud">
+    <header class="ud-header">
+        <div class="ud-header-text">
+            <p class="ud-eyebrow">Platform Owner</p>
+            <h1 class="ud-title">System overview</h1>
+            <p class="ud-subtitle">Everything across UniAdmin: every hostel, account and payment.</p>
         </div>
-        <div class="flex flex-wrap gap-2">
-            <a href="{% url 'platform_owner_users' %}" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700"><i class="fas fa-users-cog mr-1"></i> Users &amp; roles</a>
-            <a href="{% url 'platform_owner_audit_log' %}" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50"><i class="fas fa-clipboard-list mr-1"></i> Audit &amp; email log</a>
-            <a href="{% url 'platform_owner_export' 'users' %}" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50"><i class="fas fa-file-csv mr-1"></i> Export users</a>
+        <div class="ud-actions">
+            <a href="{% url 'platform_owner_users' %}" class="ud-btn ud-btn-primary"><i class="fas fa-users-cog"></i> Users &amp; roles</a>
+            <a href="{% url 'platform_owner_audit_log' %}" class="ud-btn"><i class="fas fa-clipboard-list"></i> Audit &amp; email log</a>
+            <a href="{% url 'platform_owner_export' 'users' %}" class="ud-btn"><i class="fas fa-file-csv"></i> Export users</a>
         </div>
-    </div>
+    </header>
 
     {% include 'roles/_messages.html' %}
 
     {% if pending_accounts or failed_emails %}
-    <div class="grid gap-3 md:grid-cols-2 mb-6">
+    <div class="ud-alerts">
         {% if pending_accounts %}
-        <a href="{% url 'platform_owner_users' %}?role=INACTIVE" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800 text-sm hover:bg-amber-100">
-            <i class="fas fa-user-clock mr-1"></i> {{ pending_accounts }} account{{ pending_accounts|pluralize }} inactive or waiting for approval
+        <a href="{% url 'platform_owner_users' %}?role=INACTIVE" class="ud-alert ud-alert-warn">
+            <i class="fas fa-user-clock"></i> {{ pending_accounts }} account{{ pending_accounts|pluralize }} inactive or waiting for approval
         </a>
         {% endif %}
         {% if failed_emails %}
-        <a href="{% url 'platform_owner_audit_log' %}?tab=email" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-red-800 text-sm hover:bg-red-100">
-            <i class="fas fa-envelope-open-text mr-1"></i> {{ failed_emails }} email{{ failed_emails|pluralize }} failed to send
+        <a href="{% url 'platform_owner_audit_log' %}?tab=email" class="ud-alert ud-alert-danger">
+            <i class="fas fa-envelope-open-text"></i> {{ failed_emails }} email{{ failed_emails|pluralize }} failed to send
         </a>
         {% endif %}
     </div>
     {% endif %}
 
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
+    <section class="ud-stats" aria-label="Key figures">
         {% for label, value, icon, url_name in stats %}
-        <a href="{% url url_name %}" class="group bg-white rounded-xl border border-slate-200 p-4 shadow-sm hover:shadow-md hover:border-indigo-300 transition">
-            <div class="flex items-center justify-between">
-                <span class="text-sm text-slate-500">{{ label }}</span>
-                <i class="fas {{ icon }} text-indigo-400 group-hover:text-indigo-600"></i>
+        <a href="{% url url_name %}" class="ud-card ud-stat">
+            <div class="ud-stat-top">
+                <span class="ud-stat-label">{{ label }}</span>
+                <span class="ud-icon"><i class="fas {{ icon }}"></i></span>
             </div>
-            <div class="mt-2 text-2xl font-bold text-slate-800">{{ value }}</div>
+            <div class="ud-stat-value{% if value|stringformat:'s'|length > 10 %} ud-stat-value-sm{% endif %}">{{ value }}</div>
         </a>
         {% endfor %}
-    </div>
+    </section>
 
-    <div class="grid gap-6 lg:grid-cols-2">
-        <div class="bg-white rounded-xl border border-slate-200 shadow-sm">
-            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-                <h2 class="font-semibold text-slate-800">Newest accounts</h2>
-                <a href="{% url 'platform_owner_users' %}" class="text-sm text-indigo-600 hover:underline">All users</a>
+    {% if occupancy.capacity %}
+    <section class="ud-card ud-card-body" style="margin-bottom: 1.5rem;">
+        <div class="ud-progress-row">
+            <span><i class="fas fa-bed" style="color: var(--ud-blue-2); margin-right: .35rem;"></i> Bed occupancy across all hostels</span>
+            <strong>{{ occupancy.allotted }} / {{ occupancy.capacity }} beds</strong>
+        </div>
+        <div class="ud-progress"><span style="width: {% widthratio occupancy.allotted occupancy.capacity 100 %}%"></span></div>
+    </section>
+    {% endif %}
+
+    <div class="ud-grid">
+        <section class="ud-card">
+            <div class="ud-card-head">
+                <h2 class="ud-card-title"><span class="ud-icon"><i class="fas fa-user-plus"></i></span> Newest accounts</h2>
+                <a href="{% url 'platform_owner_users' %}" class="ud-link">All users <i class="fas fa-arrow-right"></i></a>
             </div>
-            <ul class="divide-y divide-slate-100">
+            <ul class="ud-list ud-scroll">
                 {% for u in recent_users %}
-                <li class="px-5 py-3 flex items-center justify-between text-sm">
-                    <div>
-                        <div class="font-medium text-slate-800">{{ u.get_full_name|default:u.username }}</div>
-                        <div class="text-slate-500">{{ u.username }} · {{ u.date_joined|date:"d M Y, H:i" }}</div>
+                <li>
+                    <span class="ud-avatar">{{ u.get_full_name|default:u.username|first }}</span>
+                    <div class="ud-row-main">
+                        <div class="ud-row-title">{{ u.get_full_name|default:u.username }}</div>
+                        <div class="ud-row-meta">{{ u.email|default:u.username }} · {{ u.date_joined|date:"d M Y, H:i" }}</div>
                     </div>
-                    <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">{{ u.role_label }}</span>
+                    <div class="ud-row-side">
+                        <span class="ud-pill">{{ u.role_label|default:"No role" }}</span>
+                        {% if not u.is_active %}<span class="ud-pill ud-pill-alert">Inactive</span>{% endif %}
+                    </div>
                 </li>
                 {% empty %}
-                <li class="px-5 py-6 text-sm text-slate-500">No accounts yet.</li>
+                <li class="ud-empty" style="display:block;"><i class="fas fa-users"></i>No accounts yet.</li>
                 {% endfor %}
             </ul>
-        </div>
+        </section>
 
-        <div class="bg-white rounded-xl border border-slate-200 shadow-sm">
-            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-                <h2 class="font-semibold text-slate-800">Recent activity</h2>
-                <a href="{% url 'platform_owner_audit_log' %}" class="text-sm text-indigo-600 hover:underline">Full log</a>
+        <section class="ud-card">
+            <div class="ud-card-head">
+                <h2 class="ud-card-title"><span class="ud-icon"><i class="fas fa-stream"></i></span> Recent activity</h2>
+                <a href="{% url 'platform_owner_audit_log' %}" class="ud-link">Full log <i class="fas fa-arrow-right"></i></a>
             </div>
-            <ul class="divide-y divide-slate-100">
+            <ul class="ud-list ud-scroll">
                 {% for a in recent_audit %}
-                <li class="px-5 py-3 text-sm">
-                    <div class="flex justify-between gap-3">
-                        <span class="font-medium text-slate-800">{{ a.action }}</span>
-                        <span class="text-slate-400 whitespace-nowrap">{{ a.created_at|date:"d M, H:i" }}</span>
+                <li class="ud-top">
+                    <span class="ud-tl-dot"></span>
+                    <div class="ud-row-main">
+                        <div class="ud-row-title">{{ a.action }}</div>
+                        <div class="ud-row-meta">{% if a.actor %}{{ a.actor.email|default:a.actor.username }}{% else %}anonymous{% endif %}{% if a.target_user and a.target_user != a.actor %} → {{ a.target_user.username }}{% endif %}{% if a.details %} · {{ a.details|truncatechars:80 }}{% endif %}</div>
                     </div>
-                    <div class="text-slate-500">{{ a.actor.username|default:"anonymous" }}{% if a.target_user and a.target_user != a.actor %} → {{ a.target_user.username }}{% endif %}{% if a.details %} · {{ a.details|truncatechars:80 }}{% endif %}</div>
+                    <div class="ud-row-side">{{ a.created_at|date:"d M, H:i" }}</div>
                 </li>
                 {% empty %}
-                <li class="px-5 py-6 text-sm text-slate-500">No activity recorded yet.</li>
+                <li class="ud-empty" style="display:block;"><i class="fas fa-history"></i>No activity recorded yet.</li>
                 {% endfor %}
             </ul>
-        </div>
+        </section>
     </div>
+
+    <section class="ud-card">
+        <div class="ud-card-head">
+            <h2 class="ud-card-title"><span class="ud-icon"><i class="fas fa-bolt"></i></span> Quick actions</h2>
+        </div>
+        <div class="ud-card-body">
+            <div class="ud-quick">
+                <a href="{% url 'manage_wardens' %}"><span class="ud-icon"><i class="fas fa-user-shield"></i></span> Manage wardens <i class="fas fa-chevron-right ud-chev"></i></a>
+                <a href="{% url 'list_hostels' %}"><span class="ud-icon"><i class="fas fa-building"></i></span> Hostels <i class="fas fa-chevron-right ud-chev"></i></a>
+                <a href="{% url 'fee_management' %}"><span class="ud-icon"><i class="fas fa-money-bill-wave"></i></span> Fee management <i class="fas fa-chevron-right ud-chev"></i></a>
+                <a href="{% url 'platform_owner_export' 'audit' %}"><span class="ud-icon"><i class="fas fa-file-export"></i></span> Export audit log <i class="fas fa-chevron-right ud-chev"></i></a>
+                <a href="{% url 'platform_owner_export' 'emails' %}"><span class="ud-icon"><i class="fas fa-envelope"></i></span> Export email log <i class="fas fa-chevron-right ud-chev"></i></a>
+            </div>
+        </div>
+    </section>
 </div>
 {% endblock %}

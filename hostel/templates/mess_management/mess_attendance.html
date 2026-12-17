@@ -123,11 +123,11 @@
                                 </div>
                             </form>
                             <!-- Add this section below the meal cards for fingerprint attendance -->
-                            <div class="d-grid gap-2 col-md-6 mx-auto mt-4">
+                            {% if is_staff_role %}<div class="d-grid gap-2 col-md-6 mx-auto mt-4">
                                 <a href="{% url 'fingerprint_attendance' %}" class="btn btn-success btn-lg">
                                     <i class="fas fa-fingerprint me-2"></i> Mark Attendance with Fingerprint
                                 </a>
-                            </div>
+                            </div>{% endif %}
 
                             <!-- Added JavaScript to toggle meal card color -->
                             <script>

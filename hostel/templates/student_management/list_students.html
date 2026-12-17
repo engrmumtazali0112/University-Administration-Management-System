@@ -570,10 +570,10 @@
 <div class="container">
     <div class="page-header">
         <h1 class="page-title">Students</h1>
-        <a href="{% url 'add_student' %}" class="add-student-btn">
+        {% if is_management_role %}<a href="{% url 'add_student' %}" class="add-student-btn">
             <i class="fas fa-plus"></i>
             Add Student
-        </a>
+        </a>{% endif %}
     </div>
 
     <!-- Status Summary Cards -->
@@ -654,9 +654,9 @@
         <a href="{% url 'export_students_pdf' %}{% if request.GET.urlencode %}?{{ request.GET.urlencode }}{% endif %}" class="export-btn">
             <i class="fas fa-file-pdf"></i> Export PDF
         </a>
-        <a href="{% url 'bulk_fee_reminder' %}" class="export-btn">
+        {% if is_management_role %}<a href="{% url 'bulk_fee_reminder' %}" class="export-btn">
             <i class="fas fa-bell"></i> Send Fee Reminders
-        </a>
+        </a>{% endif %}
     </div>
 
     <div class="table-container">

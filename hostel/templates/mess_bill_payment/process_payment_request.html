@@ -163,12 +163,12 @@
                                     <h5 class="card-title mb-0">Process Request</h5>
                                 </div>
                                 <div class="card-body">
-                                    <form method="post">
+                                    <form method="post" id="processRequestForm">
                                         {% csrf_token %}
                                         <div class="form-group">
                                             <label for="admin_note">Admin Notes:</label>
-                                            <textarea name="admin_note" id="admin_note" class="form-control" rows="3"></textarea>
-                                            <small class="text-muted">Add any notes about this payment request</small>
+                                            <textarea name="admin_note" id="admin_note" class="form-control" rows="3" maxlength="500"></textarea>
+                                            <small class="text-muted">Optional when approving; required when rejecting.</small>
                                         </div>
                                         
                                         <div class="form-group d-flex justify-content-between">
@@ -180,6 +180,17 @@
                                             </button>
                                         </div>
                                     </form>
+                                    <script>
+                                    document.getElementById('processRequestForm').addEventListener('submit', function (e) {
+                                        var note = document.getElementById('admin_note');
+                                        if (e.submitter && e.submitter.value === 'reject' && !note.value.trim()) {
+                                            e.preventDefault();
+                                            note.classList.add('is-invalid');
+                                            if (window.uiToast) { window.uiToast('error', 'Please give a reason when rejecting a payment request.'); }
+                                            note.focus();
+                                        }
+                                    });
+                                    </script>
                                 </div>
                             </div>
                             {% else %}

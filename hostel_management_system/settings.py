@@ -168,6 +168,11 @@ STRIPE_PUBLIC_KEY = os.environ.get("STRIPE_PUBLIC_KEY", "")
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
 
+# Fingerprint scanner. When the local scanner service (hostel/fingerprint_service.py on
+# port 5000) is not running, mess applications use a demo fingerprint instead.
+# Set FINGERPRINT_MOCK=False in .env once a real DigitalPersona scanner is connected.
+FINGERPRINT_MOCK = os.environ.get("FINGERPRINT_MOCK", "True").lower() == "true"
+
 
 # Branding (used for page titles and the Django admin site)
 SITE_NAME = 'University Administration Management System'
