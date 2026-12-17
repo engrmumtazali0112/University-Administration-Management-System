@@ -108,8 +108,11 @@ class StudentAdmin(admin.ModelAdmin):
     get_email.short_description = 'Email'
 
     def get_last_payment(self, obj):
-        last_payment = Payment.objects.filter(Student_ID=obj).order_by('-Payment_Date').first()
-        return f"{last_payment.Amount_Paid} on {last_payment.Payment_Date.date()}" if last_payment else 'No Payment'
+        last_payment = (Payment.objects.filter(Student_ID=obj, Payment_Date__isnull=False)
+                        .order_by('-Payment_Date').first())
+        if not last_payment:
+            return 'No Payment'
+        return f"{last_payment.Amount_Paid} on {last_payment.Payment_Date.date()}"
     get_last_payment.short_description = 'Last Payment'
 
 # ==========================

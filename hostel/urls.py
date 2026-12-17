@@ -117,6 +117,7 @@ urlpatterns = [
     path('admin/showcase-notices/<int:notice_id>/edit/', staff_only(views.edit_showcase_notice), name='edit_showcase_notice'),
     path('admin/showcase-notices/<int:notice_id>/delete/', management_only(views.delete_showcase_notice), name='delete_showcase_notice'),
     path('admin/showcase-notices/create/', staff_only(views.create_showcase_notice), name='create_showcase_notice'),
+    path('admin/showcase-notices/fine/<int:student_notice_id>/paid/', staff_only(views.mark_showcase_fine_paid), name='mark_showcase_fine_paid'),
     path('student/showcase-notices/', student_only(views.student_showcase_notices), name='student_showcase_notices'),
     path('student/showcase-notices/<int:notice_id>/', student_only(views.view_student_showcase_notice), name='view_student_showcase_notice'),
 
@@ -175,4 +176,7 @@ urlpatterns = [
     path('fingerprint/enroll/', student_only(views.enroll_fingerprint), name='enroll_fingerprint'),
     path('fingerprint/attendance/', staff_only(views.fingerprint_attendance), name='fingerprint_attendance'),
     path('fingerprint/status/', student_only(views.fingerprint_status), name='fingerprint_status'),
+    path('fingerprint/service-status/', student_only(views.check_flask_service_status), name='fingerprint_service_status'),
+    path('fingerprint/capture/', student_only(views.capture_fingerprint_api), name='fingerprint_capture'),
+    path('fingerprint/enrollment/', student_only(views.check_fingerprint_enrollment), name='fingerprint_enrollment'),
 ]

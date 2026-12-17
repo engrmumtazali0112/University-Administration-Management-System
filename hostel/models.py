@@ -1072,6 +1072,11 @@ class StripePayment(models.Model):
         # """
         # Complete the payment and create a Payment record
         # """
+        # Idempotent: refreshing the success page or a repeated webhook must not
+        # mark a second installment as paid.
+        if self.status == 'COMPLETED' and self.payment_record_id:
+            return self.payment_record
+
         if stripe_payment_intent_id:
             self.stripe_payment_intent_id = stripe_payment_intent_id
         

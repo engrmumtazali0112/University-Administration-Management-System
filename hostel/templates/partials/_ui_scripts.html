@@ -1,0 +1,326 @@
+{% comment %}
+======================================================================
+   UniAdmin UI behaviour, loaded once by base.html at the end of <body>.
+
+   1. Django messages -> green / red / amber / blue toasts (skipped when the
+      page already printed the same message itself).
+   2. Semantic colours: buttons and status badges are coloured by meaning
+      (Delete/Reject = red, Approve/Paid = green, Pending = amber, Cancel = neutral).
+   3. Wide tables scroll sideways on phones instead of breaking the layout.
+   4. Form validation for every form: required fields, email, phone, CNIC,
+      numbers/ranges, dates, strong passwords and matching confirmations, with
+      a message under each field and a red border. Payment / approval forms
+      cannot be submitted twice.
+   Opt out per form with data-novalidate-ui, or per button with data-no-semantic.
+   ======================================================================
+{% endcomment %}
+{% if messages %}
+<script type="application/json" id="ui-messages-data">[{% for message in messages %}{"level": "{{ message.tags|default:'info'|escapejs }}", "text": "{{ message|escapejs }}"}{% if not forloop.last %},{% endif %}{% endfor %}]</script>
+{% endif %}
+<script>
+(function () {
+    'use strict';
+    var content = document.querySelector('.content') || document.body;
+
+    /* ------------------------------------------------------------ 1. Messages */
+    function toastHost() {
+        var host = document.querySelector('.ui-toasts');
+        if (!host) {
+            host = document.createElement('div');
+            host.className = 'ui-toasts';
+            host.setAttribute('aria-live', 'polite');
+            document.body.appendChild(host);
+        }
+        return host;
+    }
+    function normalise(t) { return (t || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+    window.uiToast = function (level, text, sticky) {
+        var kind = /error|danger/.test(level) ? 'error' : /success/.test(level) ? 'success' : /warning/.test(level) ? 'warning' : 'info';
+        var icon = { error: 'fa-circle-exclamation', success: 'fa-circle-check', warning: 'fa-triangle-exclamation', info: 'fa-circle-info' }[kind];
+        var el = document.createElement('div');
+        el.className = 'ui-toast is-' + kind;
+        el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+        el.innerHTML = '<i class="fas ' + icon + '"></i><div></div><button type="button" aria-label="Dismiss">&times;</button>';
+        el.querySelector('div').textContent = text;
+        function close() { el.classList.add('is-leaving'); setTimeout(function () { el.remove(); }, 260); }
+        el.querySelector('button').addEventListener('click', close);
+        toastHost().appendChild(el);
+        if (!sticky && kind !== 'error') { setTimeout(close, 6000); }
+    };
+    var dataEl = document.getElementById('ui-messages-data');
+    if (dataEl) {
+        var pageText = normalise(content.textContent);
+        try {
+            JSON.parse(dataEl.textContent).forEach(function (m) {
+                if (pageText.indexOf(normalise(m.text)) === -1) { window.uiToast(m.level, m.text); }
+            });
+        } catch (e) { /* malformed message payload: ignore */ }
+    }
+    /* Make old Bootstrap dismiss buttons work without Bootstrap JS. */
+    content.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-bs-dismiss="alert"], [data-dismiss="alert"], .alert .btn-close, .alert .close');
+        if (btn) { var a = btn.closest('.alert'); if (a) { a.remove(); } }
+    });
+
+    /* ------------------------------------------------------------ 2. Semantic colours */
+    var DANGER = /\b(delete|remove|reject|deactivate|revoke|decline|ban|disable|unassign)\b/i;
+    var SUCCESS = /\b(approve|approved|accept|confirm|activate|mark\s+(as\s+)?paid|mark\s+present|resolve|resolved)\b/i;
+    var NEUTRAL = /^\s*(cancel|back|close|reset|go back|back to .*|clear)\s*$/i;
+    var WARNING = /\b(send reminder|remind|warning)\b/i;
+    function looksLikeButton(el) {
+        if (el.matches('button, input[type="submit"], input[type="button"], .btn, .ud-btn')) { return true; }
+        var c = el.className || '';
+        return typeof c === 'string' && /\b(bg-|btn)/.test(c) && /\b(px-|py-|p-)\d/.test(c);
+    }
+    function isSolid(el) {
+        var bg = window.getComputedStyle(el).backgroundColor;
+        return bg && bg !== 'transparent' && !/rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0\s*\)/.test(bg) && !/rgb\(\s*255,\s*255,\s*255\s*\)/.test(bg);
+    }
+    function classifyButtons(root) {
+        root.querySelectorAll('button, input[type="submit"], input[type="button"], a').forEach(function (el) {
+            if (el.closest('#sidebar, .ui-toasts, [data-no-semantic]') || el.hasAttribute('data-no-semantic')) { return; }
+            if (!looksLikeButton(el)) { return; }
+            if (el.matches('.btn-close, .close, [class*="ui-primary"], [class*="ui-success"], [class*="ui-danger"], [class*="ui-warning"], .ui-neutral')) { return; }
+            var text = (el.value && el.tagName === 'INPUT') ? el.value : el.textContent;
+            text = (text || '').trim();
+            if (!text || text.length > 40) { return; }
+            var solid = isSolid(el);
+            if (DANGER.test(text)) { el.classList.add(solid ? 'ui-danger' : 'ui-danger-soft'); }
+            else if (SUCCESS.test(text)) { el.classList.add(solid ? 'ui-success' : 'ui-success-soft'); }
+            else if (NEUTRAL.test(text)) { el.classList.add('ui-neutral'); }
+            else if (WARNING.test(text) && solid) { el.classList.add('ui-warning'); }
+        });
+    }
+    var STATUS = [
+        [/^(not[\s_-]?paid|unpaid|rejected|overdue|failed|inactive|expired|absent|cancel+ed|declined|denied|blocked|full)$/i, 'ui-badge-danger'],
+        [/^(pending|partial(ly)?[\s_-]?paid|partial|processing|waiting|unread|new|in[\s_-]?progress|scheduled)$/i, 'ui-badge-warning'],
+        [/^(paid|fully[\s_-]?paid|approved|active|completed?|success(ful)?|present|resolved|read|available|verified|enrolled|sent)$/i, 'ui-badge-success']
+    ];
+    function classifyBadges(root) {
+        root.querySelectorAll('.badge, .ud-badge, .status-badge, [class*="status-"], span.rounded-full, span.ud-pill').forEach(function (el) {
+            if (el.closest('#sidebar') || el.children.length > 2) { return; }
+            var text = (el.textContent || '').replace(/[^\w\s-]/g, '').trim();
+            if (!text || text.length > 24) { return; }
+            for (var i = 0; i < STATUS.length; i++) {
+                if (STATUS[i][0].test(text)) {
+                    el.classList.remove('ui-badge-danger', 'ui-badge-warning', 'ui-badge-success');
+                    el.classList.add('badge', STATUS[i][1]);
+                    break;
+                }
+            }
+        });
+    }
+
+    /* ------------------------------------------------------------ 3. Responsive tables */
+    function wrapTables(root) {
+        root.querySelectorAll('table').forEach(function (t) {
+            var p = t.parentElement;
+            if (!p || t.closest('.table-responsive, .ui-table-wrap, .ud-table-wrap, .overflow-x-auto, .overflow-auto')) { return; }
+            var w = document.createElement('div');
+            w.className = 'ui-table-wrap';
+            p.insertBefore(w, t);
+            w.appendChild(t);
+        });
+    }
+
+    /* ------------------------------------------------------------ 4. Validation */
+    var RULES = {
+        cnic: { re: /^\d{5}-\d{7}-\d$/, msg: 'Enter the CNIC as 12345-1234567-1.' },
+        phone: { re: /^\+?[0-9][0-9\s-]{8,16}$/, msg: 'Enter a valid phone number, e.g. 0300-1234567.' },
+        email: { re: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, msg: 'Enter a valid email address, e.g. name@example.com.' }
+    };
+    function fieldKey(f) { return ((f.name || '') + ' ' + (f.id || '')).toLowerCase(); }
+    function labelFor(f) {
+        var l = f.id && f.form ? f.form.querySelector('label[for="' + f.id + '"]') : null;
+        if (!l) { l = f.closest('label'); }
+        if (!l) { var g = f.closest('.form-group, .ud-field, .mb-3, .mb-4, div'); if (g) { l = g.querySelector('label'); } }
+        var t = l ? l.textContent.replace(/[*:]/g, '').replace(/\s+/g, ' ').trim() : '';
+        return t || (f.getAttribute('placeholder') || 'This field');
+    }
+    function enhanceField(f) {
+        if (f.dataset.uiEnhanced) { return; }
+        f.dataset.uiEnhanced = '1';
+        var k = fieldKey(f);
+        if (f.type === 'hidden' || f.type === 'submit' || f.type === 'button' || f.disabled || f.readOnly) { return; }
+        if (/cnic|national_id|nic\b/.test(k) && !f.pattern) { f.dataset.rule = 'cnic'; if (!f.placeholder) { f.placeholder = '12345-1234567-1'; } f.setAttribute('inputmode', 'numeric'); }
+        else if (/(phone|mobile|contact_?(info|number|no)?|contact$)/.test(k) && f.type !== 'email' && !/email/.test(k) && f.tagName === 'INPUT' && !f.pattern) { f.dataset.rule = 'phone'; f.setAttribute('inputmode', 'tel'); if (f.type === 'text') { f.type = 'tel'; } }
+        else if (/email/.test(k) && f.tagName === 'INPUT' && (f.type === 'text' || f.type === 'email')) { f.dataset.rule = 'email'; }
+        if (f.type === 'number' || /(amount|price|fine|fee|capacity|no_of|count|quantity|rooms|seater)/.test(k)) {
+            if (f.tagName === 'INPUT' && f.type === 'text') { f.type = 'number'; }
+            if (f.type === 'number' && f.min === '') { f.min = '0'; }
+        }
+        if (/no_of_students/.test(k) && f.min === '0') { f.min = '300'; }
+        if (/^(password1?|new_password1?|password)\b/.test(f.name || '') && f.type === 'password' && f.form && f.form.querySelector('[name="confirm_password"], [name="password2"], [name="new_password2"]')) {
+            f.dataset.rule = 'strongPassword';
+        }
+    }
+    function strongPasswordProblem(v) {
+        var p = [];
+        if (v.length < 8) { p.push('at least 8 characters'); }
+        if (!/[A-Z]/.test(v)) { p.push('an uppercase letter'); }
+        if (!/[a-z]/.test(v)) { p.push('a lowercase letter'); }
+        if (!/\d/.test(v)) { p.push('a number'); }
+        return p.length ? 'Password needs ' + p.join(', ') + '.' : '';
+    }
+    function dateOf(f) { return f && f.value ? new Date(f.value) : null; }
+    function validateField(f) {
+        if (f.disabled || f.type === 'hidden' || f.closest('[hidden], .d-none') && !f.required) { return ''; }
+        var v = (f.value || '').trim();
+        var label = labelFor(f);
+        var msg = '';
+        if (f.required && f.type === 'checkbox' && !f.checked) { msg = f.dataset.msgRequired || 'Please tick ' + label.toLowerCase() + '.'; }
+        else if (f.required && !v && f.type !== 'file') { msg = f.dataset.msgRequired || label + ' is required.'; }
+        else if (f.required && f.type === 'file' && !f.files.length) { msg = f.dataset.msgRequired || 'Please choose a file for ' + label.toLowerCase() + '.'; }
+        else if (v) {
+            var rule = RULES[f.dataset.rule];
+            if (rule && !rule.re.test(v)) { msg = rule.msg; }
+            else if (f.dataset.rule === 'strongPassword') { msg = strongPasswordProblem(f.value); }
+            else if (f.type === 'number') {
+                var n = Number(v);
+                if (isNaN(n)) { msg = label + ' must be a number.'; }
+                else if (f.min !== '' && n < Number(f.min)) { msg = label + ' must be at least ' + f.min + '.'; }
+                else if (f.max !== '' && n > Number(f.max)) { msg = label + ' must be ' + f.max + ' or less.'; }
+                else if (f.step === '1' && Math.floor(n) !== n) { msg = label + ' must be a whole number.'; }
+            }
+            if (!msg && f.validity && !f.validity.valid) {
+                if (f.validity.tooShort) { msg = label + ' must be at least ' + f.minLength + ' characters.'; }
+                else if (f.validity.tooLong) { msg = label + ' must be ' + f.maxLength + ' characters or fewer.'; }
+                else if (f.validity.patternMismatch) { msg = f.title || f.dataset.msgPattern || 'Please match the requested format.'; }
+                else if (f.validity.typeMismatch) { msg = f.type === 'email' ? RULES.email.msg : 'Please enter a valid value.'; }
+                else if (f.validity.rangeUnderflow) { msg = label + ' must be on or after ' + f.min + '.'; }
+                else if (f.validity.rangeOverflow) { msg = label + ' must be on or before ' + f.max + '.'; }
+                else { msg = f.validationMessage; }
+            }
+            /* Confirmation fields must match their password */
+            if (!msg && /^(confirm_password|password2|new_password2)$/.test(f.name || '') && f.form) {
+                var main = f.form.querySelector('[name="password"], [name="password1"], [name="new_password1"]');
+                if (main && main.value !== f.value) { msg = 'The two passwords do not match.'; }
+            }
+            /* End dates must not be before start dates */
+            if (!msg && (f.type === 'date' || f.type === 'datetime-local') && /end|to_date|time_out/.test(fieldKey(f)) && f.form) {
+                var start = f.form.querySelector('input[name*="start"], input[name*="from"], input[name="time_in"]');
+                if (start && start !== f && start.value && dateOf(f) < dateOf(start)) { msg = label + ' must be after the start date.'; }
+            }
+        }
+        showError(f, msg);
+        return msg;
+    }
+    function errorHolder(f) {
+        var anchor = f;
+        var s2 = f.nextElementSibling && f.nextElementSibling.classList && f.nextElementSibling.classList.contains('select2') ? f.nextElementSibling : null;
+        if (s2) { anchor = s2; }
+        if (f.parentElement && f.parentElement.classList.contains('input-group')) { anchor = f.parentElement; }
+        var next = anchor.nextElementSibling;
+        if (next && next.classList.contains('ui-field-error')) { return next; }
+        var holder = document.createElement('div');
+        holder.className = 'ui-field-error';
+        holder.id = (f.id || f.name || 'f') + '-ui-error';
+        anchor.insertAdjacentElement('afterend', holder);
+        return holder;
+    }
+    function showError(f, msg) {
+        if (f.type === 'radio') { return; }
+        if (msg) {
+            f.classList.add('is-invalid');
+            f.setAttribute('aria-invalid', 'true');
+            var h = errorHolder(f);
+            h.textContent = msg;
+            h.hidden = false;
+            f.setAttribute('aria-describedby', h.id);
+        } else {
+            f.classList.remove('is-invalid');
+            f.removeAttribute('aria-invalid');
+            var anchor = f.nextElementSibling && f.nextElementSibling.classList && f.nextElementSibling.classList.contains('select2') ? f.nextElementSibling : f;
+            if (f.parentElement && f.parentElement.classList.contains('input-group')) { anchor = f.parentElement; }
+            var n = anchor.nextElementSibling;
+            if (n && n.classList.contains('ui-field-error')) { n.textContent = ''; n.hidden = true; }
+        }
+    }
+    function fields(form) {
+        return Array.prototype.filter.call(form.elements, function (el) {
+            return /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && el.name && !/^(csrfmiddlewaretoken)$/.test(el.name);
+        });
+    }
+    var SENSITIVE = /(pay|stripe|checkout|approve|reject|process|fee|installment|bill|request|assign|delete|reminder|submit|apply|register|admit|add)/i;
+    function lockSubmit(form, submitter) {
+        if (form.hasAttribute('data-allow-resubmit') || form.target === '_blank') { return; }
+        form.classList.add('ui-busy');
+        form.dataset.uiSubmitting = '1';
+        var buttons = form.querySelectorAll('button[type="submit"], button:not([type]), input[type="submit"]');
+        buttons.forEach(function (b) {
+            b.dataset.uiLabel = b.tagName === 'INPUT' ? b.value : b.innerHTML;
+            b.disabled = true;
+            if (b === submitter || buttons.length === 1) {
+                if (b.tagName === 'INPUT') { b.value = 'Please wait…'; }
+                else { b.innerHTML = '<span class="ui-spinner" aria-hidden="true"></span> Please wait…'; }
+            }
+        });
+    }
+    function unlock(form) {
+        form.classList.remove('ui-busy');
+        delete form.dataset.uiSubmitting;
+        form.querySelectorAll('[data-ui-label]').forEach(function (b) {
+            b.disabled = false;
+            if (b.tagName === 'INPUT') { b.value = b.dataset.uiLabel; } else { b.innerHTML = b.dataset.uiLabel; }
+            delete b.dataset.uiLabel;
+        });
+    }
+    function setupForm(form) {
+        if (form.dataset.uiForm || form.hasAttribute('data-novalidate-ui')) { return; }
+        form.dataset.uiForm = '1';
+        var isPost = (form.getAttribute('method') || 'get').toLowerCase() === 'post';
+        fields(form).forEach(enhanceField);
+        if (!isPost) { return; }   /* search / filter forms: browser defaults are enough */
+        form.setAttribute('novalidate', 'novalidate');
+        form.addEventListener('focusout', function (e) {
+            var f = e.target;
+            if (f && f.form === form && f.name && (f.value || f.dataset.uiTouched)) { f.dataset.uiTouched = '1'; validateField(f); }
+        });
+        form.addEventListener('input', function (e) {
+            var f = e.target;
+            if (f && f.classList && f.classList.contains('is-invalid')) { validateField(f); }
+        });
+        form.addEventListener('change', function (e) {
+            var f = e.target;
+            if (f && f.form === form && f.name) { validateField(f); }
+        });
+        form.addEventListener('submit', function (e) {
+            if (form.dataset.uiSubmitting) { e.preventDefault(); return; }   /* double submit */
+            var first = null, count = 0;
+            fields(form).forEach(function (f) {
+                if (validateField(f)) { count++; if (!first) { first = f; } }
+            });
+            if (count) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                window.uiToast('error', count === 1 ? 'Please fix the highlighted field.' : 'Please fix the ' + count + ' highlighted fields.');
+                if (first) {
+                    var target = first.nextElementSibling && first.nextElementSibling.classList.contains('select2') ? first.nextElementSibling : first;
+                    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    try { first.focus({ preventScroll: true }); } catch (err) { first.focus(); }
+                }
+                return;
+            }
+            var action = (form.getAttribute('action') || window.location.pathname) + ' ' + (e.submitter ? e.submitter.textContent || e.submitter.value || '' : '');
+            if (SENSITIVE.test(action) || form.hasAttribute('data-once')) {
+                /* Let any page-specific submit handler run first; lock only if nobody cancelled. */
+                setTimeout(function () { if (!e.defaultPrevented) { lockSubmit(form, e.submitter); } }, 0);
+            }
+        });
+    }
+    /* Back/forward cache: re-enable buttons when the user comes back to the page. */
+    window.addEventListener('pageshow', function (e) { if (e.persisted) { document.querySelectorAll('form[data-ui-form]').forEach(unlock); } });
+
+    function enhance(root) {
+        root = root || content;
+        wrapTables(root);
+        classifyButtons(root);
+        classifyBadges(root);
+        root.querySelectorAll('form').forEach(setupForm);
+    }
+    window.uiEnhance = enhance;
+    window.uiValidateField = validateField;
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', function () { enhance(); }); }
+    else { enhance(); }
+})();
+</script>

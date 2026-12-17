@@ -394,7 +394,7 @@
 
                     <!-- Main Form -->
                     <form method="post" id="mess-application-form">
-                        <input type="hidden" name="csrfmiddlewaretoken" value="csrf-token-placeholder">
+                        {% csrf_token %}
                         
                         <!-- Personal Information Section -->
                         <div class="form-section active" id="personal-details-section">
@@ -687,7 +687,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function checkServiceStatus() {
-        fetch('/check-flask-service-status/')
+        fetch('{% url "fingerprint_service_status" %}')
             .then(response => response.json())
             .then(data => {
                 if (serviceStatus) {
@@ -696,7 +696,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (data.success) {
                         serviceStatus.className = 'service-status online';
                         if (indicator) indicator.className = 'status-indicator online';
-                        if (text) text.textContent = 'Fingerprint service is online - ' + data.message;
+                        if (text) text.textContent = data.mock ? data.message : 'Fingerprint service is online - ' + data.message;
                     } else {
                         serviceStatus.className = 'service-status offline';
                         if (indicator) indicator.className = 'status-indicator offline';
@@ -830,7 +830,7 @@ document.addEventListener('DOMContentLoaded', function() {
             fingerprintStatus.textContent = 'Scanning in progress...';
         }
 
-        fetch('/capture-fingerprint/', {
+        fetch('{% url "fingerprint_capture" %}', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -968,7 +968,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!alertContainer) return;
         alertContainer.innerHTML = '';
         const alertDiv = document.createElement('div');
-        alertDiv.className = alert alert-${type} alert-dismissible fade show;
+        alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
         alertDiv.innerHTML = `
             <i class="fas fa-${getAlertIcon(type)} me-2"></i>
             ${message}
@@ -980,8 +980,7 @@ document.addEventListener('DOMContentLoaded', function() {
             setTimeout(() => {
                 const alert = alertContainer.querySelector('.alert');
                 if (alert) {
-                    const bsAlert = new bootstrap.Alert(alert);
-                    bsAlert.close();
+                    if (window.bootstrap && bootstrap.Alert) { new bootstrap.Alert(alert).close(); } else { alert.remove(); }
                 }
             }, 5000);
         }
@@ -1027,7 +1026,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function checkFingerprintEnrollment() {
-        fetch('/check-fingerprint-enrollment/', {
+        fetch('{% url "fingerprint_enrollment" %}', {
             method: 'GET',
             headers: {
                 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value

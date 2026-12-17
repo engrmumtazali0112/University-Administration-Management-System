@@ -42,7 +42,7 @@
                     name="complaint_description" 
                     rows="6" 
                     placeholder="Please provide detailed information about your complaint..."
-                    required></textarea>
+                    required minlength="10" maxlength="2000">{{ form_data.complaint_description|default:'' }}</textarea>
             </div>
 
             <div class="form-actions">

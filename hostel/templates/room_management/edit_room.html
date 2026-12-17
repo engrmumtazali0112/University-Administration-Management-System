@@ -16,7 +16,7 @@
             <div class="form-row">
                 <div class="form-group">
                     <label class="form-label">Room No</label>
-                    <input type="text" class="form-control" name="room_no" value="{{ room.Room_No }}" required>
+                    <input type="text" class="form-control" name="room_no" value="{{ room.Room_No }}" required maxlength="10" pattern="[A-Za-z0-9-]+" title="Letters, numbers and dashes only.">
                 </div>
                 
                 <div class="form-group">
@@ -39,30 +39,32 @@
             <div class="form-row">
                 <div class="form-group">
                     <label class="form-label">Capacity</label>
-                    <input type="number" class="form-control" name="capacity" value="{{ room.Capacity }}" min="1" max="10" required>
+                    <input type="number" class="form-control" value="{{ room.Capacity }}" readonly aria-describedby="capHelp">
+                    <small id="capHelp" class="form-text">Set by the room type.</small>
                 </div>
                 
                 <div class="form-group">
                     <label class="form-label">Floor No</label>
-                    <input type="number" class="form-control" name="floor_no" value="{{ room.Floor_No }}" required>
+                    <input type="number" class="form-control" name="floor_no" value="{{ room.Floor_No }}" min="0" max="50" step="1" required>
                 </div>
             </div>
             
             <div class="form-row">
                 <div class="form-group">
                     <label class="form-label">Location</label>
-                    <input type="text" class="form-control" name="location" value="{{ room.Location }}" required>
+                    <input type="text" class="form-control" name="location" value="{{ room.Location }}" required maxlength="100">
                 </div>
                 
                 <div class="form-group">
                     <label class="form-label">Students Alloted</label>
-                    <input type="number" class="form-control" name="students_alloted" value="{{ room.Students_Alloted }}" min="0" required>
+                    <input type="number" class="form-control" value="{{ room.students.count }}" readonly aria-describedby="occHelp">
+                    <small id="occHelp" class="form-text">Counted from students in this room. Use Assign Hostel to move students.</small>
                 </div>
             </div>
             
             <div class="form-actions">
-                <button type="submit" class="form-button btn-primary">Update Room</button>
-                <a href="{% url 'list_rooms' %}" class="form-button btn-secondary">Cancel</a>
+                <button type="submit" class="form-button btn btn-primary">Update Room</button>
+                <a href="{% url 'list_rooms' %}" class="form-button btn btn-secondary">Cancel</a>
             </div>
         </form>
     </div>

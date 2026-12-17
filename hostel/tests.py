@@ -304,6 +304,13 @@ class RegistrationTests(TestCase):
         self.assertContains(response, 'not active yet')
 
 
+def _future(days, hour):
+    """datetime-local string `days` from now at `hour`:00 (keeps tests valid as time passes)."""
+    from datetime import timedelta
+    from django.utils import timezone
+    return (timezone.localtime() + timedelta(days=days)).replace(hour=hour, minute=0).strftime('%Y-%m-%dT%H:%M')
+
+
 class NotificationTriggerTests(RoleTestBase):
     def test_complaint_emails_assigned_warden(self):
         self.client.force_login(self.student_a.user)
@@ -316,8 +323,8 @@ class NotificationTriggerTests(RoleTestBase):
         self.client.force_login(self.student_a.user)
         mail.outbox.clear()
         self.client.post(reverse('request_visitor'), {
-            'visitor_name': 'Uncle', 'contact_info': '0300', 'cnic': '12345', 'purpose_of_visit': 'Visit',
-            'time_in': '2026-12-20T10:00', 'time_out': '2026-12-20T12:00'})
+            'visitor_name': 'Uncle', 'contact_info': '0300-1234567', 'cnic': '12345-1234567-1',
+            'purpose_of_visit': 'Family visit', 'time_in': _future(1, 10), 'time_out': _future(1, 12)})
         vr = VisitorRequest.objects.get(student=self.student_a)
         self.assertEqual(vr.status, 'PENDING')
         self.assertIn('warden@example.com', [a for m in mail.outbox for a in m.to])

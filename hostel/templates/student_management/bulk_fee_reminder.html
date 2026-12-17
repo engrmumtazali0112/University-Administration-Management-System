@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% block title %}Fee reminders · UniAdmin{% endblock %}
+
+{% block content %}
+<div class="ud">
+    <header class="ud-header">
+        <div class="ud-header-text">
+            <p class="ud-eyebrow">Fees</p>
+            <h1 class="ud-title">Send fee reminders</h1>
+            <p class="ud-subtitle">Email students who have not paid in full. Placeholders are filled in for each student.</p>
+        </div>
+        <div class="ud-actions">
+            <a href="{% url 'list_students' %}" class="ud-btn"><i class="fas fa-arrow-left"></i> Back to students</a>
+        </div>
+    </header>
+
+    <form method="post" class="ud-form" novalidate data-once id="reminderForm">
+        {% csrf_token %}
+        <div class="ud-grid ud-grid-main">
+            <section class="ud-card">
+                <div class="ud-card-head">
+                    <h2 class="ud-card-title"><span class="ud-icon"><i class="fas fa-users"></i></span> Students with dues ({{ students|length }})</h2>
+                    {% if students %}
+                    <label class="form-check mb-0"><input type="checkbox" id="selectAll" checked> <span>Select all</span></label>
+                    {% endif %}
+                </div>
+                {% if students %}
+                <div class="ud-table-wrap">
+                    <table class="ud-table">
+                        <thead><tr><th></th><th>Student</th><th>Status</th><th class="ud-right">Paid</th><th class="ud-right">Due</th></tr></thead>
+                        <tbody>
+                        {% for s in students %}
+                            <tr>
+                                <td><input type="checkbox" name="selected_students" value="{{ s.Student_ID }}" class="js-student" checked aria-label="Select {{ s.F_Name }} {{ s.L_Name }}"></td>
+                                <td><div class="ud-row-title">{{ s.F_Name }} {{ s.L_Name }}</div><div class="ud-row-meta">{{ s.Registration_Number|default:"—" }} · {{ s.user.email|default:"no email" }}</div></td>
+                                <td>{% if s.fee_status == 'NOT_PAID' %}<span class="ud-badge ud-badge-danger">Not paid</span>{% else %}<span class="ud-badge ud-badge-warning">Partially paid</span>{% endif %}</td>
+                                <td class="ud-right">Rs {{ s.total_paid_amount|floatformat:0 }}</td>
+                                <td class="ud-right"><strong>Rs {{ s.remaining_amount|floatformat:0 }}</strong></td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="ud-empty"><i class="fas fa-check-circle"></i><p>Every student has paid in full. No reminders to send.</p></div>
+                {% endif %}
+            </section>
+
+            <section class="ud-card">
+                <div class="ud-card-head"><h2 class="ud-card-title"><span class="ud-icon"><i class="fas fa-envelope"></i></span> Message</h2></div>
+                <div class="ud-card-body">
+                    <div class="ud-field">
+                        <label class="ud-label" for="reminder_subject">Subject <span class="ud-req">*</span></label>
+                        <input type="text" id="reminder_subject" name="reminder_subject" class="ud-input" value="{{ default_subject }}" required maxlength="150">
+                    </div>
+                    <div class="ud-field">
+                        <label class="ud-label" for="reminder_message">Message <span class="ud-req">*</span></label>
+                        <textarea id="reminder_message" name="reminder_message" class="ud-input" rows="12" required minlength="20">{{ default_message }}</textarea>
+                        <p class="ud-help">Placeholders: {name}, {total_fee}, {paid_amount}, {due_amount}</p>
+                    </div>
+                    <div class="ud-form-actions">
+                        <a href="{% url 'list_students' %}" class="ud-btn">Cancel</a>
+                        <button type="submit" class="ud-btn ud-btn-primary" {% if not students %}disabled{% endif %}><i class="fas fa-paper-plane"></i> Send reminders</button>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var all = document.getElementById('selectAll');
+    var boxes = document.querySelectorAll('.js-student');
+    if (all) { all.addEventListener('change', function () { boxes.forEach(function (b) { b.checked = all.checked; }); }); }
+    var form = document.getElementById('reminderForm');
+    form.addEventListener('submit', function (e) {
+        if (boxes.length && !Array.prototype.some.call(boxes, function (b) { return b.checked; })) {
+            e.preventDefault();
+            window.uiToast('error', 'Select at least one student to remind.');
+        }
+    });
+})();
+</script>
+{% endblock %}

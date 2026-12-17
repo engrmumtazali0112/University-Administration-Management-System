@@ -262,7 +262,26 @@ def staff_member_required(view_func=None, **_ignored):
 owner_only = role_required(PLATFORM_OWNER)
 management_only = role_required(*MANAGEMENT_ROLES)
 staff_only = role_required(*STAFF_ROLES)
-student_only = role_required(STUDENT, allow_owner=False)
+_student_role_only = role_required(STUDENT, allow_owner=False)
+
+
+def student_only(view_func):
+    """Student self-service pages. Besides the Student role these pages need a Student
+    profile (hostel, room, fees); an account without one gets a friendly page instead of
+    a server error."""
+    @wraps(view_func)
+    def _needs_profile(request, *args, **kwargs):
+        from .models import Student
+
+        if not Student.objects.filter(user=request.user).exists():
+            return forbidden(request, (STUDENT,), message=(
+                "Your account has the Student role but no student profile yet. "
+                "Ask the University Admin to admit you (Students > Add student)."))
+        return view_func(request, *args, **kwargs)
+
+    wrapped = _student_role_only(_needs_profile)
+    wrapped.allowed_roles = (STUDENT,)
+    return wrapped
 any_role = role_required(*ALL_ROLES)
 
 

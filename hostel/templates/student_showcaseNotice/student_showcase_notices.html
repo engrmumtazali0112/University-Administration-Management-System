@@ -51,9 +51,10 @@
                                         {% if is_staff_role %}
                                             <!-- Admin Option to Mark as Paid -->
                                             {% if not student_notice.paid %}
-                                                <a href="{% url 'mark_notice_paid' student_notice.id %}" class="btn btn-sm btn-success">
-                                                    <i class="fas fa-money-check-alt"></i> Mark as Paid
-                                                </a>
+                                                <form method="post" action="{% url 'mark_showcase_fine_paid' student_notice.id %}" class="d-inline" data-once>
+                                                    {% csrf_token %}
+                                                    <button type="submit" class="btn btn-sm btn-success"><i class="fas fa-money-check-alt"></i> Mark as Paid</button>
+                                                </form>
                                             {% endif %}
                                         {% endif %}
                                     </td>

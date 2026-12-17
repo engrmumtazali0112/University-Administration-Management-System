@@ -1,26 +1,51 @@
 {% load static %}
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="sb-preload">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}University Administration Management System{% endblock %}</title>
+    <script>
+        /* Apply the saved collapsed state before first paint so the sidebar does not jump. */
+        try { if (localStorage.getItem('uniadmin.sidebar') === 'collapsed') { document.documentElement.classList.add('sb-collapsed'); } } catch (e) {}
+    </script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/css/select2.min.css" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'css/showcase_notice.css' %}">
     <link rel="stylesheet" href="{% static 'css/admin_showcasenotices.css' %}">
     <script src="https://cdn.tailwindcss.com"></script>
+    {# jQuery + Select2 load first so page scripts in content / extra_js can use $ and .select2() #}
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.full.min.js"></script>
+    {% include 'roles/_dashboard_styles.html' %}
+    {% include 'partials/_ui_system.html' %}
     {% block extra_css %}{% endblock %}
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
         :root {
             --primary-color: #2563eb;
-            --background-color: #f8fafc;
-            --text-color: #1e293b;
-            --sidebar-width: 280px;
-            --header-height: 64px;
+            --background-color: #f4f8ff;
+            --text-color: #0f2544;
             --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+
+            /* University sidebar theme: professional light blue */
+            --sb-w: 260px;
+            --sb-w-collapsed: 76px;
+            --sb-mobilebar-h: 58px;
+            --sb-bg-1: #f4f8ff;
+            --sb-bg-2: #e8f1fc;
+            --sb-bg-3: #d7e6fa;
+            --sb-accent: #2563eb;
+            --sb-accent-2: #3b82f6;
+            --sb-accent-ink: #ffffff;
+            --sb-accent-soft: rgba(37, 99, 235, 0.10);
+            --sb-text: #1e3a5f;
+            --sb-text-soft: #334e68;
+            --sb-muted: #5b7694;
+            --sb-line: #cbd9ee;
+            --sb-hover: rgba(37, 99, 235, 0.08);
+            --sb-ease: cubic-bezier(.4, 0, .2, 1);
         }
         * {
             margin: 0;
@@ -28,82 +53,471 @@
             box-sizing: border-box;
         }
         body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
             background: var(--background-color);
             color: var(--text-color);
             min-height: 100vh;
             position: relative;
         }
-        .navbar {
-            height: var(--header-height);
-            background: white;
+
+        /* ---------- Main content offset ---------- */
+        .content {
+            margin-left: var(--sb-w);
+            padding: 2rem;
+            min-height: 100vh;
+            transition: margin-left .25s var(--sb-ease);
+        }
+        html.sb-collapsed .content { margin-left: var(--sb-w-collapsed); }
+
+        /* ---------- Sidebar shell ---------- */
+        .sb {
             position: fixed;
             top: 0;
             left: 0;
-            right: 0;
-            z-index: 40;
-            box-shadow: var(--shadow-sm);
-            display: flex;
-            align-items: center;
-            padding: 0 1.5rem;
-        }
-        .navbar-brand {
-            font-size: 1.5rem;
-            font-weight: 700;
-            color: var(--primary-color);
-            text-decoration: none;
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-        }
-        .sidebar {
-            width: var(--sidebar-width);
-            position: fixed;
-            top: var(--header-height);
-            left: 0;
-            bottom: 0; /* Fix to extend to bottom */
-            background: white;
-            box-shadow: var(--shadow-sm);
-            padding: 1.5rem 1rem;
-            overflow-y: auto; /* Enable scrolling */
-            -webkit-overflow-scrolling: touch; /* Smooth scrolling on iOS */
+            bottom: 0;
+            z-index: 50;
+            width: var(--sb-w);
             display: flex;
             flex-direction: column;
+            background: linear-gradient(180deg, var(--sb-bg-1) 0%, var(--sb-bg-2) 45%, var(--sb-bg-3) 100%);
+            color: var(--sb-text);
+            border-right: 1px solid var(--sb-line);
+            box-shadow: 4px 0 20px rgba(30, 58, 95, 0.06);
+            transition: width .25s var(--sb-ease), transform .3s var(--sb-ease);
         }
-        .sidebar-content {
-            flex: 1;
-            min-height: min-content; /* Ensure content can be smaller than viewport */
-        }
-        .sidebar-link {
+        html.sb-collapsed .sb { width: var(--sb-w-collapsed); }
+        html.sb-preload *, html.sb-preload *::before, html.sb-preload *::after { transition: none !important; }
+
+        :where(.sb) a { color: inherit; text-decoration: none; }
+        :where(.sb) button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+        .sb :focus-visible { outline: 2px solid var(--sb-accent); outline-offset: 2px; border-radius: 10px; }
+
+        /* ---------- Brand block ---------- */
+        .sb-head {
+            position: relative;
             display: flex;
             align-items: center;
-            padding: 0.875rem 1rem;
-            color: var(--text-color);
-            text-decoration: none;
-            border-radius: 0.5rem;
-            margin-bottom: 0.5rem;
-            transition: all 0.2s;
-            font-weight: 500;
+            gap: .8rem;
+            padding: 1.35rem 1.1rem 1.2rem;
+            border-bottom: 1px solid var(--sb-line);
+            flex-shrink: 0;
         }
-        .sidebar-link:hover {
-            background: var(--background-color);
-            color: var(--primary-color);
-        }
-        .sidebar-link i {
-            width: 1.5rem;
-            margin-right: 0.75rem;
+        .sb-logo {
+            flex-shrink: 0;
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--sb-accent) 0%, var(--sb-accent-2) 100%);
+            color: #ffffff;
+            display: grid;
+            place-items: center;
             font-size: 1.25rem;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, .25);
         }
-        .sidebar-link.active {
-            background: var(--primary-color);
-            color: white;
+        .sb-brand { min-width: 0; line-height: 1.15; }
+        .sb-brand-title {
+            font-family: Georgia, 'Times New Roman', serif;
+            font-size: 1.35rem;
+            font-weight: 700;
+            letter-spacing: .01em;
+            color: var(--sb-text);
         }
-        .content {
-            margin-left: var(--sidebar-width);
-            margin-top: var(--header-height);
-            padding: 2rem;
-            min-height: calc(100vh - var(--header-height));
+        .sb-brand-sub {
+            margin-top: .2rem;
+            font-size: .64rem;
+            line-height: 1.3;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            color: var(--sb-muted);
         }
+        .sb-collapse-btn {
+            position: absolute;
+            top: 50%;
+            right: -13px;
+            width: 26px;
+            height: 26px;
+            margin-top: -13px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            background: #ffffff !important;
+            color: var(--sb-accent) !important;
+            border: 1px solid var(--sb-line) !important;
+            font-size: .7rem;
+            box-shadow: 0 2px 8px rgba(30, 58, 95, .15);
+            transition: transform .25s var(--sb-ease), background .2s;
+            z-index: 2;
+        }
+        .sb-collapse-btn:hover { background: var(--sb-accent) !important; color: #ffffff !important; }
+        html.sb-collapsed .sb-collapse-btn i { transform: rotate(180deg); }
+        .sb-collapse-btn i { transition: transform .25s var(--sb-ease); }
+        .sb-close-btn { display: none; margin-left: auto; width: 34px; height: 34px; border-radius: 10px; font-size: 1.05rem; }
+        .sb-close-btn:hover { background: var(--sb-hover) !important; }
+
+        /* ---------- Scrollable menu ---------- */
+        .sb-scroll {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: .9rem .75rem 1.25rem;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(30, 58, 95, .22) transparent;
+            -webkit-overflow-scrolling: touch;
+        }
+        .sb-scroll::-webkit-scrollbar { width: 6px; }
+        .sb-scroll::-webkit-scrollbar-track { background: transparent; }
+        .sb-scroll::-webkit-scrollbar-thumb { background: rgba(30, 58, 95, .18); border-radius: 999px; }
+        .sb-scroll::-webkit-scrollbar-thumb:hover { background: rgba(30, 58, 95, .32); }
+
+        .sb-section {
+            margin: 1.15rem .65rem .45rem;
+            font-size: .68rem;
+            font-weight: 600;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            color: var(--sb-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .sb-section:first-child { margin-top: .2rem; }
+
+        /* ---------- Links ---------- */
+        .sb-link {
+            position: relative;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: .8rem;
+            min-height: 44px;
+            padding: .6rem .8rem;
+            margin-bottom: 3px;
+            border-radius: 10px;
+            font-size: .92rem;
+            font-weight: 500;
+            text-align: left;
+            color: var(--sb-text);
+            white-space: nowrap;
+            transition: background .2s ease, color .2s ease, transform .2s ease, box-shadow .2s ease;
+        }
+        .sb-link:hover { background: var(--sb-hover); transform: translateX(2px); }
+        .sb-ico {
+            flex-shrink: 0;
+            width: 22px;
+            text-align: center;
+            font-size: 1rem;
+            color: var(--sb-text-soft);
+            transition: color .2s ease;
+        }
+        .sb-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        .sb-link.is-active {
+            background: linear-gradient(135deg, var(--sb-accent) 0%, var(--sb-accent-2) 100%);
+            color: var(--sb-accent-ink);
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+        }
+        .sb-link.is-active .sb-ico { color: var(--sb-accent-ink); }
+        .sb-link.is-active::before {
+            content: '';
+            position: absolute;
+            left: -.75rem;
+            top: 9px;
+            bottom: 9px;
+            width: 4px;
+            border-radius: 0 4px 4px 0;
+            background: var(--sb-accent);
+            box-shadow: 0 0 8px rgba(37, 99, 235, .45);
+        }
+        .sb-link.is-active:hover { transform: none; }
+
+        .sb-badge {
+            flex-shrink: 0;
+            min-width: 22px;
+            height: 20px;
+            padding: 0 .45rem;
+            border-radius: 999px;
+            display: inline-grid;
+            place-items: center;
+            font-size: .7rem;
+            font-weight: 700;
+            background: var(--sb-accent);
+            color: #ffffff;
+        }
+        .sb-link.is-active .sb-badge { background: #ffffff; color: var(--sb-accent); }
+
+        /* ---------- Accordion groups ---------- */
+        .sb-chev { flex-shrink: 0; font-size: .7rem; opacity: .7; transition: transform .25s var(--sb-ease); }
+        .sb-group.is-open > .sb-toggle .sb-chev { transform: rotate(180deg); }
+        .sb-group.is-open > .sb-toggle { background: rgba(37, 99, 235, .05); }
+        .sb-group.has-active > .sb-toggle .sb-ico,
+        .sb-group.has-active > .sb-toggle .sb-text { color: var(--sb-accent); }
+
+        .sb-sub {
+            display: grid;
+            grid-template-rows: 0fr;
+            transition: grid-template-rows .28s var(--sb-ease);
+        }
+        .sb-group.is-open > .sb-sub { grid-template-rows: 1fr; }
+        .sb-sub-inner {
+            overflow: hidden;
+            min-height: 0;
+        }
+        .sb-sub-list {
+            position: relative;
+            margin: 2px 0 8px 1.55rem;
+            padding-left: .7rem;
+            border-left: 1px solid var(--sb-line);
+        }
+        .sb-sublink {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: .65rem;
+            min-height: 36px;
+            padding: .45rem .7rem;
+            margin: 2px 0;
+            border-radius: 8px;
+            font-size: .86rem;
+            color: var(--sb-text-soft);
+            white-space: nowrap;
+            transition: background .2s ease, color .2s ease, transform .2s ease;
+        }
+        .sb-sublink i { width: 16px; text-align: center; font-size: .8rem; opacity: .75; }
+        .sb-sublink:hover { background: var(--sb-hover); color: var(--sb-text); transform: translateX(2px); }
+        .sb-sublink.is-active {
+            color: var(--sb-accent);
+            font-weight: 600;
+            background: var(--sb-accent-soft);
+        }
+        .sb-sublink.is-active i { opacity: 1; }
+        .sb-sublink.is-active::before {
+            content: '';
+            position: absolute;
+            left: calc(-.7rem - 1px);
+            top: 8px;
+            bottom: 8px;
+            width: 2px;
+            border-radius: 2px;
+            background: var(--sb-accent);
+        }
+
+        /* ---------- Sticky footer ---------- */
+        .sb-foot {
+            flex-shrink: 0;
+            padding: .85rem .75rem 1rem;
+            border-top: 1px solid var(--sb-line);
+            background: rgba(255, 255, 255, .55);
+        }
+        .sb-profile {
+            display: flex;
+            align-items: center;
+            gap: .7rem;
+            padding: .55rem .6rem;
+            border-radius: 12px;
+            background: #ffffff;
+            border: 1px solid var(--sb-line);
+            box-shadow: 0 1px 3px rgba(30, 58, 95, .06);
+        }
+        .sb-avatar {
+            flex-shrink: 0;
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            font-weight: 700;
+            font-size: .95rem;
+            color: #ffffff;
+            background: linear-gradient(135deg, var(--sb-accent), var(--sb-accent-2));
+            box-shadow: 0 0 0 2px #eef5ff;
+        }
+        .sb-who { flex: 1 1 auto; min-width: 0; line-height: 1.2; }
+        .sb-name { font-size: .88rem; font-weight: 600; color: var(--sb-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .sb-role {
+            display: inline-block;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            vertical-align: top;
+            margin-top: .25rem;
+            padding: .1rem .5rem;
+            border-radius: 999px;
+            font-size: .7rem;
+            font-weight: 600;
+            letter-spacing: .01em;
+            color: var(--sb-accent);
+            background: #eef5ff;
+            border: 1px solid #bfd4f6;
+            white-space: nowrap;
+        }
+        .sb-bell {
+            position: relative;
+            flex-shrink: 0;
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+            color: var(--sb-text);
+            transition: background .2s ease;
+        }
+        .sb-bell:hover { background: var(--sb-hover); }
+        .sb-bell-count {
+            position: absolute;
+            top: -3px;
+            right: -4px;
+            min-width: 18px;
+            height: 18px;
+            padding: 0 .3rem;
+            border-radius: 999px;
+            display: grid;
+            place-items: center;
+            font-size: .62rem;
+            font-weight: 700;
+            background: var(--sb-accent);
+            color: #ffffff;
+            box-shadow: 0 0 0 2px #ffffff;
+        }
+        .sb-actions { margin-top: .4rem; }
+        .sb-action {
+            display: flex;
+            align-items: center;
+            gap: .8rem;
+            min-height: 38px;
+            padding: .45rem .8rem;
+            border-radius: 10px;
+            font-size: .86rem;
+            color: var(--sb-text-soft);
+            white-space: nowrap;
+            transition: background .2s ease, color .2s ease, transform .2s ease;
+        }
+        .sb-action i { width: 22px; text-align: center; }
+        .sb-action:hover { background: var(--sb-hover); color: var(--sb-text); transform: translateX(2px); }
+        .sb-action.sb-signout:hover { background: rgba(220, 38, 38, .08); color: #b91c1c; }
+
+        /* ---------- Collapsed rail (desktop) ---------- */
+        html.sb-collapsed .sb-brand,
+        html.sb-collapsed .sb-text,
+        html.sb-collapsed .sb-chev,
+        html.sb-collapsed .sb-who,
+        html.sb-collapsed .sb-sub { display: none; }
+        html.sb-collapsed .sb-head { justify-content: center; padding-left: 0; padding-right: 0; }
+        html.sb-collapsed .sb-scroll { padding-left: .6rem; padding-right: .6rem; }
+        html.sb-collapsed .sb-section { height: 1px; margin: .9rem .5rem; background: var(--sb-line); color: transparent; }
+        html.sb-collapsed .sb-section:first-child { margin-top: .2rem; }
+        html.sb-collapsed .sb-link,
+        html.sb-collapsed .sb-action { justify-content: center; padding-left: 0; padding-right: 0; gap: 0; }
+        html.sb-collapsed .sb-link:hover,
+        html.sb-collapsed .sb-action:hover { transform: none; }
+        html.sb-collapsed .sb-link.is-active::before { left: -.6rem; }
+        html.sb-collapsed .sb-badge {
+            position: absolute;
+            top: 6px;
+            right: 8px;
+            min-width: 9px;
+            width: 9px;
+            height: 9px;
+            padding: 0;
+            font-size: 0;
+            box-shadow: 0 0 0 2px var(--sb-bg-2);
+        }
+        html.sb-collapsed .sb-group.has-active > .sb-toggle { background: var(--sb-accent-soft); }
+        html.sb-collapsed .sb-profile { flex-direction: column; padding: .5rem 0; gap: .5rem; }
+
+        .sb-tip {
+            position: fixed;
+            z-index: 70;
+            padding: .4rem .65rem;
+            border-radius: 8px;
+            font-size: .8rem;
+            font-weight: 500;
+            color: #ffffff;
+            background: var(--sb-text);
+            box-shadow: 0 6px 18px rgba(30, 58, 95, .2);
+            white-space: nowrap;
+            pointer-events: none;
+            opacity: 0;
+            transform: translate(-4px, -50%);
+            transition: opacity .15s ease, transform .15s ease;
+        }
+        .sb-tip.is-visible { opacity: 1; transform: translate(0, -50%); }
+
+        /* ---------- Mobile drawer (below 992px) ---------- */
+        .sb-mobilebar { display: none; }
+        .sb-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 45;
+            background: rgba(30, 58, 95, .35);
+            backdrop-filter: blur(2px);
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity .25s ease, visibility .25s ease;
+        }
+        @media (max-width: 991.98px) {
+            .sb-mobilebar {
+                display: flex;
+                align-items: center;
+                gap: .75rem;
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                z-index: 40;
+                height: var(--sb-mobilebar-h);
+                padding: 0 1rem;
+                color: var(--sb-text);
+                background: linear-gradient(90deg, var(--sb-bg-1), var(--sb-bg-2));
+                border-bottom: 1px solid var(--sb-line);
+                box-shadow: 0 2px 10px rgba(30, 58, 95, .08);
+            }
+            .sb-burger {
+                width: 40px;
+                height: 40px;
+                border-radius: 10px;
+                display: grid;
+                place-items: center;
+                font-size: 1.15rem;
+                color: inherit;
+                background: #ffffff;
+                border: 1px solid var(--sb-line);
+                cursor: pointer;
+            }
+            .sb-mobilebar .sb-logo { width: 34px; height: 34px; border-radius: 9px; font-size: 1rem; }
+            .sb-mobilebar .sb-brand-title { font-size: 1.15rem; }
+
+            .sb,
+            html.sb-collapsed .sb { width: var(--sb-w); transform: translateX(-105%); }
+            .sb { box-shadow: none; }
+            body.sb-open .sb { transform: translateX(0); box-shadow: 8px 0 32px rgba(30, 58, 95, .22); }
+            body.sb-open .sb-backdrop { opacity: 1; visibility: visible; }
+            body.sb-open { overflow: hidden; }
+            .sb-collapse-btn { display: none; }
+            .sb-close-btn { display: grid; place-items: center; }
+
+            /* The rail mode is desktop only: undo it inside the drawer. */
+            html.sb-collapsed .sb-brand,
+            html.sb-collapsed .sb-text,
+            html.sb-collapsed .sb-chev,
+            html.sb-collapsed .sb-who { display: block; }
+            html.sb-collapsed .sb-sub { display: grid; }
+            html.sb-collapsed .sb-head { justify-content: flex-start; padding: 1.35rem 1.1rem 1.2rem; }
+            html.sb-collapsed .sb-section { height: auto; margin: 1.15rem .65rem .45rem; background: none; color: var(--sb-muted); }
+            html.sb-collapsed .sb-link,
+            html.sb-collapsed .sb-action { justify-content: flex-start; padding-left: .8rem; padding-right: .8rem; gap: .8rem; }
+            html.sb-collapsed .sb-badge { position: static; width: auto; min-width: 22px; height: 20px; padding: 0 .45rem; font-size: .7rem; box-shadow: none; }
+            html.sb-collapsed .sb-profile { flex-direction: row; padding: .55rem .6rem; gap: .7rem; }
+            html.sb-collapsed .sb-link.is-active::before { left: -.75rem; }
+
+            .content,
+            html.sb-collapsed .content { margin-left: 0; padding: calc(var(--sb-mobilebar-h) + 1.25rem) 1rem 1.5rem; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .sb *, .sb, .content, .sb-backdrop { transition: none !important; }
+        }
+
+        /* ---------- Legacy helpers still used by page templates ---------- */
         .badge {
             padding: 0.25rem 0.75rem;
             border-radius: 9999px;
@@ -113,17 +527,6 @@
             color: white;
             margin-left: 0.5rem;
         }
-        /* Role badge and section labels in the sidebar */
-        .sidebar-role {
-            display: flex; align-items: center; gap: .5rem;
-            margin: 0 0 .75rem; padding: .5rem .75rem; border-radius: .5rem;
-            background: #eef2ff; color: #3730a3; font-size: .8rem; font-weight: 600;
-        }
-        .sidebar-section {
-            margin: 1rem 0 .25rem; padding: 0 1rem; font-size: .7rem; font-weight: 700;
-            letter-spacing: .06em; text-transform: uppercase; color: #94a3b8;
-        }
-        /* Dropdown styles */
         .dropdown-menu {
             display: none;
             padding-left: 2.5rem;
@@ -148,275 +551,268 @@
             background: var(--background-color);
             color: var(--primary-color);
         }
-        .dropdown-toggle::after {
-            content: '\f107';
-            font-family: 'Font Awesome 5 Free';
-            font-weight: 900;
-            margin-left: auto;
-            transition: transform 0.2s;
-        }
-        .dropdown-toggle.show::after {
-            transform: rotate(180deg);
-        }
-        /* Mobile responsive styles */
-        @media (max-width: 768px) {
-            .sidebar {
-                transform: translateX(-100%);
-                transition: transform 0.3s;
-            }
-            .sidebar.active {
-                transform: translateX(0);
-            }
-            .content {
-                margin-left: 0;
-            }
-        }
-        /* Add bottom margin to last items to ensure they're visible when scrolling */
-        .sidebar-link:last-child,
-        .dropdown-menu:last-child .dropdown-item:last-child {
-            margin-bottom: 1rem;
-        }
     </style>
 </head>
 <body>
 
-    <nav class="navbar">
-        <a class="navbar-brand" href="{% if user.is_authenticated %}{% url role_dashboard_url_name %}{% else %}{% url 'login' %}{% endif %}">
-            <i class="fas fa-building"></i>
-            UniAdmin
+    {# ---------- Mobile top bar (below 992px) ---------- #}
+    <header class="sb-mobilebar">
+        <button type="button" class="sb-burger" id="sbOpen" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">
+            <i class="fas fa-bars"></i>
+        </button>
+        <a class="sb-logo" href="{% if user.is_authenticated %}{% url role_dashboard_url_name %}{% else %}{% url 'login' %}{% endif %}" aria-label="UniAdmin home">
+            <i class="fas fa-graduation-cap"></i>
         </a>
-    </nav>
+        <span class="sb-brand-title">UniAdmin</span>
+    </header>
+    <div class="sb-backdrop" id="sbBackdrop"></div>
 
-    <div class="sidebar">
-        <div class="sidebar-content">
-            {% if user.is_authenticated %}
-                <div class="sidebar-role" title="Your role decides which pages you can open">
-                    <i class="fas fa-id-badge"></i> {{ user_role_label|default:"No role assigned" }}
+    {# ---------- Sidebar ---------- #}
+    <aside class="sb" id="sidebar" aria-label="Main navigation">
+        <div class="sb-head">
+            <a class="sb-logo" href="{% if user.is_authenticated %}{% url role_dashboard_url_name %}{% else %}{% url 'login' %}{% endif %}" aria-label="UniAdmin home" data-tip="UniAdmin">
+                <i class="fas fa-graduation-cap"></i>
+            </a>
+            <div class="sb-brand">
+                <div class="sb-brand-title">UniAdmin</div>
+                <div class="sb-brand-sub">University Administration Management System</div>
+            </div>
+            <button type="button" class="sb-collapse-btn" id="sbCollapse" aria-label="Collapse sidebar" title="Collapse sidebar">
+                <i class="fas fa-angle-double-left"></i>
+            </button>
+            <button type="button" class="sb-close-btn" id="sbClose" aria-label="Close navigation">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+
+        <nav class="sb-scroll" id="sbScroll">
+        {% if user.is_authenticated %}
+
+            {% if is_student_role %}
+                {# ================= STUDENT ================= #}
+                <div class="sb-section">My Campus</div>
+                <a href="{% url 'student_dashboard' %}" class="sb-link">
+                    <i class="sb-ico fas fa-th-large"></i><span class="sb-text">Dashboard</span>
+                </a>
+                <a href="{% url 'std_profile' %}" class="sb-link">
+                    <i class="sb-ico fas fa-user-circle"></i><span class="sb-text">My Profile</span>
+                </a>
+
+                <div class="sb-section">Fees &amp; Payments</div>
+                <div class="sb-group">
+                    <button type="button" class="sb-link sb-toggle" aria-expanded="false">
+                        <i class="sb-ico fas fa-credit-card"></i><span class="sb-text">Payments</span>
+                        <i class="sb-chev fas fa-chevron-down"></i>
+                    </button>
+                    <div class="sb-sub"><div class="sb-sub-inner"><div class="sb-sub-list">
+                        <a href="{% url 'account_book' %}" class="sb-sublink"><i class="fas fa-wallet"></i>Hostel Account Book</a>
+                        <a href="{% url 'add_payment' %}" class="sb-sublink"><i class="fas fa-upload"></i>Pay Hostel Fee</a>
+                        <a href="{% url 'mess_account_book' %}" class="sb-sublink"><i class="fas fa-book"></i>Mess Account Book</a>
+                        <a href="{% url 'payment_request_form' %}" class="sb-sublink"><i class="fas fa-receipt"></i>Mess Payment</a>
+                    </div></div></div>
+                </div>
+
+                <div class="sb-section">Residence Life</div>
+                <div class="sb-group">
+                    <button type="button" class="sb-link sb-toggle" aria-expanded="false">
+                        <i class="sb-ico fas fa-utensils"></i><span class="sb-text">Mess</span>
+                        <i class="sb-chev fas fa-chevron-down"></i>
+                    </button>
+                    <div class="sb-sub"><div class="sb-sub-inner"><div class="sb-sub-list">
+                        <a href="{% url 'apply_for_mess' %}" class="sb-sublink"><i class="fas fa-clipboard-list"></i>Apply for Mess</a>
+                        <a href="{% url 'mess_menu' %}" class="sb-sublink"><i class="fas fa-book-open"></i>Mess Menu</a>
+                        <a href="{% url 'mess_status' %}" class="sb-sublink"><i class="fas fa-info-circle"></i>Mess Status</a>
+                        <a href="{% url 'mess_attendance' %}" class="sb-sublink"><i class="fas fa-check-square"></i>Attendance</a>
+                        <a href="{% url 'mess_bill' %}" class="sb-sublink"><i class="fas fa-file-invoice-dollar"></i>Mess Bill</a>
+                    </div></div></div>
+                </div>
+                <div class="sb-group">
+                    <button type="button" class="sb-link sb-toggle" aria-expanded="false">
+                        <i class="sb-ico fas fa-user-friends"></i><span class="sb-text">Visitor Requests</span>
+                        <i class="sb-chev fas fa-chevron-down"></i>
+                    </button>
+                    <div class="sb-sub"><div class="sb-sub-inner"><div class="sb-sub-list">
+                        <a href="{% url 'request_visitor' %}" class="sb-sublink"><i class="fas fa-user-plus"></i>New Request</a>
+                        <a href="{% url 'std_request_history' %}" class="sb-sublink"><i class="fas fa-history"></i>Request History</a>
+                    </div></div></div>
+                </div>
+
+                <div class="sb-section">Notices &amp; Support</div>
+                <a href="{% url 'student_notices' %}" class="sb-link">
+                    <i class="sb-ico fas fa-bullhorn"></i><span class="sb-text">Notice Board</span>
+                </a>
+                <a href="{% url 'student_showcase_notices' %}" class="sb-link">
+                    <i class="sb-ico fas fa-exclamation-triangle"></i><span class="sb-text">Disciplinary Notices</span>
+                    {% if student_unread_showcase_notices > 0 %}<span class="sb-badge">{{ student_unread_showcase_notices }}</span>{% endif %}
+                </a>
+                <a href="{% url 'submit_complaint' %}" class="sb-link">
+                    <i class="sb-ico fas fa-comment-dots"></i><span class="sb-text">Submit Complaint</span>
+                </a>
+
+            {% elif is_staff_role %}
+                {# ================= PLATFORM OWNER / UNIVERSITY ADMIN / WARDEN ================= #}
+                <div class="sb-section">Overview</div>
+                <a href="{% url role_dashboard_url_name %}" class="sb-link">
+                    <i class="sb-ico fas fa-th-large"></i><span class="sb-text">{% if is_platform_owner %}System Overview{% else %}Dashboard{% endif %}</span>
+                </a>
+
+                {% if is_platform_owner %}
+                <div class="sb-section">Platform Owner</div>
+                <a href="{% url 'platform_owner_users' %}" class="sb-link">
+                    <i class="sb-ico fas fa-users-cog"></i><span class="sb-text">Users &amp; Roles</span>
+                </a>
+                <a href="{% url 'platform_owner_audit_log' %}" class="sb-link">
+                    <i class="sb-ico fas fa-clipboard-list"></i><span class="sb-text">Audit &amp; Email Log</span>
+                </a>
+                <a href="{% url 'university_admin_dashboard' %}" class="sb-link">
+                    <i class="sb-ico fas fa-university"></i><span class="sb-text">University Dashboard</span>
+                </a>
+                <div class="sb-group">
+                    <button type="button" class="sb-link sb-toggle" aria-expanded="false">
+                        <i class="sb-ico fas fa-file-export"></i><span class="sb-text">Platform Exports</span>
+                        <i class="sb-chev fas fa-chevron-down"></i>
+                    </button>
+                    <div class="sb-sub"><div class="sb-sub-inner"><div class="sb-sub-list">
+                        <a href="{% url 'platform_owner_export' 'users' %}" class="sb-sublink" data-no-active><i class="fas fa-file-csv"></i>Users (CSV)</a>
+                        <a href="{% url 'platform_owner_export' 'audit' %}" class="sb-sublink" data-no-active><i class="fas fa-file-csv"></i>Audit Log (CSV)</a>
+                        <a href="{% url 'platform_owner_export' 'emails' %}" class="sb-sublink" data-no-active><i class="fas fa-file-csv"></i>Email Log (CSV)</a>
+                    </div></div></div>
+                </div>
+                {% endif %}
+
+                {% if is_management_role %}
+                <div class="sb-section">University Administration</div>
+                <a href="{% url 'manage_wardens' %}" class="sb-link">
+                    <i class="sb-ico fas fa-user-shield"></i><span class="sb-text">Manage Wardens</span>
+                </a>
+                <div class="sb-group">
+                    <button type="button" class="sb-link sb-toggle" aria-expanded="false">
+                        <i class="sb-ico fas fa-user-graduate"></i><span class="sb-text">Admissions</span>
+                        <i class="sb-chev fas fa-chevron-down"></i>
+                    </button>
+                    <div class="sb-sub"><div class="sb-sub-inner"><div class="sb-sub-list">
+                        <a href="{% url 'add_student' %}" class="sb-sublink"><i class="fas fa-user-plus"></i>Add Student</a>
+                        <a href="{% url 'assign_hostel' %}" class="sb-sublink"><i class="fas fa-door-open"></i>Assign Hostel</a>
+                    </div></div></div>
+                </div>
+                <div class="sb-group">
+                    <button type="button" class="sb-link sb-toggle" aria-expanded="false">
+                        <i class="sb-ico fas fa-money-check-alt"></i><span class="sb-text">Payments</span>
+                        {% if unread_payment_requests > 0 %}<span class="sb-badge">{{ unread_payment_requests }}</span>{% endif %}
+                        <i class="sb-chev fas fa-chevron-down"></i>
+                    </button>
+                    <div class="sb-sub"><div class="sb-sub-inner"><div class="sb-sub-list">
+                        <a href="{% url 'fee_management' %}" class="sb-sublink"><i class="fas fa-coins"></i>Fee Management</a>
+                        <a href="{% url 'admin_payment_requests' %}" class="sb-sublink"><i class="fas fa-receipt"></i>Mess Payment Requests</a>
+                    </div></div></div>
+                </div>
+                <div class="sb-group">
+                    <button type="button" class="sb-link sb-toggle" aria-expanded="false">
+                        <i class="sb-ico fas fa-download"></i><span class="sb-text">Exports</span>
+                        <i class="sb-chev fas fa-chevron-down"></i>
+                    </button>
+                    <div class="sb-sub"><div class="sb-sub-inner"><div class="sb-sub-list">
+                        <a href="{% url 'export_students_pdf' %}" class="sb-sublink" data-no-active><i class="fas fa-file-pdf"></i>Students (PDF)</a>
+                        <a href="{% url 'export_students_csv' %}" class="sb-sublink" data-no-active><i class="fas fa-file-csv"></i>Students (CSV)</a>
+                    </div></div></div>
+                </div>
+                {% endif %}
+
+                <div class="sb-section">Residences</div>
+                <a href="{% url 'list_students' %}" class="sb-link">
+                    <i class="sb-ico fas fa-users"></i><span class="sb-text">Students</span>
+                </a>
+                <div class="sb-group">
+                    <button type="button" class="sb-link sb-toggle" aria-expanded="false">
+                        <i class="sb-ico fas fa-building"></i><span class="sb-text">Hostels &amp; Rooms</span>
+                        <i class="sb-chev fas fa-chevron-down"></i>
+                    </button>
+                    <div class="sb-sub"><div class="sb-sub-inner"><div class="sb-sub-list">
+                        <a href="{% url 'list_hostels' %}" class="sb-sublink"><i class="fas fa-building"></i>Hostels</a>
+                        <a href="{% url 'list_rooms' %}" class="sb-sublink"><i class="fas fa-bed"></i>Rooms &amp; Occupancy</a>
+                        {% if is_management_role %}
+                        <a href="{% url 'add_hostel' %}" class="sb-sublink"><i class="fas fa-plus"></i>Add Hostel</a>
+                        <a href="{% url 'add_room' %}" class="sb-sublink"><i class="fas fa-plus"></i>Add Room</a>
+                        {% endif %}
+                    </div></div></div>
+                </div>
+                <div class="sb-group">
+                    <button type="button" class="sb-link sb-toggle" aria-expanded="false">
+                        <i class="sb-ico fas fa-utensils"></i><span class="sb-text">Mess Management</span>
+                        <i class="sb-chev fas fa-chevron-down"></i>
+                    </button>
+                    <div class="sb-sub"><div class="sb-sub-inner"><div class="sb-sub-list">
+                        <a href="{% url 'mess_request' %}" class="sb-sublink"><i class="fas fa-inbox"></i>Mess Requests</a>
+                        <a href="{% url 'admin_mess_management' %}" class="sb-sublink"><i class="fas fa-users"></i>Active Memberships</a>
+                        <a href="{% url 'mess_menu' %}" class="sb-sublink"><i class="fas fa-book-open"></i>Mess Menu</a>
+                        <a href="{% url 'add_mess_menu' %}" class="sb-sublink"><i class="fas fa-plus"></i>Add Mess Menu</a>
+                        <a href="{% url 'manage_attendance' %}" class="sb-sublink"><i class="fas fa-calendar-check"></i>Attendance</a>
+                    </div></div></div>
+                </div>
+
+                <div class="sb-section">Student Affairs</div>
+                <a href="{% url 'list_complaints' %}" class="sb-link">
+                    <i class="sb-ico fas fa-exclamation-circle"></i><span class="sb-text">Complaints</span>
+                    {% if unread_complaints > 0 %}<span class="sb-badge">{{ unread_complaints }}</span>{% endif %}
+                </a>
+                <a href="{% url 'admin_manage_visitor_requests' %}" class="sb-link">
+                    <i class="sb-ico fas fa-user-check"></i><span class="sb-text">Visitor Approvals</span>
+                </a>
+                <a href="{% url 'list_of_notices' %}" class="sb-link">
+                    <i class="sb-ico fas fa-bullhorn"></i><span class="sb-text">Notices</span>
+                </a>
+                <div class="sb-group">
+                    <button type="button" class="sb-link sb-toggle" aria-expanded="false">
+                        <i class="sb-ico fas fa-gavel"></i><span class="sb-text">Disciplinary Notices</span>
+                        {% if unread_showcase_notices > 0 %}<span class="sb-badge">{{ unread_showcase_notices }}</span>{% endif %}
+                        <i class="sb-chev fas fa-chevron-down"></i>
+                    </button>
+                    <div class="sb-sub"><div class="sb-sub-inner"><div class="sb-sub-list">
+                        <a href="{% url 'admin_showcase_notices' %}" class="sb-sublink"><i class="fas fa-list"></i>All Notices</a>
+                        <a href="{% url 'create_showcase_notice' %}" class="sb-sublink"><i class="fas fa-plus"></i>Create Notice</a>
+                    </div></div></div>
+                </div>
+
+            {% else %}
+                <div class="sb-section">Account</div>
+                <p class="sb-section" style="text-transform:none;letter-spacing:0;white-space:normal;">No role has been assigned to your account yet.</p>
+            {% endif %}
+
+        {% else %}
+            <a href="{% url 'login' %}" class="sb-link">
+                <i class="sb-ico fas fa-sign-in-alt"></i><span class="sb-text">Sign in</span>
+            </a>
+        {% endif %}
+        </nav>
+
+        {% if user.is_authenticated %}
+        <div class="sb-foot">
+            <div class="sb-profile">
+                <div class="sb-avatar" data-tip="{{ user.get_full_name|default:user.username }}">{{ user.get_full_name|default:user.username|first|upper }}</div>
+                <div class="sb-who">
+                    <div class="sb-name">{{ user.get_full_name|default:user.username }}</div>
+                    <span class="sb-role">{{ user_role_label|default:"No role" }}</span>
                 </div>
                 {% if is_student_role %}
-                    <a href="{% url 'student_dashboard' %}" class="sidebar-link">
-                        <i class="fas fa-user-circle"></i> Student Dashboard
-                    </a>
-                    <a href="{% url 'submit_complaint' %}" class="sidebar-link">
-                        <i class="fas fa-comment-dots"></i> Add Complaint
-                    </a>
-                    
-                    <a href="{% url 'student_notices' %}" class="sidebar-link">
-                        <i class="fas fa-bell"></i> Notice Board
-                    </a>
-                    <a href="{% url 'student_showcase_notices' %}" class="sidebar-link">
-                        <i class="fas fa-exclamation-triangle"></i> Disciplinary Notices
-                        {% if student_unread_showcase_notices > 0 %}
-                        <span class="badge">{{ student_unread_showcase_notices }}</span>
-                        {% endif %}
-                    </a>
-
-                 
-                    <!-- Student Mess Management Dropdown -->
-                    <div class="sidebar-dropdown">
-                        <a href="#" class="sidebar-link dropdown-toggle">
-                            <i class="fas fa-utensils"></i> Mess Management
-                            <i class="fas fa-chevron-down"></i>
-                        </a>
-                        <div class="dropdown-menu">
-                            <a href="{% url 'apply_for_mess' %}" class="dropdown-item">
-                                <i class="fas fa-clipboard-list"></i> Apply for Mess
-                            </a>
-                            <a href="{% url 'mess_menu' %}" class="dropdown-item">
-                                <i class="fas fa-clipboard-list"></i> Mess Menu
-                            </a>
-                            <a href="{% url 'mess_status' %}" class="dropdown-item">
-                                <i class="fas fa-clipboard-list"></i> Mess Status
-                            </a>
-                            <a href="{% url 'mess_attendance' %}" class="dropdown-item">
-                                <i class="fas fa-check-square"></i> Attendance
-                            </a>
-                            <a href="{% url 'mess_bill' %}" class="dropdown-item">
-                                <i class="fas fa-file-invoice-dollar"></i> Mess Bill
-                            </a>
-                            <a href="{% url 'mess_account_book' %}" class="dropdown-item"> 
-                                <i class="fas fa-file-invoice-dollar"></i> Mess Account Book  
-                            </a>
-                            
-                           
-                        </div>
-                    </div>
-                    <!-- Visitor Management Dropdown -->
-                    <div class="sidebar-dropdown">
-                        <a href="#" class="sidebar-link dropdown-toggle">
-                            <i class="fas fa-user-check"></i> Visitor Requests
-                            <i class="fas fa-chevron-down"></i>
-                        </a>
-                        <div class="dropdown-menu">
-                            <!-- Link to Request Visitor -->
-                            <a href="{% url 'request_visitor' %}" class="dropdown-item">
-                                <i class="fas fa-user-check"></i> Visitor Request
-                            </a>
-                            <!-- Link to All Student Visitor Request History -->
-                            <a href="{% url 'std_request_history' %}" class="dropdown-item">
-                                <i class="fas fa-history"></i> Visitor Request History
-                            </a>
-                        </div>
-                    </div>
-
-                    <!-- Visitor Management Section for Student -->
-                   
-                    {% if user.is_authenticated %}
-                    <div class="sidebar-dropdown">
-                        <a href="#" class="sidebar-link dropdown-toggle">
-                            <i class="fas fa-credit-card"></i> Payment Management <i class="fas fa-chevron-down"></i>
-                        </a>
-                        <div class="dropdown-menu">
-                            <a href="{% url 'account_book' %}" class="dropdown-item">
-                                <i class="fas fa-wallet"></i>H Account Book
-                            </a>
-                            <a href="{% url 'add_payment' %}" class="dropdown-item">
-                                <i class="fas fa-upload"></i>H Add Payment
-                            </a>
-                            <a href="{% url 'mess_account_book' %}" class="dropdown-item">
-                                <i class="fas fa-wallet"></i>Mess Account Book
-                            </a>
-                            <a href="{% url 'payment_request_form' %}" class="dropdown-item">
-                                <i class="fas fa-upload"></i>Mess Add Payment
-                            </a>
-                        </div>
-                    </div>
-                    {% endif %}
-                    
-                    <a href="{% url 'std_profile' %}" class="sidebar-link">
-                        <i class="fas fa-user-circle"></i> My Profile
-                    </a>
-                    <a href="{% url 'logout' %}" class="sidebar-link">
-                        <i class="fas fa-sign-out-alt"></i> Logout
-                    </a>
-
-                {% elif is_staff_role %}
-                    <a href="{% url role_dashboard_url_name %}" class="sidebar-link">
-                        <i class="fas fa-tachometer-alt"></i> Dashboard
-                    </a>
-
-                    {% if is_platform_owner %}
-                    <div class="sidebar-section">Platform Owner</div>
-                    <a href="{% url 'platform_owner_users' %}" class="sidebar-link">
-                        <i class="fas fa-users-cog"></i> Users &amp; Roles
-                    </a>
-                    <a href="{% url 'platform_owner_audit_log' %}" class="sidebar-link">
-                        <i class="fas fa-clipboard-list"></i> Audit &amp; Email Log
-                    </a>
-                    <a href="{% url 'university_admin_dashboard' %}" class="sidebar-link">
-                        <i class="fas fa-university"></i> University Dashboard
-                    </a>
-                    {% endif %}
-
-                    {% if is_management_role %}
-                    <div class="sidebar-section">University Administration</div>
-                    <a href="{% url 'manage_wardens' %}" class="sidebar-link">
-                        <i class="fas fa-user-shield"></i> Manage Wardens
-                    </a>
-                    <a href="{% url 'fee_management' %}" class="sidebar-link">
-                        <i class="fas fa-money-check-alt"></i> Fee Management
-                    </a>
-                    {% endif %}
-
-                    <div class="sidebar-section">Residences</div>
-                    <a href="{% url 'list_students' %}" class="sidebar-link">
-                        <i class="fas fa-users"></i> Students
-                    </a>
-                    <a href="{% url 'list_hostels' %}" class="sidebar-link">
-                        <i class="fas fa-building"></i> Hostels
-                    </a>
-                    <a href="{% url 'list_rooms' %}" class="sidebar-link">
-                        <i class="fas fa-bed"></i> Rooms
-                    </a>
-
-                    <div class="sidebar-dropdown">
-                        <a href="#" class="sidebar-link dropdown-toggle">
-                            <i class="fas fa-exclamation-triangle"></i> Disciplinary Notices
-                            {% if unread_showcase_notices > 0 %}
-                            <span class="badge">{{ unread_showcase_notices }}</span>
-                            {% endif %}
-                        </a>
-                        <div class="dropdown-menu">
-                            <a href="{% url 'admin_showcase_notices' %}" class="dropdown-item">
-                                <i class="fas fa-list"></i> All Notices
-                            </a>
-                            <a href="{% url 'create_showcase_notice' %}" class="dropdown-item">
-                                <i class="fas fa-plus"></i> Create Notice
-                            </a>
-                        </div>
-                    </div>
-
-                    {% if is_management_role %}
-                    <div class="sidebar-dropdown">
-                        <a href="#" class="sidebar-link dropdown-toggle">
-                            <i class="fas fa-credit-card"></i> Student Payment
-                            <i class="fas fa-chevron-down"></i>
-                            {% if unread_payment_requests > 0 %}
-                            <span class="badge">{{ unread_payment_requests }}</span>
-                            {% endif %}
-                        </a>
-                        <div class="dropdown-menu">
-                            <a href="{% url 'fee_management' %}" class="dropdown-item">
-                                <i class="fas fa-clipboard-list"></i> Hostel Payment
-                            </a>
-                            <a href="{% url 'admin_payment_requests' %}" class="dropdown-item">
-                                <i class="fas fa-users"></i>Mess Payment Request
-                            </a>
-                        </div>
-                    </div>
-                    {% endif %}
-
-                    <div class="sidebar-dropdown">
-                        <a href="#" class="sidebar-link dropdown-toggle">
-                            <i class="fas fa-utensils"></i> Mess Management <i class="fas fa-chevron-down"></i>
-                        </a>
-                        <div class="dropdown-menu">
-                            <a href="{% url 'mess_request' %}" class="dropdown-item">
-                                <i class="fas fa-clipboard-list"></i> Mess Request
-                            </a>
-                            <a href="{% url 'admin_mess_management' %}" class="dropdown-item">
-                                <i class="fas fa-users"></i> Active Mess Memberships
-                            </a>
-                            <a href="{% url 'mess_menu' %}" class="dropdown-item">
-                                <i class="fas fa-clipboard-list"></i> Mess Menu
-                            </a>
-                            <a href="{% url 'add_mess_menu' %}" class="dropdown-item">
-                                <i class="fas fa-plus"></i> Add Mess Menu
-                            </a>
-                            <a href="{% url 'manage_attendance' %}" class="dropdown-item">
-                                <i class="fas fa-users"></i> View All Attendance
-                            </a>
-                        </div>
-                    </div>
-
-                    <a href="{% url 'list_complaints' %}" class="sidebar-link">
-                        <i class="fas fa-exclamation-circle"></i> Complaints
-                        {% if unread_complaints > 0 %}
-                            <span class="badge">{{ unread_complaints }}</span>
-                        {% endif %}
-                    </a>
-                    <a href="{% url 'list_of_notices' %}" class="sidebar-link">
-                        <i class="fas fa-bullhorn"></i> Notices
-                    </a>
-                    <a href="{% url 'admin_manage_visitor_requests' %}" class="sidebar-link">
-                        <i class="fas fa-user-check"></i> Visitor Management
-                    </a>
-
-                    <a href="{% url 'logout' %}" class="sidebar-link">
-                        <i class="fas fa-sign-out-alt"></i> Logout
-                    </a>
-                {% else %}
-                    <a href="{% url 'logout' %}" class="sidebar-link">
-                        <i class="fas fa-sign-out-alt"></i> Logout
-                    </a>
-                {% endif %}
-            {% else %}
-                <a href="{% url 'login' %}" class="sidebar-link">
-                    <i class="fas fa-sign-in-alt"></i> Login
+                <a href="{% url 'student_showcase_notices' %}" class="sb-bell" aria-label="Notices" data-tip="Notices">
+                    <i class="fas fa-bell"></i>
+                    {% if student_unread_showcase_notices > 0 %}<span class="sb-bell-count">{% if student_unread_showcase_notices > 9 %}9+{% else %}{{ student_unread_showcase_notices }}{% endif %}</span>{% endif %}
                 </a>
-            {% endif %}
+                {% elif is_staff_role %}
+                <a href="{% url 'list_complaints' %}" class="sb-bell" aria-label="Unread complaints" data-tip="Unread complaints">
+                    <i class="fas fa-bell"></i>
+                    {% if unread_complaints > 0 %}<span class="sb-bell-count">{% if unread_complaints > 9 %}9+{% else %}{{ unread_complaints }}{% endif %}</span>{% endif %}
+                </a>
+                {% endif %}
+            </div>
+            <div class="sb-actions">
+                <a href="{% url 'logout' %}" class="sb-action sb-signout" data-tip="Sign out">
+                    <i class="fas fa-sign-out-alt"></i><span class="sb-text">Sign out</span>
+                </a>
+            </div>
         </div>
-    </div>
+        {% endif %}
+    </aside>
 
     <main class="content">
         {% block content %}
@@ -424,66 +820,156 @@
     </main>
     {% block extra_js %}{% endblock %}
     <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            // Single event listener for dropdown toggles
-            const dropdownToggles = document.querySelectorAll('.dropdown-toggle');
-            
-            dropdownToggles.forEach(toggle => {
-                toggle.addEventListener('click', function(e) {
-                    e.preventDefault(); // Prevent the default link behavior
-                    
-                    // Close other dropdowns first
-                    document.querySelectorAll('.dropdown-toggle').forEach(otherToggle => {
-                        if (otherToggle !== toggle) {
-                            otherToggle.classList.remove('show');
-                            if (otherToggle.nextElementSibling) {
-                                otherToggle.nextElementSibling.classList.remove('show');
-                            }
-                        }
-                    });
-                    
-                    // Toggle the 'show' class on the dropdown toggle
-                    this.classList.toggle('show');
-                    
-                    // Toggle the 'show' class on the dropdown menu
-                    const dropdownMenu = this.nextElementSibling;
-                    dropdownMenu.classList.toggle('show');
+        /* ---------- UniAdmin sidebar ---------- */
+        (function () {
+            var root = document.documentElement;
+            var body = document.body;
+            var sidebar = document.getElementById('sidebar');
+            if (!sidebar) { return; }
+            var STORE_KEY = 'uniadmin.sidebar';
+            var mobileQuery = window.matchMedia('(max-width: 991.98px)');
+            var groups = Array.prototype.slice.call(sidebar.querySelectorAll('.sb-group'));
+
+            function isMobile() { return mobileQuery.matches; }
+            function isCollapsed() { return root.classList.contains('sb-collapsed') && !isMobile(); }
+
+            /* Accordion groups */
+            function setGroup(group, open) {
+                group.classList.toggle('is-open', open);
+                var btn = group.querySelector('.sb-toggle');
+                if (btn) { btn.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+            }
+            groups.forEach(function (group) {
+                var btn = group.querySelector('.sb-toggle');
+                btn.addEventListener('click', function () {
+                    if (isCollapsed()) {            // In the rail, open the full sidebar first.
+                        setCollapsed(false);
+                        groups.forEach(function (g) { setGroup(g, g === group); });
+                        return;
+                    }
+                    var willOpen = !group.classList.contains('is-open');
+                    groups.forEach(function (g) { if (g !== group) { setGroup(g, false); } });
+                    setGroup(group, willOpen);
                 });
             });
-            
-            // Add active class to current sidebar link
-            const currentPath = window.location.pathname;
-            document.querySelectorAll('.sidebar-link, .dropdown-item').forEach(link => {
-                if (link.getAttribute('href') === currentPath) {
-                    link.classList.add('active');
-                    
-                    // If it's a dropdown item, show its parent dropdown
-                    const parentDropdown = link.closest('.dropdown-menu');
-                    if (parentDropdown) {
-                        parentDropdown.classList.add('show');
-                        const parentToggle = parentDropdown.previousElementSibling;
-                        if (parentToggle && parentToggle.classList.contains('dropdown-toggle')) {
-                            parentToggle.classList.add('show');
-                        }
-                    }
+
+            /* Active link: exact match first, then the longest matching path prefix (for detail/edit pages). */
+            var path = window.location.pathname;
+            var links = Array.prototype.slice.call(sidebar.querySelectorAll('.sb-scroll a[href]')).filter(function (a) {
+                return !a.hasAttribute('data-no-active');
+            });
+            var best = null, bestLen = 0;
+            links.forEach(function (a) {
+                var href = a.getAttribute('href');
+                if (!href || href === '#') { return; }
+                if (href === path) { best = a; bestLen = Infinity; return; }
+                if (bestLen !== Infinity && href.length > 1 && path.indexOf(href) === 0 && href.length > bestLen) {
+                    best = a; bestLen = href.length;
                 }
             });
-            
-            // Close dropdowns when clicking outside
-            document.addEventListener('click', (e) => {
+            if (best) {
+                best.classList.add('is-active');
+                best.setAttribute('aria-current', 'page');
+                var parent = best.closest('.sb-group');
+                if (parent) {
+                    parent.classList.add('has-active');
+                    setGroup(parent, true);
+                }
+                /* Keep the active item in view inside the scroll area. */
+                var scroller = document.getElementById('sbScroll');
+                if (scroller) {
+                    var top = best.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+                    if (top > scroller.clientHeight - 60) { scroller.scrollTop = top - scroller.clientHeight / 2; }
+                }
+            }
+
+            /* Collapsed rail, remembered in localStorage */
+            var collapseBtn = document.getElementById('sbCollapse');
+            function setCollapsed(collapsed) {
+                root.classList.toggle('sb-collapsed', collapsed);
+                try { localStorage.setItem(STORE_KEY, collapsed ? 'collapsed' : 'expanded'); } catch (e) {}
+                if (collapseBtn) {
+                    var label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+                    collapseBtn.setAttribute('aria-label', label);
+                    collapseBtn.setAttribute('title', label);
+                }
+                hideTip();
+            }
+            if (collapseBtn) {
+                collapseBtn.addEventListener('click', function () { setCollapsed(!root.classList.contains('sb-collapsed')); });
+                if (root.classList.contains('sb-collapsed')) { collapseBtn.setAttribute('aria-label', 'Expand sidebar'); collapseBtn.setAttribute('title', 'Expand sidebar'); }
+            }
+
+            /* Tooltips for the icon-only rail (fixed position so the scroll area does not clip them) */
+            var tip = document.createElement('div');
+            tip.className = 'sb-tip';
+            tip.setAttribute('role', 'tooltip');
+            body.appendChild(tip);
+            function hideTip() { tip.classList.remove('is-visible'); }
+            function showTip(el) {
+                if (!isCollapsed()) { return; }
+                var textEl = el.querySelector('.sb-text');
+                var text = el.getAttribute('data-tip') || (textEl ? textEl.textContent.trim() : '');
+                if (!text) { return; }
+                var r = el.getBoundingClientRect();
+                tip.textContent = text;
+                tip.style.left = (sidebar.getBoundingClientRect().right + 10) + 'px';
+                tip.style.top = (r.top + r.height / 2) + 'px';
+                tip.classList.add('is-visible');
+            }
+            sidebar.querySelectorAll('.sb-link, .sb-action, .sb-bell, .sb-avatar, .sb-head .sb-logo').forEach(function (el) {
+                el.addEventListener('mouseenter', function () { showTip(el); });
+                el.addEventListener('mouseleave', hideTip);
+                el.addEventListener('focus', function () { showTip(el); });
+                el.addEventListener('blur', hideTip);
+            });
+            document.getElementById('sbScroll').addEventListener('scroll', hideTip, { passive: true });
+
+            /* Mobile off-canvas drawer */
+            var openBtn = document.getElementById('sbOpen');
+            var closeBtn = document.getElementById('sbClose');
+            var backdrop = document.getElementById('sbBackdrop');
+            function setDrawer(open) {
+                body.classList.toggle('sb-open', open);
+                if (openBtn) { openBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+            }
+            if (openBtn) { openBtn.addEventListener('click', function () { setDrawer(true); }); }
+            if (closeBtn) { closeBtn.addEventListener('click', function () { setDrawer(false); }); }
+            if (backdrop) { backdrop.addEventListener('click', function () { setDrawer(false); }); }
+            document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { setDrawer(false); } });
+            var onBreakpoint = function () { if (!isMobile()) { setDrawer(false); } hideTip(); };
+            if (mobileQuery.addEventListener) { mobileQuery.addEventListener('change', onBreakpoint); } else if (mobileQuery.addListener) { mobileQuery.addListener(onBreakpoint); }
+
+            /* Turn transitions on only after the first paint. */
+            window.requestAnimationFrame(function () {
+                window.requestAnimationFrame(function () { root.classList.remove('sb-preload'); });
+            });
+        })();
+
+        /* Legacy dropdowns used inside page templates (not the sidebar). */
+        document.addEventListener('DOMContentLoaded', function() {
+            document.querySelectorAll('.dropdown-toggle').forEach(function (toggle) {
+                toggle.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    document.querySelectorAll('.dropdown-toggle').forEach(function (other) {
+                        if (other !== toggle) {
+                            other.classList.remove('show');
+                            if (other.nextElementSibling) { other.nextElementSibling.classList.remove('show'); }
+                        }
+                    });
+                    this.classList.toggle('show');
+                    if (this.nextElementSibling) { this.nextElementSibling.classList.toggle('show'); }
+                });
+            });
+            document.addEventListener('click', function (e) {
                 if (!e.target.closest('.dropdown-toggle') && !e.target.closest('.dropdown-menu')) {
-                    document.querySelectorAll('.dropdown-toggle').forEach(toggle => {
-                        toggle.classList.remove('show');
-                    });
-                    document.querySelectorAll('.dropdown-menu').forEach(menu => {
-                        menu.classList.remove('show');
-                    });
+                    document.querySelectorAll('.dropdown-toggle').forEach(function (t) { t.classList.remove('show'); });
+                    document.querySelectorAll('.dropdown-menu').forEach(function (m) { m.classList.remove('show'); });
                 }
             });
         });
     </script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.full.min.js"></script>
+    {% include 'partials/_ui_scripts.html' %}
 
 </body>
 </html>

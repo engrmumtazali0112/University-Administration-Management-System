@@ -16,37 +16,37 @@
             <!-- Visitor Name Input -->
             <div class="mb-4">
                 <label for="visitor_name" class="block text-gray-700 font-medium">Visitor Name:</label>
-                <input type="text" id="visitor_name" name="visitor_name" class="mt-2 w-full p-3 border rounded-md" required>
+                <input type="text" id="visitor_name" name="visitor_name" class="mt-2 w-full p-3 border rounded-md" required minlength="3" maxlength="255" value="{{ form_data.visitor_name|default:'' }}">
             </div>
         
             <!-- Visitor Contact Info Input -->
             <div class="mb-4">
                 <label for="contact_info" class="block text-gray-700 font-medium">Contact Info:</label>
-                <input type="text" id="contact_info" name="contact_info" class="mt-2 w-full p-3 border rounded-md" required>
+                <input type="tel" id="contact_info" name="contact_info" class="mt-2 w-full p-3 border rounded-md" required placeholder="0300-1234567" value="{{ form_data.contact_info|default:'' }}">
             </div>
 
             <!-- Visitor CNIC Input -->
             <div class="mb-4">
                 <label for="cnic" class="block text-gray-700 font-medium">Visitor CNIC:</label>
-                <input type="text" id="cnic" name="cnic" class="mt-2 w-full p-3 border rounded-md" required>
+                <input type="text" id="cnic" name="cnic" class="mt-2 w-full p-3 border rounded-md" required placeholder="12345-1234567-1" pattern="\d{5}-\d{7}-\d" title="Enter the CNIC as 12345-1234567-1." maxlength="15" value="{{ form_data.cnic|default:'' }}">
             </div>
         
             <!-- Purpose of Visit Input -->
             <div class="mb-4">
                 <label for="purpose_of_visit" class="block text-gray-700 font-medium">Purpose of Visit:</label>
-                <input type="text" id="purpose_of_visit" name="purpose_of_visit" class="mt-2 w-full p-3 border rounded-md" required>
+                <input type="text" id="purpose_of_visit" name="purpose_of_visit" class="mt-2 w-full p-3 border rounded-md" required minlength="3" maxlength="255" value="{{ form_data.purpose_of_visit|default:'' }}">
             </div>
         
             <!-- Time In Input -->
             <div class="mb-4">
                 <label for="time_in" class="block text-gray-700 font-medium">Time In:</label>
-                <input type="datetime-local" id="time_in" name="time_in" class="mt-2 w-full p-3 border rounded-md" required>
+                <input type="datetime-local" id="time_in" name="time_in" class="mt-2 w-full p-3 border rounded-md" required value="{{ form_data.time_in|default:'' }}">
             </div>
         
             <!-- Time Out Input -->
             <div class="mb-4">
                 <label for="time_out" class="block text-gray-700 font-medium">Time Out:</label>
-                <input type="datetime-local" id="time_out" name="time_out" class="mt-2 w-full p-3 border rounded-md" required>
+                <input type="datetime-local" id="time_out" name="time_out" class="mt-2 w-full p-3 border rounded-md" required value="{{ form_data.time_out|default:'' }}">
             </div>
         
             <!-- Hidden Student ID (using logged-in student) -->

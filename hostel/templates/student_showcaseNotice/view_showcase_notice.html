@@ -62,6 +62,20 @@
                                                     -
                                                 {% endif %}
                                             </p>
+                                            {% if notice.fine_amount %}
+                                            <p class="text-muted mb-2">Fine (Rs {{ notice.fine_amount }}):</p>
+                                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                                {% if student_notice.paid %}
+                                                    <span class="badge badge-success">Paid</span>
+                                                {% else %}
+                                                    <span class="badge badge-danger">Unpaid</span>
+                                                    <form method="post" action="{% url 'mark_showcase_fine_paid' student_notice.id %}" data-once>
+                                                        {% csrf_token %}
+                                                        <button type="submit" class="btn btn-sm btn-success"><i class="fas fa-money-check-alt"></i> Mark as paid</button>
+                                                    </form>
+                                                {% endif %}
+                                            </div>
+                                            {% endif %}
                                         </div>
                                     </div>
                                 </div>

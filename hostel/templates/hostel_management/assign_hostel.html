@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+{% block title %}Assign Hostel · UniAdmin{% endblock %}
+
+{% block content %}
+<div class="ud">
+    <header class="ud-header">
+        <div class="ud-header-text">
+            <p class="ud-eyebrow">Hostel &amp; rooms</p>
+            <h1 class="ud-title">Assign hostel</h1>
+            <p class="ud-subtitle">Place a student in a hostel room. Occupancy and the 8 semester installments update automatically.</p>
+        </div>
+        <div class="ud-actions">
+            <a href="{% url 'list_hostels' %}" class="ud-btn"><i class="fas fa-building"></i> Hostels</a>
+            {% if is_management_role %}<a href="{% url 'add_student' %}" class="ud-btn ud-btn-primary"><i class="fas fa-user-plus"></i> Admit student</a>{% endif %}
+        </div>
+    </header>
+
+    <section class="ud-stats">
+        <div class="ud-card ud-stat">
+            <div class="ud-stat-top"><span class="ud-stat-label">Waiting for a room</span><span class="ud-icon"><i class="fas fa-user-clock"></i></span></div>
+            <div class="ud-stat-value">{{ stats.unassigned }}</div>
+            <div class="ud-stat-foot">of {{ stats.students }} students</div>
+        </div>
+        <div class="ud-card ud-stat">
+            <div class="ud-stat-top"><span class="ud-stat-label">Free beds</span><span class="ud-icon"><i class="fas fa-bed"></i></span></div>
+            <div class="ud-stat-value">{{ stats.free_beds }}</div>
+            <div class="ud-stat-foot">across {{ hostels|length }} hostel{{ hostels|length|pluralize }}</div>
+        </div>
+        <div class="ud-card ud-stat">
+            <div class="ud-stat-top"><span class="ud-stat-label">Occupancy</span><span class="ud-icon"><i class="fas fa-chart-pie"></i></span></div>
+            <div class="ud-stat-value">{{ stats.occupancy }}%</div>
+            <div class="ud-progress" aria-hidden="true"><span style="width: {{ stats.occupancy }}%"></span></div>
+        </div>
+        <div class="ud-card ud-stat">
+            <div class="ud-stat-top"><span class="ud-stat-label">Hostels</span><span class="ud-icon"><i class="fas fa-hotel"></i></span></div>
+            <div class="ud-stat-value">{{ hostels|length }}</div>
+            <div class="ud-stat-foot">{% if is_management_role %}<a class="ud-link" href="{% url 'add_hostel' %}">Add a hostel</a>{% endif %}</div>
+        </div>
+    </section>
+
+    <div class="ud-grid ud-grid-main">
+        <!-- Student list -->
+        <section class="ud-card">
+            <div class="ud-card-head">
+                <h2 class="ud-card-title"><span class="ud-icon"><i class="fas fa-users"></i></span> Students</h2>
+                <form method="get" class="ud-toolbar" role="search">
+                    <input type="search" name="q" value="{{ query }}" class="ud-input" placeholder="Name, reg. no or email" aria-label="Search students">
+                    <select name="show" class="ud-input" aria-label="Filter" onchange="this.form.submit()">
+                        <option value="unassigned" {% if show == 'unassigned' %}selected{% endif %}>Without a room</option>
+                        <option value="all" {% if show == 'all' %}selected{% endif %}>All students</option>
+                    </select>
+                    <button type="submit" class="ud-btn ud-btn-primary ud-btn-sm"><i class="fas fa-search"></i> Search</button>
+                </form>
+            </div>
+            {% if page_obj.object_list %}
+            <div class="ud-table-wrap">
+                <table class="ud-table">
+                    <thead><tr><th>Student</th><th>Reg. no</th><th>Current room</th><th class="ud-right">Action</th></tr></thead>
+                    <tbody>
+                    {% for s in page_obj %}
+                        <tr {% if selected_student and selected_student.pk == s.pk %}class="is-selected"{% endif %}>
+                            <td><div class="ud-row-title">{{ s.F_Name }} {{ s.L_Name }}</div><div class="ud-row-meta">{{ s.Department|default:"—" }}</div></td>
+                            <td>{{ s.Registration_Number|default:"—" }}</td>
+                            <td>
+                                {% if s.Room_ID %}
+                                    <span class="ud-badge ud-badge-success">{{ s.Hostel_ID.Hostel_Name|default:"—" }} · {{ s.Room_ID.Room_No }}</span>
+                                {% else %}
+                                    <span class="ud-badge ud-badge-warning">Not assigned</span>
+                                {% endif %}
+                            </td>
+                            <td class="ud-right">
+                                <a href="?student={{ s.pk }}&show={{ show }}&q={{ query|urlencode }}&page={{ page_obj.number }}" class="ud-btn ud-btn-sm {% if s.Room_ID %}{% else %}ud-btn-primary{% endif %}">
+                                    <i class="fas fa-door-open"></i> {% if s.Room_ID %}Change{% else %}Assign{% endif %}
+                                </a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if page_obj.has_other_pages %}
+            <nav class="ud-pagination" aria-label="Pages">
+                {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&show={{ show }}&q={{ query|urlencode }}">&laquo; Prev</a>{% endif %}
+                <span class="is-current">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+                {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&show={{ show }}&q={{ query|urlencode }}">Next &raquo;</a>{% endif %}
+            </nav>
+            {% endif %}
+            {% else %}
+            <div class="ud-empty">
+                <i class="fas fa-check-circle"></i>
+                <p>{% if show == 'unassigned' and not query %}Every student already has a room.{% else %}No students match your search.{% endif %}</p>
+                {% if show == 'unassigned' %}<a href="?show=all" class="ud-btn ud-btn-sm">Show all students</a>{% endif %}
+            </div>
+            {% endif %}
+        </section>
+
+        <!-- Allocation form -->
+        <section class="ud-card">
+            <div class="ud-card-head">
+                <h2 class="ud-card-title"><span class="ud-icon"><i class="fas fa-door-open"></i></span> Allocate room</h2>
+            </div>
+            <div class="ud-card-body">
+                {% if selected_student %}
+                <div class="ud-kv-box">
+                    <div class="ud-row-title">{{ selected_student.F_Name }} {{ selected_student.L_Name }}</div>
+                    <div class="ud-row-meta">{{ selected_student.Registration_Number|default:"No reg. no" }} · {{ selected_student.user.email|default:"" }}</div>
+                    <div class="ud-row-meta">Now: {% if selected_student.Room_ID %}{{ selected_student.Hostel_ID.Hostel_Name }}, room {{ selected_student.Room_ID.Room_No }}{% else %}no room{% endif %}</div>
+                </div>
+                <form method="post" class="ud-form" data-validate id="assignForm" novalidate>
+                    {% csrf_token %}
+                    <input type="hidden" name="student_id" value="{{ selected_student.pk }}">
+                    <div class="ud-field">
+                        <label for="hostel_id" class="ud-label">Hostel <span class="ud-req">*</span></label>
+                        <select id="hostel_id" name="hostel_id" class="ud-input" required data-msg-required="Please choose a hostel.">
+                            <option value="">Select a hostel</option>
+                            {% for h in hostels %}
+                            <option value="{{ h.pk }}" {% if selected_student.Hostel_ID_id == h.pk %}selected{% endif %}>{{ h.Hostel_Name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="ud-field">
+                        <label for="room_id" class="ud-label">Room <span class="ud-req">*</span></label>
+                        <select id="room_id" name="room_id" class="ud-input" required data-msg-required="Please choose a room with a free seat." data-current="{{ selected_student.Room_ID_id|default:'' }}">
+                            <option value="">Select a hostel first</option>
+                        </select>
+                        <p class="ud-help" id="roomHelp">Only rooms with a free seat are listed.</p>
+                    </div>
+                    <div class="ud-field">
+                        <div class="ud-summary" id="feeSummary" hidden>
+                            <div><span>Per semester</span><strong id="feeSemester">—</strong></div>
+                            <div><span>Total (8 semesters)</span><strong id="feeTotal">—</strong></div>
+                        </div>
+                    </div>
+                    <div class="ud-form-actions">
+                        <a href="{% url 'assign_hostel' %}" class="ud-btn">Cancel</a>
+                        <button type="submit" class="ud-btn ud-btn-primary"><i class="fas fa-check"></i> Assign room</button>
+                    </div>
+                </form>
+                {% else %}
+                <div class="ud-empty">
+                    <i class="fas fa-hand-pointer"></i>
+                    <p>Choose a student from the list to assign or change their room.</p>
+                </div>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var rooms = {{ room_data_json|safe }};
+    var hostel = document.getElementById('hostel_id');
+    var room = document.getElementById('room_id');
+    if (!hostel || !room) { return; }
+    var current = room.getAttribute('data-current');
+    var help = document.getElementById('roomHelp');
+    var summary = document.getElementById('feeSummary');
+    function money(n) { return 'Rs ' + Number(n).toLocaleString('en-PK', { maximumFractionDigits: 0 }); }
+    function fill() {
+        var hid = parseInt(hostel.value, 10);
+        room.innerHTML = '';
+        var list = rooms.filter(function (r) { return r.hostel === hid; });
+        var first = document.createElement('option');
+        first.value = '';
+        first.textContent = !hostel.value ? 'Select a hostel first' : (list.length ? 'Select a room' : 'No free rooms in this hostel');
+        room.appendChild(first);
+        list.forEach(function (r) {
+            var o = document.createElement('option');
+            o.value = r.id;
+            o.textContent = 'Room ' + r.no + ' · ' + r.type + ' · floor ' + r.floor + ' · ' +
+                (r.current ? 'current room' : r.free + ' of ' + r.capacity + ' free') + ' · ' + money(r.price);
+            if (String(r.id) === current) { o.selected = true; }
+            room.appendChild(o);
+        });
+        help.textContent = hostel.value ? (list.length + ' room' + (list.length === 1 ? '' : 's') + ' with a free seat.') : 'Only rooms with a free seat are listed.';
+        update();
+    }
+    function update() {
+        var r = rooms.filter(function (x) { return String(x.id) === room.value; })[0];
+        summary.hidden = !r;
+        if (r) {
+            document.getElementById('feeSemester').textContent = money(r.price);
+            document.getElementById('feeTotal').textContent = money(r.price * 8);
+        }
+    }
+    hostel.addEventListener('change', function () { current = ''; fill(); });
+    room.addEventListener('change', update);
+    fill();
+})();
+</script>
+{% endblock %}

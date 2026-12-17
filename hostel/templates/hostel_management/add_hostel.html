@@ -15,13 +15,13 @@
         <div class="form-row">
             <div class="form-group">
                 <label class="form-label" for="hostel_name">Hostel Name</label>
-                <input type="text" id="hostel_name" name="hostel_name" class="form-control" 
+                <input type="text" id="hostel_name" name="hostel_name" minlength="3" maxlength="255" value="{{ form_data.hostel_name|default:'' }}" class="form-control" 
                        required placeholder="Enter hostel name">
             </div>
             
             <div class="form-group">
                 <label class="form-label" for="no_of_rooms">Total Rooms</label>
-                <input type="number" id="no_of_rooms" name="no_of_rooms" class="form-control" 
+                <input type="number" id="no_of_rooms" name="no_of_rooms" value="{{ form_data.no_of_rooms|default:'' }}" class="form-control" 
                        required placeholder="Enter total number of rooms" min="1" readonly>
             </div>
         </div>
@@ -29,7 +29,7 @@
         <div class="form-row">
             <div class="form-group">
                 <label class="form-label" for="no_of_students">Total Students Capacity</label>
-                <input type="number" id="no_of_students" name="no_of_students" class="form-control" 
+                <input type="number" id="no_of_students" name="no_of_students" value="{{ form_data.no_of_students|default:'' }}" class="form-control" 
                        required placeholder="Enter total student capacity" min="300">
             </div>
         </div>
@@ -41,13 +41,13 @@
                     <div class="form-group">
                         <label class="form-label" for="one_seater">One Seater Rooms</label>
                         <input type="number" id="one_seater" name="one_seater" class="form-control room-count" 
-                               required placeholder="Number of rooms" min="0" value="0">
+                               required placeholder="Number of rooms" min="0" value="{{ form_data.one_seater|default:'0' }}">
                     </div>
                     
                     <div class="form-group">
                         <label class="form-label" for="one_seater_price">One Seater Price (Rs)</label>
                         <input type="number" id="one_seater_price" name="one_seater_price" class="form-control" 
-                               required placeholder="Price per semester" min="0" value="12000">
+                               required placeholder="Price per semester" min="0" value="{{ form_data.one_seater_price|default:'12000' }}">
                     </div>
                 </div>
                 
@@ -55,13 +55,13 @@
                     <div class="form-group">
                         <label class="form-label" for="two_seater">Two Seater Rooms</label>
                         <input type="number" id="two_seater" name="two_seater" class="form-control room-count" 
-                               required placeholder="Number of rooms" min="0" value="0">
+                               required placeholder="Number of rooms" min="0" value="{{ form_data.two_seater|default:'0' }}">
                     </div>
                     
                     <div class="form-group">
                         <label class="form-label" for="two_seater_price">Two Seater Price (Rs)</label>
                         <input type="number" id="two_seater_price" name="two_seater_price" class="form-control" 
-                               required placeholder="Price per semester" min="0" value="10000">
+                               required placeholder="Price per semester" min="0" value="{{ form_data.two_seater_price|default:'10000' }}">
                     </div>
                 </div>
                 
@@ -69,13 +69,13 @@
                     <div class="form-group">
                         <label class="form-label" for="three_seater">Three Seater Rooms</label>
                         <input type="number" id="three_seater" name="three_seater" class="form-control room-count" 
-                               required placeholder="Number of rooms" min="0" value="0">
+                               required placeholder="Number of rooms" min="0" value="{{ form_data.three_seater|default:'0' }}">
                     </div>
                     
                     <div class="form-group">
                         <label class="form-label" for="three_seater_price">Three Seater Price (Rs)</label>
                         <input type="number" id="three_seater_price" name="three_seater_price" class="form-control" 
-                               required placeholder="Price per semester" min="0" value="9000">
+                               required placeholder="Price per semester" min="0" value="{{ form_data.three_seater_price|default:'9000' }}">
                     </div>
                 </div>
                 
@@ -83,13 +83,13 @@
                     <div class="form-group">
                         <label class="form-label" for="four_seater">Four Seater Rooms</label>
                         <input type="number" id="four_seater" name="four_seater" class="form-control room-count" 
-                               required placeholder="Number of rooms" min="0" value="0">
+                               required placeholder="Number of rooms" min="0" value="{{ form_data.four_seater|default:'0' }}">
                     </div>
                     
                     <div class="form-group">
                         <label class="form-label" for="four_seater_price">Four Seater Price (Rs)</label>
                         <input type="number" id="four_seater_price" name="four_seater_price" class="form-control" 
-                               required placeholder="Price per semester" min="0" value="8000">
+                               required placeholder="Price per semester" min="0" value="{{ form_data.four_seater_price|default:'8000' }}">
                     </div>
                 </div>
                 
@@ -97,13 +97,13 @@
                     <div class="form-group">
                         <label class="form-label" for="five_seater">Five Seater Rooms</label>
                         <input type="number" id="five_seater" name="five_seater" class="form-control room-count" 
-                               required placeholder="Number of rooms" min="0" value="0">
+                               required placeholder="Number of rooms" min="0" value="{{ form_data.five_seater|default:'0' }}">
                     </div>
                     
                     <div class="form-group">
                         <label class="form-label" for="five_seater_price">Five Seater Price (Rs)</label>
                         <input type="number" id="five_seater_price" name="five_seater_price" class="form-control" 
-                               required placeholder="Price per semester" min="0" value="7500">
+                               required placeholder="Price per semester" min="0" value="{{ form_data.five_seater_price|default:'7500' }}">
                     </div>
                 </div>
                 
@@ -111,13 +111,13 @@
                     <div class="form-group">
                         <label class="form-label" for="six_seater">Six Seater Rooms</label>
                         <input type="number" id="six_seater" name="six_seater" class="form-control room-count" 
-                               required placeholder="Number of rooms" min="0" value="0">
+                               required placeholder="Number of rooms" min="0" value="{{ form_data.six_seater|default:'0' }}">
                     </div>
                     
                     <div class="form-group">
                         <label class="form-label" for="six_seater_price">Six Seater Price (Rs)</label>
                         <input type="number" id="six_seater_price" name="six_seater_price" class="form-control" 
-                               required placeholder="Price per semester" min="0" value="7000">
+                               required placeholder="Price per semester" min="0" value="{{ form_data.six_seater_price|default:'7000' }}">
                     </div>
                 </div>
                 
@@ -125,13 +125,13 @@
                     <div class="form-group">
                         <label class="form-label" for="seven_seater">Seven Seater Rooms</label>
                         <input type="number" id="seven_seater" name="seven_seater" class="form-control room-count" 
-                               required placeholder="Number of rooms" min="0" value="0">
+                               required placeholder="Number of rooms" min="0" value="{{ form_data.seven_seater|default:'0' }}">
                     </div>
                     
                     <div class="form-group">
                         <label class="form-label" for="seven_seater_price">Seven Seater Price (Rs)</label>
                         <input type="number" id="seven_seater_price" name="seven_seater_price" class="form-control" 
-                               required placeholder="Price per semester" min="0" value="6500">
+                               required placeholder="Price per semester" min="0" value="{{ form_data.seven_seater_price|default:'6500' }}">
                     </div>
                 </div>
                 
@@ -139,13 +139,13 @@
                     <div class="form-group">
                         <label class="form-label" for="eight_seater">Eight Seater Rooms</label>
                         <input type="number" id="eight_seater" name="eight_seater" class="form-control room-count" 
-                               required placeholder="Number of rooms" min="0" value="0">
+                               required placeholder="Number of rooms" min="0" value="{{ form_data.eight_seater|default:'0' }}">
                     </div>
                     
                     <div class="form-group">
                         <label class="form-label" for="eight_seater_price">Eight Seater Price (Rs)</label>
                         <input type="number" id="eight_seater_price" name="eight_seater_price" class="form-control" 
-                               required placeholder="Price per semester" min="0" value="6000">
+                               required placeholder="Price per semester" min="0" value="{{ form_data.eight_seater_price|default:'6000' }}">
                     </div>
                 </div>
                 
@@ -153,13 +153,13 @@
                     <div class="form-group">
                         <label class="form-label" for="nine_seater">Nine Seater Rooms</label>
                         <input type="number" id="nine_seater" name="nine_seater" class="form-control room-count" 
-                               required placeholder="Number of rooms" min="0" value="0">
+                               required placeholder="Number of rooms" min="0" value="{{ form_data.nine_seater|default:'0' }}">
                     </div>
                     
                     <div class="form-group">
                         <label class="form-label" for="nine_seater_price">Nine Seater Price (Rs)</label>
                         <input type="number" id="nine_seater_price" name="nine_seater_price" class="form-control" 
-                               required placeholder="Price per semester" min="0" value="5500">
+                               required placeholder="Price per semester" min="0" value="{{ form_data.nine_seater_price|default:'5500' }}">
                     </div>
                 </div>
                 
@@ -167,13 +167,13 @@
                     <div class="form-group">
                         <label class="form-label" for="ten_seater">Ten Seater Rooms</label>
                         <input type="number" id="ten_seater" name="ten_seater" class="form-control room-count" 
-                               required placeholder="Number of rooms" min="0" value="0">
+                               required placeholder="Number of rooms" min="0" value="{{ form_data.ten_seater|default:'0' }}">
                     </div>
                     
                     <div class="form-group">
                         <label class="form-label" for="ten_seater_price">Ten Seater Price (Rs)</label>
                         <input type="number" id="ten_seater_price" name="ten_seater_price" class="form-control" 
-                               required placeholder="Price per semester" min="0" value="5000">
+                               required placeholder="Price per semester" min="0" value="{{ form_data.ten_seater_price|default:'5000' }}">
                     </div>
                 </div>
             </div>
