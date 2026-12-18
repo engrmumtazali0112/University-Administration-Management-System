@@ -4,14 +4,14 @@
 {% block title %}Process Payment Request{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
+<div class="container-fluid" style="max-width:1040px;margin-inline:auto">
     <div class="row">
         <div class="col-md-12">
             <div class="card">
                 <div class="card-header">
-                    <h4 class="card-title">
+                    <h4 class="card-title" style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin:0">
                         Process Payment Request
-                        <a href="{% url 'admin_payment_requests' %}" class="btn btn-secondary float-right">
+                        <a href="{% url 'admin_payment_requests' %}" class="uf-btn uf-btn-neutral" data-no-semantic>
                             <i class="fas fa-arrow-left"></i> Back to Requests
                         </a>
                     </h4>
@@ -171,12 +171,12 @@
                                             <small class="text-muted">Optional when approving; required when rejecting.</small>
                                         </div>
                                         
-                                        <div class="form-group d-flex justify-content-between">
-                                            <button type="submit" name="action" value="approve" class="btn btn-success">
-                                                <i class="fas fa-check"></i> Approve Payment
-                                            </button>
-                                            <button type="submit" name="action" value="reject" class="btn btn-danger">
+                                        <div class="uf-actions" style="padding:1rem 0 0;border:0;background:transparent">
+                                            <button type="submit" name="action" value="reject" class="uf-btn uf-btn-danger">
                                                 <i class="fas fa-times"></i> Reject Payment
+                                            </button>
+                                            <button type="submit" name="action" value="approve" class="uf-btn uf-btn-success">
+                                                <i class="fas fa-check"></i> Approve Payment
                                             </button>
                                         </div>
                                     </form>

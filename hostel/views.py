@@ -610,87 +610,118 @@ def student_dashboard(request):
 
 @login_required
 def std_profile(request):
-    # Get the logged-in student's profile information
-    student = get_object_or_404(Student, user=request.user)
+    """Student's own profile: view and edit personal details and the profile photo.
 
-    # A student without a hostel still sees their profile; the admin assigns the room.
-    if student.Hostel_ID is None or student.Room_ID is None:
-        messages.warning(request, "You have not been assigned a hostel room yet. "
-                                  "The University Admin will allocate one (Assign Hostel).")
-    
-    # Calculate remaining fee
+    GET  shows the profile in the light-blue UniAdmin layout.
+    POST (multipart, CSRF-protected) validates with StudentProfileForm, saves the User
+         (first/last name, email) and Student records together, and redirects back with a
+         green toast. Hostel, room, registration number and fees stay read-only here.
+    """
+    from .forms import StudentProfileForm, PROFILE_PHOTO_MAX_MB
+    from .validation import email_domain_suggestion
+
+    student = get_object_or_404(Student.objects.select_related('user', 'Hostel_ID', 'Room_ID'), user=request.user)
+    user = student.user
+
+    if request.method == 'POST':
+        form = StudentProfileForm(request.POST, request.FILES, student=student)
+        if form.is_valid():
+            data = form.cleaned_data
+            old_photo = student.profile_picture.name if student.profile_picture else ''
+            student.F_Name = data['first_name']
+            student.L_Name = data['last_name']
+            student.FatherName = data['father_name']
+            student.Contact_Info = data['contact_info']
+            student.Department = data['department']
+            student.Address = data['address']
+            new_photo = data.get('profile_picture')
+            if new_photo and hasattr(new_photo, 'content_type'):
+                student.profile_picture = new_photo
+            elif data.get('remove_picture'):
+                student.profile_picture = None
+            email_changed = (user.email or '').lower() != data['email']
+            with transaction.atomic():
+                user.first_name = data['first_name']
+                user.last_name = data['last_name']
+                if email_changed:
+                    # Accounts that sign in with their email address keep doing so.
+                    if '@' in (user.username or '') and \
+                            not User.objects.filter(username__iexact=data['email']).exclude(pk=user.pk).exists():
+                        user.username = data['email']
+                    user.email = data['email']
+                user.save()
+                student.save()
+            current_photo = student.profile_picture.name if student.profile_picture else ''
+            if old_photo and old_photo != current_photo:
+                try:
+                    student.profile_picture.storage.delete(old_photo)
+                except Exception:  # a missing old file must never break the save
+                    pass
+            log_action(request, 'profile_updated', target_user=user,
+                       details='Student updated own profile' + (' (email changed)' if email_changed else ''))
+            hint = email_domain_suggestion(data['email'])
+            if hint:
+                messages.warning(request, f"Your email domain looks unusual. Did you mean @{hint}? "
+                                          "It was saved as entered; edit it again if it is a typo.")
+            messages.success(request, 'Your profile has been updated successfully.')
+            return redirect('std_profile')
+        messages.error(request, 'Please correct the highlighted fields and try again.')
+    else:
+        form = StudentProfileForm(student=student, initial={
+            'first_name': student.F_Name or user.first_name,
+            'last_name': student.L_Name or user.last_name,
+            'father_name': student.FatherName,
+            'email': user.email,
+            'contact_info': student.Contact_Info,
+            'department': student.Department,
+            'address': student.Address,
+        })
+        # A student without a hostel still sees their profile; the admin assigns the room.
+        if student.Hostel_ID is None or student.Room_ID is None:
+            messages.warning(request, "You have not been assigned a hostel room yet. "
+                                      "The University Admin will allocate one (Assign Hostel).")
+
+    room = student.Room_ID
+    occupancy = None
+    if room is not None:
+        occupied = room.Students_Alloted or 0
+        capacity = room.Capacity or 0
+        occupancy = {
+            'occupied': occupied,
+            'capacity': capacity,
+            'free': max(capacity - occupied, 0),
+            'is_full': capacity > 0 and occupied >= capacity,
+            'percent': int(min(occupied / capacity, 1) * 100) if capacity else 0,
+        }
+
     remaining_fee = student.calculate_remaining_fee()
-    
-    # Map fee status to display name
     fee_status_display = dict(Student.PAYMENT_STATUS_CHOICES).get(student.fee_status, student.fee_status)
-    
-    # Determine color for fee status
-    fee_status_color = 'green' if student.fee_status == 'FULLY_PAID' else 'red' if student.fee_status == 'NOT_PAID' else 'orange'
-    
-    # Mess fee data - using the same approach as in student_dashboard
-    # Get all attendance records for the student for the current month
+
+    # This month's mess fee summary (same approach as the student dashboard)
     today = timezone.now().date()
     first_day = today.replace(day=1)
-    last_day = (first_day.replace(year=first_day.year + 1, month=1) if first_day.month == 12 else first_day.replace(month=first_day.month + 1)) - timezone.timedelta(days=1)
-    
-    attendance_records = MessAttendance.objects.filter(
-        student=student,
-        date__range=[first_day, last_day],
-        is_present=True
-    )
-    
-    # Calculate total mess cost for the month
-    total_mess_cost = sum(record.price_charged for record in attendance_records)
-    
-    # Get approved payment records for the month
-    approved_payments = MessPaymentRequest.objects.filter(
-        student=student,
-        request_date__range=[first_day, last_day],
-        status='APPROVED'
-    )
-    
-    # Calculate total paid for the month
-    total_paid = sum(payment.amount for payment in approved_payments)
-    
-    # Calculate remaining mess dues for the month
-    current_mess_dues = total_mess_cost - total_paid if total_paid < total_mess_cost else 0
-    
-    # Prepare mess fee status
-    mess_fee_status = {
-        'total_cost': total_mess_cost,
-        'total_paid': total_paid,
-        'remaining_due': current_mess_dues,
-        'percentage_paid': (total_paid / total_mess_cost * 100) if total_mess_cost > 0 else 0
-    }
-    
-    # Prepare context data for rendering the profile page
+    last_day = (first_day.replace(year=first_day.year + 1, month=1) if first_day.month == 12
+                else first_day.replace(month=first_day.month + 1)) - timezone.timedelta(days=1)
+    total_mess_cost = sum(r.price_charged for r in MessAttendance.objects.filter(
+        student=student, date__range=[first_day, last_day], is_present=True))
+    total_paid = sum(p.amount for p in MessPaymentRequest.objects.filter(
+        student=student, request_date__range=[first_day, last_day], status='APPROVED'))
+
     context = {
         'student': student,
-        'personal_info': {
-            'Father\'s Name': student.FatherName,
-            'Email': student.user.email,
-            'Contact': student.Contact_Info,
-            'Address': student.Address,
-            'Department': student.Department
+        'form': form,
+        'photo_max_mb': PROFILE_PHOTO_MAX_MB,
+        'room': room,
+        'occupancy': occupancy,
+        'fee_status_display': fee_status_display,
+        'remaining_fee': remaining_fee,
+        'mess_fee_status': {
+            'total_cost': total_mess_cost,
+            'total_paid': total_paid,
+            'remaining_due': total_mess_cost - total_paid if total_paid < total_mess_cost else 0,
         },
-        'hostel_info': {
-            'Hostel Name': student.Hostel_ID.Hostel_Name if student.Hostel_ID else "Not Assigned",
-            'Room Number': student.Room_ID.Room_No if student.Room_ID else "Not Assigned",
-            'Room Type': student.Room_ID.Room_Type if student.Room_ID else "Not Assigned",
-            'Floor Number': student.Room_ID.Floor_No if student.Room_ID else "Not Assigned"
-        },
-        'fee_status_info': [
-            ('Fee Status', fee_status_display, fee_status_color),
-            ('Total Fee', f'Rs {student.total_fee}', 'gray'),
-            ('Paid Amount', f'Rs {student.total_paid_amount}', 'gray'),
-            ('Remaining Fee', f'Rs {remaining_fee}', 'red')
-        ],
-        'mess_fee_status': mess_fee_status
+        'edit_mode': request.method == 'POST',  # reopen the form when a save failed
     }
-    
-    
-    
-    # Render the student profile page
     return render(request, 'user_auth/std_profile.html', context)
 
 
@@ -1632,7 +1663,9 @@ def compress_image(image):
     output = BytesIO()
     img.save(output, format='JPEG')  # Save as JPEG
     output.seek(0)  # Move cursor to start
-    return InMemoryUploadedFile(output, 'ImageField', image.name, 'image/jpeg', output.getbuffer().nbytes, None)
+    import os
+    name = os.path.splitext(os.path.basename(image.name or 'photo'))[0] + '.jpg'
+    return InMemoryUploadedFile(output, 'ImageField', name, 'image/jpeg', output.getbuffer().nbytes, None)
 
 # ===========================
 # Add Student Function
@@ -1687,14 +1720,14 @@ def add_student(request):
             v.error("A student with this registration number already exists.")
         if not v.ok:
             v.flash(request)
-            return redirect("add_student")
+            return _render_add_student(request, posted=request.POST)
 
         profile_picture = request.FILES.get("profile_picture")
         if profile_picture:
             content_type = getattr(profile_picture, "content_type", "") or ""
             if not content_type.startswith("image/"):
                 messages.error(request, "Profile picture must be an image file.")
-                return redirect("add_student")
+                return _render_add_student(request, posted=request.POST)
             profile_picture = compress_image(profile_picture)
 
         try:
@@ -1727,7 +1760,7 @@ def add_student(request):
                 set_user_role(user, roles.STUDENT)
         except AllocationError as exc:
             messages.error(request, str(exc))
-            return redirect("add_student")
+            return _render_add_student(request, posted=request.POST)
 
         log_action(request, 'student_admitted', target_user=user, details=f"{registration_number} -> room {room.Room_No}")
         notify.notify_student_admission(student, actor=request.user)
@@ -1735,61 +1768,43 @@ def add_student(request):
         messages.success(request, f"Student added successfully! Room fee per semester: Rs {room_price:,.0f}, total fee: Rs {total_fee:,.0f}")
         return redirect("list_students")
 
-    # For GET request, load hostels and rooms for selection with prices
-    hostels = Hostel.objects.all()
-    rooms = Room.objects.all().select_related('room_type_info', 'Hostel_ID')  # Optimize with select_related
+    return _render_add_student(request)
 
-    # Create room data for the frontend with prices
+
+def _render_add_student(request, posted=None):
+    """Add Student form. `posted` refills the fields (never the password) after a failed submit."""
+    from .allocation import room_semester_price
+    hostels = Hostel.objects.all().order_by('Hostel_Name')
+    rooms = Room.objects.all().select_related('room_type_info', 'Hostel_ID').order_by('Room_No')
+
     room_data = []
     for room in rooms:
-        # Determine the price - use Room.Price if available, otherwise use RoomType.price
-        price = 0
-        if hasattr(room, 'Price') and room.Price > 0:
-            price = room.Price
-        elif hasattr(room, 'room_type_info') and room.room_type_info and hasattr(room.room_type_info, 'price'):
-            price = room.room_type_info.price
-        else:
-            # Default prices based on room type
-            room_type_prices = {
-                "One Seater": 12000,
-                "Two Seater": 10000,
-                "Three Seater": 9000,
-                "Four Seater": 8000,
-                "Five Seater": 7500,
-                "Six Seater": 7000,
-                "Seven Seater": 6500,
-                "Eight Seater": 6000,
-                "Nine Seater": 5500,
-                "Ten Seater": 5000,
-                # Add default fallback
-                "Default": 5000
-            }
-            price = room_type_prices.get(room.Room_Type, room_type_prices["Default"])
-
-        # Get room capacity and remaining capacity
-        capacity = room.Capacity if hasattr(room, 'Capacity') else 0
-        students_alloted = room.Students_Alloted if hasattr(room, 'Students_Alloted') else 0
-        remaining_capacity = max(0, capacity - students_alloted)
-
-        room_info = {
+        price = room_semester_price(room)  # same rule allocate_student() uses
+        capacity = int(room.Capacity or 0)
+        alloted = int(room.Students_Alloted or 0)
+        room_data.append({
             'pk': room.pk,
-            'number': room.Room_No,
-            'type': room.Room_Type,
+            'number': str(room.Room_No),
+            'type': room.Room_Type or '',
             'capacity': capacity,
-            'available': remaining_capacity,
-            'price': price,
+            'available': max(0, capacity - alloted),
+            # Room.Price / RoomType.price are Decimals; JSON cannot encode Decimal, which
+            # crashed GET /hostel/students/add/ with a 500. Send plain floats instead.
+            'price': float(price or 0),
             'hostel_id': room.Hostel_ID.pk if room.Hostel_ID else None,
-            'hostel_name': room.Hostel_ID.Hostel_Name if room.Hostel_ID else "Unknown"
-        }
-        room_data.append(room_info)
+        })
 
-    import json
-
+    values = {}
+    if posted is not None:
+        values = {k: posted.get(k, '') for k in (
+            'first_name', 'last_name', 'email', 'registration_number', 'contact_info', 'address',
+            'department', 'father_name', 'hostel_id', 'room_id', 'initial_payment')}
     return render(request, 'student_management/add_student.html', {
         'hostels': hostels,
-        'rooms': rooms,
-        'room_data_json': json.dumps(room_data)
+        'room_data': room_data,
+        'values': values,
     })
+
 
 @login_required
 def list_students(request):
@@ -2334,9 +2349,17 @@ def edit_student(request, student_id):
 
     # Render the edit student form with current student data
     hostels = scope_queryset(request.user, Hostel.objects.all(), 'Hostel_ID')
-    rooms = scope_queryset(request.user, Room.objects.all(), 'Hostel_ID')
+    rooms = scope_queryset(request.user, Room.objects.all(), 'Hostel_ID').order_by('Room_No')
+    room_data = [{
+        'pk': r.pk, 'number': str(r.Room_No), 'type': r.Room_Type or '',
+        'hostel_id': r.Hostel_ID_id,
+        'available': max(0, int(r.Capacity or 0) - int(r.Students_Alloted or 0)),
+    } for r in rooms]
 
-    return render(request, 'student_management/edit_student.html', {'student': student, 'hostels': hostels, 'rooms': rooms})
+    return render(request, 'student_management/edit_student.html', {
+        'student': student, 'hostels': hostels.order_by('Hostel_Name'), 'rooms': rooms,
+        'room_data': room_data, 'warden_edit': warden_edit,
+    })
 
 def delete_student(request, student_id):
     # Get the student object or return 404 if not found
@@ -3514,74 +3537,53 @@ from datetime import datetime, timedelta
 
 @staff_member_required
 def manage_attendance(request):
-    # Get search parameters
-    date_filter = request.GET.get('date')
-    student_search = request.GET.get('student', '').strip()
-    meal_filter = request.GET.get('meal')
-    
-    # Base queryset
-    base_query = scope_queryset(request.user, MessAttendance.objects.all(), 'student__Hostel_ID')
-    
-    # Apply date filter
+    """Mess attendance for staff: one page, a tab per meal, date + student filters.
+
+    GET ?meal=BF|LN|ET|DN (default BF), ?date=YYYY-MM-DD, ?student=<name / reg. no>, ?page=N
+    Wardens only see students in their assigned hostels.
+    """
+    from django.core.paginator import Paginator
+    meals = [('BF', 'Breakfast', 'fa-coffee'), ('LN', 'Lunch', 'fa-hamburger'),
+             ('ET', 'Tea Break', 'fa-mug-hot'), ('DN', 'Dinner', 'fa-drumstick-bite')]
+    meal_codes = [m[0] for m in meals]
+    meal_filter = request.GET.get('meal') or 'BF'
+    if meal_filter not in meal_codes:
+        meal_filter = 'BF'
+    date_filter = (request.GET.get('date') or '').strip()
+    student_search = (request.GET.get('student') or '').strip()
+
+    base_query = scope_queryset(request.user, MessAttendance.objects.select_related('student'), 'student__Hostel_ID')
     if date_filter:
         try:
-            filter_date = datetime.strptime(date_filter, '%Y-%m-%d').date()
-            base_query = base_query.filter(date=filter_date)
+            base_query = base_query.filter(date=datetime.strptime(date_filter, '%Y-%m-%d').date())
         except ValueError:
-            messages.error(request, "Invalid date format. Please use YYYY-MM-DD format.")
-    
-    # Apply student search filter
+            messages.error(request, "Invalid date. Please pick a date from the calendar.")
+            date_filter = ''
     if student_search:
         base_query = base_query.filter(
-            Q(student__user__first_name__icontains=student_search) |
-            Q(student__user__last_name__icontains=student_search) |
-            Q(student__user__username__icontains=student_search) |
-            Q(student__student_id__icontains=student_search)
+            Q(student__F_Name__icontains=student_search) |
+            Q(student__L_Name__icontains=student_search) |
+            Q(student__Registration_Number__icontains=student_search) |
+            Q(student__user__username__icontains=student_search)
         )
-    
-    # Filter records by meal type
-    if meal_filter:
-        breakfast_records = base_query.filter(meal_time='BF').order_by('-date', '-id') if meal_filter == 'BF' else None
-        lunch_records = base_query.filter(meal_time='LN').order_by('-date', '-id') if meal_filter == 'LN' else None
-        tea_break_records = base_query.filter(meal_time='ET').order_by('-date', '-id') if meal_filter == 'ET' else None
-        dinner_records = base_query.filter(meal_time='DN').order_by('-date', '-id') if meal_filter == 'DN' else None
-    else:
-        # Get all meal records with applied filters
-        breakfast_records = base_query.filter(meal_time='BF').order_by('-date', '-id')
-        lunch_records = base_query.filter(meal_time='LN').order_by('-date', '-id')
-        tea_break_records = base_query.filter(meal_time='ET').order_by('-date', '-id')
-        dinner_records = base_query.filter(meal_time='DN').order_by('-date', '-id')
-        
-        # Set to None if no records exist
-        if not breakfast_records.exists():
-            breakfast_records = None
-        if not lunch_records.exists():
-            lunch_records = None
-        if not tea_break_records.exists():
-            tea_break_records = None
-        if not dinner_records.exists():
-            dinner_records = None
 
-    # Meal choices for dropdown
-    meal_choices = [
-        ('', 'All Meals'),
-        ('BF', 'Breakfast'),
-        ('LN', 'Lunch'),
-        ('ET', 'Evening Tea'),
-        ('DN', 'Dinner')
-    ]
+    counts = {row['meal_time']: row['n'] for row in base_query.values('meal_time').annotate(n=Count('id'))}
+    tabs = [{'code': c, 'label': l, 'icon': i, 'count': counts.get(c, 0), 'active': c == meal_filter} for c, l, i in meals]
+    records = base_query.filter(meal_time=meal_filter).order_by('-date', 'student__F_Name', '-id')
+    present = records.filter(is_present=True).count()
+    total = records.count()
+    page = Paginator(records, 25).get_page(request.GET.get('page'))
 
     context = {
-        'breakfast_records': breakfast_records,
-        'lunch_records': lunch_records,
-        'tea_break_records': tea_break_records,
-        'dinner_records': dinner_records,
+        'tabs': tabs,
+        'meal_filter': meal_filter,
+        'meal_label': dict((c, l) for c, l, _ in meals)[meal_filter],
+        'records': page,
+        'page_obj': page,
         'date_filter': date_filter,
         'student_search': student_search,
-        'meal_filter': meal_filter,
-        'meal_choices': meal_choices,
+        'stats': {'total': total, 'present': present, 'absent': total - present},
     }
-    
     return render(request, 'mess_management/manage_attendance.html', context)
 
 
@@ -3832,152 +3834,36 @@ def mess_attendance(request):
     return render(request, 'mess_management/mess_attendance.html', context)
 
 
+def _meal_attendance_redirect(request, meal_code):
+    """Old per-meal URLs now open the single tabbed attendance page on that meal."""
+    from urllib.parse import urlencode
+    params = {'meal': meal_code}
+    if request.GET.get('date'):
+        params['date'] = request.GET['date']
+    if request.GET.get('student'):
+        params['student'] = request.GET['student']
+    return redirect(f"{reverse('manage_attendance')}?{urlencode(params)}")
+
+
 @staff_member_required
 def breakfast_attendance(request):
-    # Get search parameters
-    date_search = request.GET.get('date')
-    student_search = request.GET.get('student', '').strip()
-    
-    # Base queryset for breakfast records
-    breakfast_query = scope_queryset(request.user, MessAttendance.objects.filter(meal_time='BF'), 'student__Hostel_ID')
-    
-    # Apply date filter
-    if date_search:
-        try:
-            search_date = datetime.strptime(date_search, '%Y-%m-%d').date()
-            breakfast_query = breakfast_query.filter(date=search_date)
-        except ValueError:
-            messages.error(request, "Invalid date format. Please use YYYY-MM-DD format.")
-    
-    # Apply student search filter
-    if student_search:
-        breakfast_query = breakfast_query.filter(
-            Q(student__user__first_name__icontains=student_search) |
-            Q(student__user__last_name__icontains=student_search) |
-            Q(student__user__username__icontains=student_search) |
-            Q(student__student_id__icontains=student_search)
-        )
-    
-    breakfast_records = breakfast_query.order_by('-date', '-id')
-
-    context = {
-        'breakfast_records': breakfast_records,
-        'date_search': date_search,
-        'student_search': student_search,
-    }
-
-    return render(request, 'mess_management/breakfast_attendance.html', context)
+    return _meal_attendance_redirect(request, 'BF')
 
 
 @staff_member_required
 def lunch_attendance(request):
-    # Get search parameters
-    date_search = request.GET.get('date')
-    student_search = request.GET.get('student', '').strip()
-    
-    # Base queryset for lunch records
-    lunch_query = scope_queryset(request.user, MessAttendance.objects.filter(meal_time='LN'), 'student__Hostel_ID')
-    
-    # Apply date filter
-    if date_search:
-        try:
-            search_date = datetime.strptime(date_search, '%Y-%m-%d').date()
-            lunch_query = lunch_query.filter(date=search_date)
-        except ValueError:
-            messages.error(request, "Invalid date format. Please use YYYY-MM-DD format.")
-    
-    # Apply student search filter
-    if student_search:
-        lunch_query = lunch_query.filter(
-            Q(student__user__first_name__icontains=student_search) |
-            Q(student__user__last_name__icontains=student_search) |
-            Q(student__user__username__icontains=student_search) |
-            Q(student__student_id__icontains=student_search)
-        )
-    
-    lunch_records = lunch_query.order_by('-date', '-id')
-
-    context = {
-        'lunch_records': lunch_records,
-        'date_search': date_search,
-        'student_search': student_search,
-    }
-
-    return render(request, 'mess_management/lunch_attendance.html', context)
+    return _meal_attendance_redirect(request, 'LN')
 
 
 @staff_member_required
 def tea_break_attendance(request):
-    # Get search parameters
-    date_search = request.GET.get('date')
-    student_search = request.GET.get('student', '').strip()
-    
-    # Base queryset for tea break records
-    tea_query = scope_queryset(request.user, MessAttendance.objects.filter(meal_time='ET'), 'student__Hostel_ID')
-    
-    # Apply date filter
-    if date_search:
-        try:
-            search_date = datetime.strptime(date_search, '%Y-%m-%d').date()
-            tea_query = tea_query.filter(date=search_date)
-        except ValueError:
-            messages.error(request, "Invalid date format. Please use YYYY-MM-DD format.")
-    
-    # Apply student search filter
-    if student_search:
-        tea_query = tea_query.filter(
-            Q(student__user__first_name__icontains=student_search) |
-            Q(student__user__last_name__icontains=student_search) |
-            Q(student__user__username__icontains=student_search) |
-            Q(student__student_id__icontains=student_search)
-        )
-    
-    tea_break_records = tea_query.order_by('-date', '-id')
-
-    context = {
-        'tea_break_records': tea_break_records,
-        'date_search': date_search,
-        'student_search': student_search,
-    }
-
-    return render(request, 'mess_management/tea_break_attendance.html', context)
+    return _meal_attendance_redirect(request, 'ET')
 
 
 @staff_member_required
 def dinner_attendance(request):
-    # Get search parameters
-    date_search = request.GET.get('date')
-    student_search = request.GET.get('student', '').strip()
-    
-    # Base queryset for dinner records
-    dinner_query = scope_queryset(request.user, MessAttendance.objects.filter(meal_time='DN'), 'student__Hostel_ID')
-    
-    # Apply date filter
-    if date_search:
-        try:
-            search_date = datetime.strptime(date_search, '%Y-%m-%d').date()
-            dinner_query = dinner_query.filter(date=search_date)
-        except ValueError:
-            messages.error(request, "Invalid date format. Please use YYYY-MM-DD format.")
-    
-    # Apply student search filter
-    if student_search:
-        dinner_query = dinner_query.filter(
-            Q(student__user__first_name__icontains=student_search) |
-            Q(student__user__last_name__icontains=student_search) |
-            Q(student__user__username__icontains=student_search) |
-            Q(student__student_id__icontains=student_search)
-        )
-    
-    dinner_records = dinner_query.order_by('-date', '-id')
+    return _meal_attendance_redirect(request, 'DN')
 
-    context = {
-        'dinner_records': dinner_records,
-        'date_search': date_search,
-        'student_search': student_search,
-    }
-
-    return render(request, 'mess_management/dinner_attendance.html', context)
 
 # ===========================
 # Mess Menu Management (Admin)

@@ -22,13 +22,14 @@
         border-radius: 10px 10px 0 0;
     }
 
-    .profile-header img {
-        border-radius: 50%;
-        width: 80px;
-        height: 80px;
-        object-fit: cover;
-        border: 2px solid white;
+    .profile-header .vs-avatar {
+        width: 80px; height: 80px; border-radius: 50%; overflow: hidden; flex: 0 0 auto;
+        border: 3px solid #fff; display: grid; place-items: center;
+        background: linear-gradient(135deg, #1d4ed8, #60a5fa);
     }
+    .profile-header .vs-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .profile-header .vs-initial { font-size: 2rem; font-weight: 800; color: #fff; }
+    .profile-header .vs-avatar.has-photo .vs-initial { display: none; }
 
     .profile-header .name {
         font-size: 1.8rem;
@@ -169,7 +170,7 @@
 
     <div class="profile-header">
         <div class="name">{{ student.F_Name }} {{ student.L_Name }}</div>
-        {% if student.profile_picture %}<img src="{{ student.profile_picture.url }}" alt="Profile Picture">{% else %}{% load static %}<img src="{% static 'images/default-avatar.png' %}" alt="Profile Picture">{% endif %}
+        <span class="vs-avatar{% if student.profile_picture %} has-photo{% endif %}">{% if student.profile_picture %}<img src="{{ student.profile_picture.url }}" alt="{{ student.F_Name }} {{ student.L_Name }}" onerror="this.parentNode.classList.remove('has-photo');this.remove();">{% endif %}<span class="vs-initial">{{ student.F_Name|first|upper }}</span></span>
     </div>
 
     <div class="section">

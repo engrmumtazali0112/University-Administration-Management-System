@@ -388,3 +388,93 @@ class BrokenBackend:
 
     def send_messages(self, messages):
         raise OSError('SMTP down')
+
+
+# ---------------------------------------------------------------- Student profile
+import io
+import shutil
+import tempfile
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+
+_PROFILE_MEDIA = tempfile.mkdtemp(prefix='uniadmin-test-media-')
+
+
+def _png_upload(name='me.png', fmt='PNG', content_type='image/png'):
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new('RGB', (40, 40), (37, 99, 235)).save(buf, fmt)
+    return SimpleUploadedFile(name, buf.getvalue(), content_type=content_type)
+
+
+@override_settings(MEDIA_ROOT=_PROFILE_MEDIA)
+class StudentProfileEditTests(RoleTestBase):
+    """The student's own profile page is editable; photo upload and email validation work."""
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(_PROFILE_MEDIA, ignore_errors=True)
+
+    def setUp(self):
+        self.login_as(self.student_a.user)
+        self.url = reverse('std_profile')
+
+    def payload(self, **changes):
+        data = {'first_name': 'Mumtaz', 'last_name': 'Ali', 'father_name': 'Farooq Shah',
+                'email': 'mumtaz@example.com', 'contact_info': '0347-6338292',
+                'department': 'Computer Science', 'address': 'Village Mian Khan, Mardan'}
+        data.update(changes)
+        return data
+
+    def test_page_renders_editable_multipart_form(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'enctype="multipart/form-data"')
+        self.assertContains(response, 'name="email"')
+        self.assertContains(response, 'Save changes')
+
+    def test_valid_save_updates_user_and_student(self):
+        response = self.client.post(self.url, self.payload(profile_picture=_png_upload()), follow=True)
+        self.assertRedirects(response, self.url)
+        student = Student.objects.select_related('user').get(pk=self.student_a.pk)
+        self.assertEqual((student.F_Name, student.L_Name, student.Department), ('Mumtaz', 'Ali', 'Computer Science'))
+        self.assertEqual(student.user.email, 'mumtaz@example.com')
+        self.assertEqual((student.user.first_name, student.user.last_name), ('Mumtaz', 'Ali'))
+        self.assertEqual(student.Contact_Info, '0347-6338292')
+        self.assertTrue(student.profile_picture.name.startswith('student_profiles/student_'))
+        self.assertContains(response, student.profile_picture.url)          # banner
+        self.assertContains(response, 'sb-avatar has-photo')                # sidebar
+        self.assertContains(response, 'updated successfully')
+
+    def test_malformed_email_is_rejected(self):
+        for bad in ('mumtaz@gmail', 'mumtaz@@gmail.com', 'mumtaz@gmail..com', 'mum taz@gmail.com', 'mumtaz.@gmail.com'):
+            response = self.client.post(self.url, self.payload(email=bad))
+            self.assertEqual(response.status_code, 200, bad)
+            self.assertContains(response, 'Enter a valid email address')
+        self.assertEqual(User.objects.get(pk=self.student_a.user.pk).email, 'alice@example.com')
+
+    def test_wellformed_typo_domain_is_accepted_with_hint(self):
+        response = self.client.post(self.url, self.payload(email='mumtaz@gnmail.com'), follow=True)
+        self.assertRedirects(response, self.url)
+        self.assertEqual(User.objects.get(pk=self.student_a.user.pk).email, 'mumtaz@gnmail.com')
+        self.assertContains(response, 'Did you mean @gmail.com')
+
+    def test_email_must_be_unique(self):
+        response = self.client.post(self.url, self.payload(email='bob@example.com'))
+        self.assertContains(response, 'Another account already uses this email address.')
+
+    def test_phone_must_be_pakistani_mobile(self):
+        response = self.client.post(self.url, self.payload(contact_info='12345'))
+        self.assertContains(response, 'valid Pakistani mobile number')
+
+    def test_non_image_and_wrong_format_rejected(self):
+        fake = SimpleUploadedFile('x.png', b'not an image', content_type='image/png')
+        self.assertContains(self.client.post(self.url, self.payload(profile_picture=fake)), 'not a valid image')
+        gif = _png_upload('x.gif', 'GIF', 'image/gif')
+        self.assertContains(self.client.post(self.url, self.payload(profile_picture=gif)), 'Only JPG, PNG or WEBP')
+
+    def test_staff_cannot_open_student_profile(self):
+        self.client.logout()
+        self.login_as(self.warden)
+        self.assertEqual(self.client.get(self.url).status_code, 403)

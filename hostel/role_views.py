@@ -265,3 +265,138 @@ def warden_dashboard(request):
             Q(Expiry_Date__isnull=True) | Q(Expiry_Date__gte=now)).count(),
     }
     return render(request, 'roles/warden_dashboard.html', context)
+
+
+# =====================================================================
+# Staff self-service profile (Warden / University Admin / Platform Owner)
+# =====================================================================
+
+ROLE_PERMISSIONS = {
+    roles.PLATFORM_OWNER: [
+        ('fas fa-users-cog', 'Manage every account and role'),
+        ('fas fa-clipboard-list', 'Audit and email logs, platform exports'),
+        ('fas fa-university', 'Full University Admin access'),
+        ('fas fa-trash-alt', 'Delete students and records'),
+    ],
+    roles.UNIVERSITY_ADMIN: [
+        ('fas fa-user-graduate', 'Admit students and assign hostels'),
+        ('fas fa-building', 'Create hostels and rooms'),
+        ('fas fa-coins', 'Fee management and payment approvals'),
+        ('fas fa-user-shield', 'Manage wardens and their hostels'),
+        ('fas fa-download', 'Student exports (PDF / CSV)'),
+    ],
+    roles.WARDEN: [
+        ('fas fa-users', 'Students in assigned hostels'),
+        ('fas fa-utensils', 'Mess menu, requests and attendance'),
+        ('fas fa-user-check', 'Visitor approvals and complaints'),
+        ('fas fa-bullhorn', 'Notices and disciplinary notices'),
+    ],
+}
+
+PROFILE_URL_BY_ROLE = {
+    roles.PLATFORM_OWNER: 'platform_owner_profile',
+    roles.UNIVERSITY_ADMIN: 'university_admin_profile',
+    roles.WARDEN: 'warden_profile',
+    roles.STUDENT: 'std_profile',
+}
+
+
+def my_profile_redirect(request):
+    """/hostel/profile/ -> the signed-in user's own profile page."""
+    role = get_user_role(request.user)
+    return redirect(PROFILE_URL_BY_ROLE.get(role, 'dashboard'))
+
+
+def staff_profile(request):
+    """Own profile for Warden, University Admin and Platform Owner.
+
+    GET  shows the blue banner (photo, name, role, email) plus role-specific read-only info.
+    POST (multipart, CSRF) validates StaffProfileForm and saves User + Profile together.
+    Role, assigned hostels and permissions are read-only here.
+    """
+    from django.db import transaction
+    from .forms import StaffProfileForm, PROFILE_PHOTO_MAX_MB
+
+    user = request.user
+    role = get_user_role(user)
+    if role == roles.STUDENT:
+        return redirect('std_profile')
+    profile, _ = Profile.objects.get_or_create(user=user)
+    url_name = PROFILE_URL_BY_ROLE.get(role, 'dashboard')
+
+    if request.method == 'POST':
+        form = StaffProfileForm(request.POST, request.FILES, user=user)
+        if form.is_valid():
+            data = form.cleaned_data
+            old_photo = profile.photo.name if profile.photo else ''
+            new_photo = data.get('photo')
+            if new_photo and hasattr(new_photo, 'content_type'):
+                profile.photo = new_photo
+            elif data.get('remove_photo'):
+                profile.photo = None
+            profile.contact_info = data['contact_info'] or None
+            profile.address = data['address']
+            profile.bio = data['bio']
+            profile.department = data['department']
+            email_changed = (user.email or '').lower() != data['email']
+            with transaction.atomic():
+                user.first_name = data['first_name']
+                user.last_name = data['last_name']
+                if email_changed:
+                    if '@' in (user.username or '') and \
+                            not User.objects.filter(username__iexact=data['email']).exclude(pk=user.pk).exists():
+                        user.username = data['email']
+                    user.email = data['email']
+                user.save()
+                profile.save()
+            current = profile.photo.name if profile.photo else ''
+            if old_photo and old_photo != current:
+                try:
+                    profile.photo.storage.delete(old_photo)
+                except Exception:  # a missing old file must never break the save
+                    pass
+            log_action(request, 'profile_updated', target_user=user,
+                       details=f'{role_label(role)} updated own profile' + (' (email changed)' if email_changed else ''))
+            messages.success(request, 'Your profile has been updated successfully.')
+            return redirect(url_name)
+        messages.error(request, 'Please correct the highlighted fields and try again.')
+    else:
+        form = StaffProfileForm(user=user, initial={
+            'first_name': user.first_name,
+            'last_name': user.last_name,
+            'email': user.email,
+            'contact_info': profile.contact_info or '',
+            'department': profile.department,
+            'address': profile.address,
+            'bio': profile.bio,
+        })
+
+    context = {
+        'form': form,
+        'profile': profile,
+        'role': role,
+        'role_name': role_label(role),
+        'profile_url_name': url_name,
+        'photo_max_mb': PROFILE_PHOTO_MAX_MB,
+        'permissions': ROLE_PERMISSIONS.get(role, []),
+        'edit_mode': request.method == 'POST',
+    }
+    if role == roles.WARDEN:
+        hostels = list(profile.assigned_hostels.all().order_by('Hostel_Name'))
+        for h in hostels:
+            h.student_count = Student.objects.filter(Hostel_ID=h).count()
+            h.room_count = Room.objects.filter(Hostel_ID=h).count()
+        context['assigned_hostels'] = hostels
+    elif role == roles.UNIVERSITY_ADMIN:
+        context['scope_stats'] = {
+            'hostels': Hostel.objects.count(),
+            'students': Student.objects.count(),
+            'wardens': Profile.objects.filter(role=roles.WARDEN).count(),
+        }
+    elif role == roles.PLATFORM_OWNER:
+        context['scope_stats'] = {
+            'users': User.objects.count(),
+            'active': User.objects.filter(is_active=True).count(),
+            'audit_entries': AuditLog.objects.count(),
+        }
+    return render(request, 'roles/staff_profile.html', context)

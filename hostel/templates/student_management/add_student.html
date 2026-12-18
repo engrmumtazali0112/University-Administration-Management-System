@@ -1,270 +1,176 @@
 {% extends 'base.html' %}
-
-{% block title %}Add Student{% endblock %}
+{% block title %}Add Student | UniAdmin{% endblock %}
 
 {% block content %}
-<style>
-    /* Form Container Styles */
-    .form-container {
-        max-width: 800px;
-        width: 100%;
-        background: white;
-        padding: 2rem;
-        border-radius: 1rem;
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-        margin: 2rem auto;
-    }
+<div class="uf-page">
+    <nav class="uf-crumbs" aria-label="Breadcrumb">
+        <a href="{% url 'list_students' %}"><i class="fas fa-users"></i> Students</a><span>/</span><span>Add Student</span>
+    </nav>
 
-    .form-header {
-        margin-bottom: 2rem;
-        text-align: center;
-    }
-
-    .form-title {
-        font-size: 1.875rem;
-        color: #333;
-        font-weight: 700;
-        margin-bottom: 0.5rem;
-    }
-
-    .form-subtitle {
-        color: #6b7280;
-        font-size: 0.975rem;
-    }
-
-    /* Form Group Styles */
-    .form-group {
-        margin-bottom: 1.5rem;
-    }
-
-    .form-label {
-        display: block;
-        font-size: 0.875rem;
-        font-weight: 500;
-        color: #374151;
-        margin-bottom: 0.5rem;
-    }
-
-    .form-control {
-        width: 100%;
-        padding: 0.75rem 1rem;
-        font-size: 0.875rem;
-        line-height: 1.5;
-        color: #1f2937;
-        background-color: #f9fafb;
-        border: 1px solid #e5e7eb;
-        border-radius: 0.5rem;
-        transition: all 0.15s ease;
-    }
-
-    .form-control:focus {
-        background-color: #fff;
-        border-color: #3b82f6;
-        outline: none;
-        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
-    }
-
-    /* Select Styles */
-    select.form-control {
-        appearance: none;
-        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
-        background-position: right 0.5rem center;
-        background-repeat: no-repeat;
-        background-size: 1.5em 1.5em;
-        padding-right: 2.5rem;
-    }
-
-    /* Form Grid */
-    .form-row {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 1rem;
-        margin-bottom: 1rem;
-    }
-
-    /* Button Styles */
-    .btn-primary {
-        background-color: #3b82f6;
-        color: white;
-        padding: 0.75rem 1.5rem;
-        font-size: 0.875rem;
-        font-weight: 500;
-        border-radius: 0.5rem;
-        border: none;
-        cursor: pointer;
-        transition: all 0.15s ease;
-        width: 100%;
-        margin-top: 1.5rem;
-    }
-
-    .btn-primary:hover {
-        background-color: #2563eb;
-        transform: translateY(-1px);
-    }
-
-    .btn-primary:active {
-        transform: translateY(0);
-    }
-
-    .btn-primary:focus {
-        outline: none;
-        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
-    }
-
-    .btn-primary:disabled {
-        opacity: 0.65;
-        cursor: not-allowed;
-    }
-
-    /* Alert Styles */
-    .alert {
-        padding: 1rem;
-        border-radius: 0.5rem;
-        margin-bottom: 1.5rem;
-    }
-
-    .alert-warning {
-        background-color: #fff7ed;
-        border: 1px solid #fdba74;
-        color: #c2410c;
-    }
-
-    .alert-danger {
-        background-color: #fef2f2;
-        border: 1px solid #fca5a5;
-        color: #dc2626;
-    }
-
-    /* Responsive Design */
-    @media (max-width: 640px) {
-        .form-row {
-            grid-template-columns: 1fr;
-        }
-
-        .form-container {
-            padding: 1.5rem;
-            margin: 1rem;
-        }
-    }
-
-    /* Input States */
-    .form-control:disabled {
-        background-color: #f3f4f6;
-        cursor: not-allowed;
-    }
-
-    .form-control.is-invalid {
-        border-color: #dc2626;
-        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23dc2626' viewBox='0 0 12 12'%3e%3ccircle cx='6' cy='6' r='4.5'/%3e%3cpath stroke-linejoin='round' d='M5.8 3.6h.4L6 6.5z'/%3e%3ccircle cx='6' cy='8.2' r='.6' fill='%23dc2626' stroke='none'/%3e%3c/svg%3e");
-        background-repeat: no-repeat;
-        background-position: right 0.75rem center;
-        background-size: 1rem 1rem;
-        padding-right: 2.5rem;
-    }
-
-    .invalid-feedback {
-        display: block;
-        font-size: 0.875rem;
-        color: #dc2626;
-        margin-top: 0.25rem;
-    }
-
-</style>
-
-<div class="container-fluid d-flex justify-content-center">
-    <div class="form-container">
-        <h2 class="form-title">Add Student</h2>
-
-        {% if messages %}
-        <div class="alert alert-warning">
-            {% for message in messages %}
-                <div>{{ message }}</div>
-            {% endfor %}
+    <form method="POST" enctype="multipart/form-data" class="uf-card" id="addStudentForm" novalidate>
+        {% csrf_token %}
+        <div class="uf-head">
+            <span class="uf-head-icon"><i class="fas fa-user-plus"></i></span>
+            <div>
+                <h1 class="uf-title">Add Student</h1>
+                <p class="uf-sub">Creates the student, their sign-in account and the 8 semester fee installments.</p>
+            </div>
         </div>
-        {% endif %}
 
-        <form method="POST" enctype="multipart/form-data">
-            {% csrf_token %}
+        <div class="uf-body">
+            {% if messages %}
+            <div class="uf-note is-warn" style="margin-bottom:1.25rem" role="alert">
+                <i class="fas fa-exclamation-triangle" style="margin-top:.15rem"></i>
+                <div>{% for message in messages %}<div>{{ message }}</div>{% endfor %}</div>
+            </div>
+            {% endif %}
 
-            <!-- Student Info Section -->
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="first_name">First Name</label>
-                    <input type="text" class="form-control" name="first_name" id="first_name" maxlength="50" placeholder="Enter First Name" required>
+            <section class="uf-section">
+                <h2 class="uf-section-title"><i class="fas fa-user"></i> Personal details</h2>
+                <div class="uf-grid">
+                    <div class="uf-field">
+                        <label for="first_name">First name <span class="req">*</span></label>
+                        <input type="text" class="form-control" name="first_name" id="first_name" maxlength="50" value="{{ values.first_name }}" placeholder="e.g. Ali" required autocomplete="given-name">
+                    </div>
+                    <div class="uf-field">
+                        <label for="last_name">Last name <span class="req">*</span></label>
+                        <input type="text" class="form-control" name="last_name" id="last_name" maxlength="50" value="{{ values.last_name }}" placeholder="e.g. Raza" required autocomplete="family-name">
+                    </div>
+                    <div class="uf-field">
+                        <label for="father_name">Father's name <span class="req">*</span></label>
+                        <input type="text" class="form-control" name="father_name" id="father_name" maxlength="50" value="{{ values.father_name }}" placeholder="e.g. Ahmed Raza" required>
+                    </div>
+                    <div class="uf-field">
+                        <label for="contact_info">Contact number <span class="req">*</span></label>
+                        <input type="tel" class="form-control" name="contact_info" id="contact_info" value="{{ values.contact_info }}" pattern="\+?[0-9][0-9\s\-]{8,16}" title="Phone number, e.g. 0300-1234567" placeholder="0300-1234567" required autocomplete="tel">
+                    </div>
+                    <div class="uf-field is-wide">
+                        <label for="address">Address <span class="req">*</span></label>
+                        <input type="text" class="form-control" name="address" id="address" minlength="3" maxlength="500" value="{{ values.address }}" placeholder="House, street, city" required autocomplete="street-address">
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label for="last_name">Last Name</label>
-                    <input type="text" class="form-control" name="last_name" id="last_name" maxlength="50" placeholder="Enter Last Name" required>
+            </section>
+
+            <section class="uf-section">
+                <h2 class="uf-section-title"><i class="fas fa-graduation-cap"></i> Academic &amp; account</h2>
+                <div class="uf-grid">
+                    <div class="uf-field">
+                        <label for="registration_number">Registration number <span class="req">*</span></label>
+                        <input type="text" class="form-control" name="registration_number" id="registration_number" minlength="3" maxlength="20" value="{{ values.registration_number }}" placeholder="e.g. FA21-BCS-011" required>
+                    </div>
+                    <div class="uf-field">
+                        <label for="department">Department <span class="req">*</span></label>
+                        <input type="text" class="form-control" name="department" id="department" maxlength="100" value="{{ values.department }}" placeholder="e.g. Computer Science" required>
+                    </div>
+                    <div class="uf-field">
+                        <label for="email">Email (used to sign in) <span class="req">*</span></label>
+                        <input type="email" class="form-control" name="email" id="email" value="{{ values.email }}" placeholder="name@example.com" required autocomplete="off">
+                    </div>
+                    <div class="uf-field">
+                        <label for="password">Password <span class="req">*</span></label>
+                        <input type="password" class="form-control" name="password" id="password" minlength="8" data-rule="strongPassword" autocomplete="new-password" placeholder="At least 8 characters" required>
+                        <div class="uf-help">Mix upper and lower case letters, a number and a symbol.</div>
+                    </div>
                 </div>
-            </div>
+            </section>
 
-            <div class="form-group">
-                <label for="email">Email</label>
-                <input type="email" class="form-control" name="email" id="email" placeholder="Enter Email Address" required>
-            </div>
+            <section class="uf-section">
+                <h2 class="uf-section-title"><i class="fas fa-bed"></i> Hostel &amp; room</h2>
+                {% if not hostels %}
+                <div class="uf-note is-warn" style="margin-bottom:1rem"><i class="fas fa-info-circle" style="margin-top:.15rem"></i><span>No hostels exist yet. <a href="{% url 'add_hostel' %}">Add a hostel</a> with rooms first.</span></div>
+                {% endif %}
+                <div class="uf-grid">
+                    <div class="uf-field">
+                        <label for="hostel_id">Hostel <span class="req">*</span></label>
+                        <select class="form-control" name="hostel_id" id="hostel_id" required>
+                            <option value="">Select a hostel</option>
+                            {% for hostel in hostels %}
+                            <option value="{{ hostel.pk }}"{% if values.hostel_id == hostel.pk|stringformat:"s" %} selected{% endif %}>{{ hostel.Hostel_Name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="uf-field">
+                        <label for="room_id">Room <span class="req">*</span></label>
+                        <select class="form-control" name="room_id" id="room_id" required disabled data-selected="{{ values.room_id }}">
+                            <option value="">Select a hostel first</option>
+                        </select>
+                        <div class="uf-help" id="roomHelp">Only rooms with a free bed can be chosen.</div>
+                    </div>
+                    <div class="uf-field is-wide" id="roomSummary" hidden>
+                        <div class="uf-summary">
+                            <div><span>Room type</span><strong id="sumType">-</strong></div>
+                            <div><span>Free beds</span><strong id="sumFree">-</strong></div>
+                            <div><span>Fee per semester</span><strong id="sumPrice">-</strong></div>
+                            <div><span>Total (8 installments)</span><strong id="sumTotal">-</strong></div>
+                        </div>
+                    </div>
+                    <div class="uf-field">
+                        <label for="initial_payment">Initial payment (optional)</label>
+                        <div class="uf-input-group"><span>Rs</span><input type="number" class="form-control" name="initial_payment" id="initial_payment" min="0" step="1" value="{{ values.initial_payment }}" placeholder="0"></div>
+                        <div class="uf-help">Recorded as installment 1 only if it covers the full first installment.</div>
+                    </div>
+                    <div class="uf-field">
+                        <label for="profile_picture">Profile photo (optional)</label>
+                        <input type="file" class="form-control" name="profile_picture" id="profile_picture" accept="image/jpeg,image/png,image/webp">
+                        <div class="uf-help">JPG, PNG or WEBP. It is resized to 200x200.</div>
+                    </div>
+                </div>
+            </section>
+        </div>
 
-            <div class="form-group">
-                <label for="password">Password</label>
-                <input type="password" class="form-control" name="password" id="password" minlength="8" data-rule="strongPassword" autocomplete="new-password" placeholder="Enter Password" required>
-            </div>
-
-            <!-- Registration Number -->
-            <div class="form-group">
-                <label for="registration_number">Registration Number</label>
-                <input type="text" class="form-control" name="registration_number" id="registration_number" minlength="3" maxlength="20" placeholder="Enter Registration Number" required>
-            </div>
-
-            <div class="form-group">
-                <label for="contact_info">Contact Info</label>
-                <input type="tel" class="form-control" name="contact_info" pattern="\+?[0-9][0-9\s\-]{8,16}" title="Phone number, e.g. 0300-1234567" id="contact_info" placeholder="Enter Contact Info" required>
-            </div>
-
-            <div class="form-group">
-                <label for="address">Address</label>
-                <input type="text" class="form-control" name="address" id="address" placeholder="Enter Address" required>
-            </div>
-
-            <div class="form-group">
-                <label for="department">Department</label>
-                <input type="text" class="form-control" name="department" id="department" placeholder="Enter Department" required>
-            </div>
-
-            <div class="form-group">
-                <label for="father_name">Father's Name</label>
-                <input type="text" class="form-control" name="father_name" id="father_name" placeholder="Enter Father's Name" required>
-            </div>
-
-            <!-- Room and Hostel Assignment -->
-            <div class="form-group">
-                <label for="hostel_id">Hostel</label>
-                <select class="form-control" name="hostel_id" id="hostel_id" required>
-                    {% for hostel in hostels %}
-                        <option value="{{ hostel.Hostel_ID }}">
-                            {{ hostel.Hostel_Name }} ({{ hostel.No_Of_Rooms }} rooms, {{ hostel.No_Of_Students }} students)
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label for="room_id">Room</label>
-                <select class="form-control" name="room_id" id="room_id" required>
-                    {% for room in rooms %}
-                        <option value="{{ room.Room_ID }}">
-                            {{ room.Room_No }} - {{ room.Room_Type }} ({{ room.remaining_capacity }} rooms left)
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label for="profile_picture">Profile Picture</label>
-                <input type="file" class="form-control" name="profile_picture" id="profile_picture" accept="image/*">
-            </div>
-
-            <button type="submit" class="btn btn-primary">Add Student</button>
-        </form>
-    </div>
+        <div class="uf-actions" data-no-semantic>
+            <a href="{% url 'list_students' %}" class="uf-btn uf-btn-neutral"><i class="fas fa-arrow-left"></i> Cancel</a>
+            <button type="submit" class="uf-btn uf-btn-primary"><i class="fas fa-user-plus"></i> Add Student</button>
+        </div>
+    </form>
 </div>
+{{ room_data|json_script:"room-data" }}
+{% endblock %}
 
+{% block extra_js %}
+<script>
+(function () {
+    var rooms = JSON.parse(document.getElementById('room-data').textContent);
+    var hostel = document.getElementById('hostel_id');
+    var room = document.getElementById('room_id');
+    var help = document.getElementById('roomHelp');
+    var summary = document.getElementById('roomSummary');
+    var fmt = function (n) { return 'Rs ' + Math.round(n).toLocaleString('en-US'); };
+
+    function fillRooms() {
+        var hid = hostel.value;
+        var keep = room.dataset.selected || room.value;
+        room.innerHTML = '';
+        if (!hid) {
+            room.add(new Option('Select a hostel first', ''));
+            room.disabled = true; summary.hidden = true; return;
+        }
+        var list = rooms.filter(function (r) { return String(r.hostel_id) === String(hid); });
+        room.add(new Option(list.length ? 'Select a room' : 'No rooms in this hostel', ''));
+        list.forEach(function (r) {
+            var label = 'Room ' + r.number + ' - ' + r.type + ' (' + (r.available > 0 ? r.available + ' free' : 'full') + ')';
+            var opt = new Option(label, r.pk);
+            if (r.available <= 0) { opt.disabled = true; }
+            if (String(r.pk) === String(keep) && r.available > 0) { opt.selected = true; }
+            room.add(opt);
+        });
+        room.disabled = !list.length;
+        room.dataset.selected = '';
+        help.textContent = list.length ? 'Only rooms with a free bed can be chosen.' : 'Add rooms to this hostel before admitting students.';
+        showSummary();
+    }
+    function showSummary() {
+        var r = rooms.find(function (x) { return String(x.pk) === String(room.value); });
+        if (!r) { summary.hidden = true; return; }
+        document.getElementById('sumType').textContent = r.type || '-';
+        document.getElementById('sumFree').textContent = r.available + ' of ' + r.capacity;
+        document.getElementById('sumPrice').textContent = fmt(r.price);
+        document.getElementById('sumTotal').textContent = fmt(r.price * 8);
+        summary.hidden = false;
+    }
+    hostel.addEventListener('change', fillRooms);
+    room.addEventListener('change', showSummary);
+    fillRooms();
+})();
+</script>
 {% endblock %}

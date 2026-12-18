@@ -331,9 +331,17 @@
             color: #ffffff;
             background: linear-gradient(135deg, var(--sb-accent), var(--sb-accent-2));
             box-shadow: 0 0 0 2px #eef5ff;
+            overflow: hidden;
+            position: relative;
         }
-        .sb-who { flex: 1 1 auto; min-width: 0; line-height: 1.2; }
-        .sb-name { font-size: .88rem; font-weight: 600; color: var(--sb-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .sb-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .sb-profile-main { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: .7rem; border-radius: 10px; padding: .1rem; margin: -.1rem; transition: background .2s ease; }
+        .sb-profile-main:hover { background: var(--sb-hover); }
+        .sb-profile-main:hover .sb-name { color: var(--sb-accent); }
+        .sb-avatar-initial { line-height: 1; }
+        .sb-avatar.has-photo .sb-avatar-initial { display: none; }
+        .sb-who { flex: 1 1 auto; min-width: 0; line-height: 1.2; display: block; }
+        .sb-name { display: block; font-size: .88rem; font-weight: 600; color: var(--sb-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .sb-role {
             display: inline-block;
             max-width: 100%;
@@ -424,6 +432,8 @@
         }
         html.sb-collapsed .sb-group.has-active > .sb-toggle { background: var(--sb-accent-soft); }
         html.sb-collapsed .sb-profile { flex-direction: column; padding: .5rem 0; gap: .5rem; }
+        html.sb-collapsed .sb-profile-main { flex: 0 0 auto; justify-content: center; }
+        html.sb-collapsed .sb-foot { padding-left: .6rem; padding-right: .6rem; }
 
         .sb-tip {
             position: fixed;
@@ -508,6 +518,7 @@
             html.sb-collapsed .sb-action { justify-content: flex-start; padding-left: .8rem; padding-right: .8rem; gap: .8rem; }
             html.sb-collapsed .sb-badge { position: static; width: auto; min-width: 22px; height: 20px; padding: 0 .45rem; font-size: .7rem; box-shadow: none; }
             html.sb-collapsed .sb-profile { flex-direction: row; padding: .55rem .6rem; gap: .7rem; }
+            html.sb-collapsed .sb-profile-main { flex: 1 1 auto; justify-content: flex-start; }
             html.sb-collapsed .sb-link.is-active::before { left: -.75rem; }
 
             .content,
@@ -655,6 +666,11 @@
                 <a href="{% url role_dashboard_url_name %}" class="sb-link">
                     <i class="sb-ico fas fa-th-large"></i><span class="sb-text">{% if is_platform_owner %}System Overview{% else %}Dashboard{% endif %}</span>
                 </a>
+                {% if user_profile_url_name %}
+                <a href="{% url user_profile_url_name %}" class="sb-link">
+                    <i class="sb-ico fas fa-user-circle"></i><span class="sb-text">My Profile</span>
+                </a>
+                {% endif %}
 
                 {% if is_platform_owner %}
                 <div class="sb-section">Platform Owner</div>
@@ -788,11 +804,13 @@
         {% if user.is_authenticated %}
         <div class="sb-foot">
             <div class="sb-profile">
-                <div class="sb-avatar" data-tip="{{ user.get_full_name|default:user.username }}">{{ user.get_full_name|default:user.username|first|upper }}</div>
-                <div class="sb-who">
-                    <div class="sb-name">{{ user.get_full_name|default:user.username }}</div>
-                    <span class="sb-role">{{ user_role_label|default:"No role" }}</span>
-                </div>
+                <a class="sb-profile-main" href="{% if user_profile_url_name %}{% url user_profile_url_name %}{% else %}#{% endif %}" data-tip="My Profile" aria-label="Open my profile">
+                    <span class="sb-avatar{% if user_avatar_url %} has-photo{% endif %}">{% if user_avatar_url %}<img src="{{ user_avatar_url }}" alt="" onerror="this.parentNode.classList.remove('has-photo');this.remove();">{% endif %}<span class="sb-avatar-initial">{{ user.get_full_name|default:user.username|first|upper }}</span></span>
+                    <span class="sb-who">
+                        <span class="sb-name">{{ user.get_full_name|default:user.username }}</span>
+                        <span class="sb-role">{{ user_role_label|default:"No role" }}</span>
+                    </span>
+                </a>
                 {% if is_student_role %}
                 <a href="{% url 'student_showcase_notices' %}" class="sb-bell" aria-label="Notices" data-tip="Notices">
                     <i class="fas fa-bell"></i>
@@ -917,7 +935,7 @@
                 tip.style.top = (r.top + r.height / 2) + 'px';
                 tip.classList.add('is-visible');
             }
-            sidebar.querySelectorAll('.sb-link, .sb-action, .sb-bell, .sb-avatar, .sb-head .sb-logo').forEach(function (el) {
+            sidebar.querySelectorAll('.sb-link, .sb-action, .sb-bell, .sb-profile-main, .sb-head .sb-logo').forEach(function (el) {
                 el.addEventListener('mouseenter', function () { showTip(el); });
                 el.addEventListener('mouseleave', hideTip);
                 el.addEventListener('focus', function () { showTip(el); });
@@ -937,6 +955,10 @@
             if (closeBtn) { closeBtn.addEventListener('click', function () { setDrawer(false); }); }
             if (backdrop) { backdrop.addEventListener('click', function () { setDrawer(false); }); }
             document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { setDrawer(false); } });
+            sidebar.addEventListener('click', function (e) {
+                var a = e.target.closest('a[href]');
+                if (a && isMobile() && a.getAttribute('href') !== '#') { setDrawer(false); }
+            });
             var onBreakpoint = function () { if (!isMobile()) { setDrawer(false); } hideTip(); };
             if (mobileQuery.addEventListener) { mobileQuery.addEventListener('change', onBreakpoint); } else if (mobileQuery.addListener) { mobileQuery.addListener(onBreakpoint); }
 

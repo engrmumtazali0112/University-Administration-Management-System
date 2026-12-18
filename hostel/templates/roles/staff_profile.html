@@ -1,0 +1,246 @@
+{% extends 'base.html' %}
+{% block title %}My Profile | UniAdmin{% endblock %}
+{% block extra_css %}
+{% include 'partials/_profile_styles.html' %}
+{% endblock %}
+
+{% block content %}
+<form method="post" enctype="multipart/form-data" action="{% url profile_url_name %}" id="spForm"
+      class="sp-page{% if edit_mode %} sp-editing{% endif %}" data-once novalidate
+      data-file-input="id_photo" data-remove-input="id_remove_photo">
+    {% csrf_token %}
+
+    {# ---------- Header banner ---------- #}
+    <section class="sp-hero">
+        <div class="sp-avatar-wrap">
+            <label for="id_photo" class="sp-avatar{% if user_avatar_url %} has-photo{% endif %}" id="spAvatar" title="Change profile photo" tabindex="0">
+                {% if user_avatar_url %}<img src="{{ user_avatar_url }}" alt="{{ user.get_full_name|default:user.username }}" id="spAvatarImg" onerror="this.parentNode.classList.remove('has-photo');this.remove();">{% endif %}
+                <span class="sp-initial" aria-hidden="true">{{ user.first_name|default:user.username|first|upper }}</span>
+                <span class="sp-avatar-overlay"><i class="fas fa-camera"></i>{% if user_avatar_url %}Change photo{% else %}Upload photo{% endif %}</span>
+            </label>
+            <span class="sp-avatar-badge" aria-hidden="true"><i class="fas fa-camera"></i></span>
+        </div>
+        <div class="sp-id">
+            <h1 class="sp-name">{{ user.get_full_name|default:user.username }}</h1>
+            <div class="sp-meta">
+                <span class="sp-chip is-role"><i class="fas {% if role == 'PLATFORM_OWNER' %}fa-crown{% elif role == 'UNIVERSITY_ADMIN' %}fa-university{% else %}fa-user-shield{% endif %}"></i> {{ role_name }}</span>
+                {% if user.email %}<span class="sp-chip"><i class="fas fa-envelope"></i> {{ user.email }}</span>{% endif %}
+                {% if profile.department %}<span class="sp-chip"><i class="fas fa-building"></i> {{ profile.department }}</span>{% endif %}
+                {% if profile.contact_info %}<span class="sp-chip"><i class="fas fa-phone"></i> {{ profile.contact_info }}</span>{% endif %}
+            </div>
+        </div>
+        <div class="sp-hero-actions" data-sp-view>
+            <button type="button" class="sp-btn sp-btn-light" data-sp-open data-no-semantic><i class="fas fa-pen"></i> Edit profile</button>
+        </div>
+    </section>
+
+    <div class="sp-grid">
+        <div class="sp-col">
+            {# ---------- Personal information (view + edit) ---------- #}
+            <section class="sp-card" id="personal">
+                <div class="sp-card-head">
+                    <span class="sp-card-icon"><i class="fas fa-user"></i></span>
+                    <div>
+                        <h2 class="sp-card-title">Personal Information</h2>
+                        <p class="sp-card-sub" data-sp-view>Your contact details inside UniAdmin.</p>
+                        <p class="sp-card-sub" data-sp-edit>Update your details and press Save changes.</p>
+                    </div>
+                </div>
+
+                <div class="sp-card-body" data-sp-view>
+                    <dl class="sp-list">
+                        <div class="sp-item"><dt>First name</dt><dd{% if not user.first_name %} class="is-empty"{% endif %}>{{ user.first_name|default:"Not provided" }}</dd></div>
+                        <div class="sp-item"><dt>Last name</dt><dd{% if not user.last_name %} class="is-empty"{% endif %}>{{ user.last_name|default:"Not provided" }}</dd></div>
+                        <div class="sp-item"><dt>Email</dt><dd{% if not user.email %} class="is-empty"{% endif %}>{{ user.email|default:"Not provided" }}</dd></div>
+                        <div class="sp-item"><dt>Phone number</dt><dd{% if not profile.contact_info %} class="is-empty"{% endif %}>{{ profile.contact_info|default:"Not provided" }}</dd></div>
+                        <div class="sp-item is-wide"><dt>Department / office</dt><dd{% if not profile.department %} class="is-empty"{% endif %}>{{ profile.department|default:"Not provided" }}</dd></div>
+                        <div class="sp-item is-wide"><dt>Address</dt><dd{% if not profile.address %} class="is-empty"{% endif %}>{{ profile.address|default:"Not provided"|linebreaksbr }}</dd></div>
+                        <div class="sp-item is-wide"><dt>Bio</dt><dd{% if not profile.bio %} class="is-empty"{% endif %}>{{ profile.bio|default:"Not provided"|linebreaksbr }}</dd></div>
+                    </dl>
+                </div>
+
+                <div class="sp-card-body" data-sp-edit>
+                    <div class="sp-form-grid">
+                        {% with f=form.first_name %}
+                        <div class="sp-field">
+                            <label for="id_first_name">First name <span class="req">*</span></label>
+                            <input type="text" name="first_name" id="id_first_name" class="form-control{% if f.errors %} is-invalid{% endif %}" value="{{ f.value|default:'' }}" maxlength="50" required autocomplete="given-name">
+                            {% if f.errors %}<div class="ui-field-error">{{ f.errors|first }}</div>{% endif %}
+                        </div>
+                        {% endwith %}
+                        {% with f=form.last_name %}
+                        <div class="sp-field">
+                            <label for="id_last_name">Last name <span class="req">*</span></label>
+                            <input type="text" name="last_name" id="id_last_name" class="form-control{% if f.errors %} is-invalid{% endif %}" value="{{ f.value|default:'' }}" maxlength="50" required autocomplete="family-name">
+                            {% if f.errors %}<div class="ui-field-error">{{ f.errors|first }}</div>{% endif %}
+                        </div>
+                        {% endwith %}
+                        {% with f=form.email %}
+                        <div class="sp-field">
+                            <label for="id_email">Email address <span class="req">*</span></label>
+                            <input type="email" name="email" id="id_email" class="form-control{% if f.errors %} is-invalid{% endif %}" value="{{ f.value|default:'' }}" maxlength="254" required autocomplete="email" inputmode="email" spellcheck="false">
+                            {% if f.errors %}<div class="ui-field-error">{{ f.errors|first }}</div>{% endif %}
+                            <div class="sp-hint" id="spEmailHint" hidden></div>
+                        </div>
+                        {% endwith %}
+                        {% with f=form.contact_info %}
+                        <div class="sp-field">
+                            <label for="id_contact_info">Phone number</label>
+                            <input type="tel" name="contact_info" id="id_contact_info" class="form-control{% if f.errors %} is-invalid{% endif %}" value="{{ f.value|default:'' }}" maxlength="20" autocomplete="tel" inputmode="tel"
+                                   pattern="^\s*(?:\+92|0092|0)3\d{2}[\-]?\d{7}\s*$" title="Enter a valid Pakistani mobile number, e.g. 0300-1234567 or +923001234567." placeholder="0300-1234567">
+                            {% if f.errors %}<div class="ui-field-error">{{ f.errors|first }}</div>{% endif %}
+                            <div class="sp-help">Optional. Format: 03XX-XXXXXXX or +923XXXXXXXXX</div>
+                        </div>
+                        {% endwith %}
+                        {% with f=form.department %}
+                        <div class="sp-field is-wide">
+                            <label for="id_department">Department / office</label>
+                            <input type="text" name="department" id="id_department" class="form-control{% if f.errors %} is-invalid{% endif %}" value="{{ f.value|default:'' }}" maxlength="100" placeholder="{% if role == 'WARDEN' %}e.g. Boys Hostel Office{% else %}e.g. Registrar Office{% endif %}">
+                            {% if f.errors %}<div class="ui-field-error">{{ f.errors|first }}</div>{% endif %}
+                        </div>
+                        {% endwith %}
+                        {% with f=form.address %}
+                        <div class="sp-field is-wide">
+                            <label for="id_address">Address</label>
+                            <textarea name="address" id="id_address" class="form-control{% if f.errors %} is-invalid{% endif %}" rows="2" maxlength="500" autocomplete="street-address">{{ f.value|default:'' }}</textarea>
+                            {% if f.errors %}<div class="ui-field-error">{{ f.errors|first }}</div>{% endif %}
+                        </div>
+                        {% endwith %}
+                        {% with f=form.bio %}
+                        <div class="sp-field is-wide">
+                            <label for="id_bio">Short bio</label>
+                            <textarea name="bio" id="id_bio" class="form-control{% if f.errors %} is-invalid{% endif %}" rows="3" maxlength="500" placeholder="A line about your role, office hours, etc.">{{ f.value|default:'' }}</textarea>
+                            {% if f.errors %}<div class="ui-field-error">{{ f.errors|first }}</div>{% endif %}
+                        </div>
+                        {% endwith %}
+                        <div class="sp-field is-wide">
+                            <label for="id_photo">Profile photo</label>
+                            <div class="sp-photo-row">
+                                <label for="id_photo" class="sp-btn sp-btn-neutral" style="margin:0"><i class="fas fa-upload"></i> Choose photo</label>
+                                <span class="sp-photo-name" id="spPhotoName">{% if profile.photo %}Current photo saved{% else %}No photo yet{% endif %}</span>
+                                {% if profile.photo %}
+                                <label class="sp-check"><input type="checkbox" name="remove_photo" id="id_remove_photo"{% if form.remove_photo.value %} checked{% endif %}> Remove current photo</label>
+                                {% endif %}
+                                <input type="file" name="photo" id="id_photo" accept="image/jpeg,image/png,image/webp" data-max-mb="{{ photo_max_mb }}">
+                            </div>
+                            {% if form.photo.errors %}<div class="ui-field-error" id="spPhotoError">{{ form.photo.errors|first }}</div>{% else %}<div class="ui-field-error" id="spPhotoError" hidden></div>{% endif %}
+                            <div class="sp-help">JPG, PNG or WEBP, up to {{ photo_max_mb }} MB. A square photo looks best.</div>
+                        </div>
+                    </div>
+                    <div class="sp-form-actions">
+                        <button type="button" class="sp-btn sp-btn-neutral" data-sp-cancel data-no-semantic><i class="fas fa-undo"></i> Cancel</button>
+                        <button type="submit" class="sp-btn sp-btn-primary" data-no-semantic><i class="fas fa-check"></i> Save changes</button>
+                    </div>
+                </div>
+            </section>
+
+            {# ---------- Role permissions (read-only) ---------- #}
+            <section class="sp-card">
+                <div class="sp-card-head">
+                    <span class="sp-card-icon"><i class="fas fa-key"></i></span>
+                    <div>
+                        <h2 class="sp-card-title">What you can do</h2>
+                        <p class="sp-card-sub">Permissions that come with the {{ role_name }} role.</p>
+                    </div>
+                    <span class="sp-lock"><i class="fas fa-lock"></i> Read-only</span>
+                </div>
+                <div class="sp-card-body">
+                    <ul class="sp-perm">
+                        {% for icon, label in permissions %}<li><i class="{{ icon }}"></i>{{ label }}</li>{% endfor %}
+                    </ul>
+                </div>
+            </section>
+        </div>
+
+        <div class="sp-col">
+            {% if role == 'WARDEN' %}
+            {# ---------- Warden: assigned hostels ---------- #}
+            <section class="sp-card">
+                <div class="sp-card-head">
+                    <span class="sp-card-icon"><i class="fas fa-hotel"></i></span>
+                    <div>
+                        <h2 class="sp-card-title">Assigned Hostels</h2>
+                        <p class="sp-card-sub">Residences you look after.</p>
+                    </div>
+                    <span class="sp-lock"><i class="fas fa-lock"></i> University Admin</span>
+                </div>
+                <div class="sp-card-body">
+                    {% for h in assigned_hostels %}
+                    <div class="sp-hostel">
+                        <div><strong>{{ h.Hostel_Name }}</strong><small>{{ h.room_count }} room{{ h.room_count|pluralize }} · {{ h.student_count }} student{{ h.student_count|pluralize }}</small></div>
+                        <span class="sp-pill is-info" data-no-semantic><i class="fas fa-building"></i> Assigned</span>
+                    </div>
+                    {% empty %}
+                    <div class="sp-empty"><i class="fas fa-info-circle" style="margin-top:.15rem"></i><span>No hostels are assigned to you yet. The University Admin assigns them from Manage Wardens.</span></div>
+                    {% endfor %}
+                </div>
+            </section>
+            {% elif role == 'UNIVERSITY_ADMIN' %}
+            {# ---------- University Admin: scope ---------- #}
+            <section class="sp-card">
+                <div class="sp-card-head">
+                    <span class="sp-card-icon"><i class="fas fa-university"></i></span>
+                    <div>
+                        <h2 class="sp-card-title">Administration Scope</h2>
+                        <p class="sp-card-sub">{{ profile.department|default:"University-wide access" }}</p>
+                    </div>
+                </div>
+                <div class="sp-card-body">
+                    <div class="sp-stats">
+                        <div class="sp-stat"><span>Hostels</span><strong>{{ scope_stats.hostels }}</strong></div>
+                        <div class="sp-stat"><span>Students</span><strong>{{ scope_stats.students }}</strong></div>
+                        <div class="sp-stat"><span>Wardens</span><strong>{{ scope_stats.wardens }}</strong></div>
+                    </div>
+                </div>
+            </section>
+            {% elif role == 'PLATFORM_OWNER' %}
+            {# ---------- Platform Owner: system access ---------- #}
+            <section class="sp-card">
+                <div class="sp-card-head">
+                    <span class="sp-card-icon"><i class="fas fa-crown"></i></span>
+                    <div>
+                        <h2 class="sp-card-title">System Access</h2>
+                        <p class="sp-card-sub">Highest access level in UniAdmin.</p>
+                    </div>
+                    <span class="sp-pill is-ok" style="margin-left:auto" data-no-semantic>Full access</span>
+                </div>
+                <div class="sp-card-body">
+                    <div class="sp-stats">
+                        <div class="sp-stat"><span>Accounts</span><strong>{{ scope_stats.users }}</strong></div>
+                        <div class="sp-stat"><span>Active</span><strong class="is-ok">{{ scope_stats.active }}</strong></div>
+                        <div class="sp-stat"><span>Audit entries</span><strong>{{ scope_stats.audit_entries }}</strong></div>
+                    </div>
+                </div>
+            </section>
+            {% endif %}
+
+            {# ---------- Account & security ---------- #}
+            <section class="sp-card">
+                <div class="sp-card-head">
+                    <span class="sp-card-icon"><i class="fas fa-shield-alt"></i></span>
+                    <div>
+                        <h2 class="sp-card-title">Account &amp; Security</h2>
+                        <p class="sp-card-sub">How you sign in to UniAdmin.</p>
+                    </div>
+                </div>
+                <div class="sp-card-body">
+                    <dl class="sp-list is-single">
+                        <div class="sp-item"><dt>Username</dt><dd>{{ user.username }}</dd></div>
+                        <div class="sp-item"><dt>Role</dt><dd><span class="sp-pill is-info" data-no-semantic>{{ role_name }}</span>{% if user.is_superuser %} <span class="sp-pill is-ok" data-no-semantic>Superuser</span>{% endif %}</dd></div>
+                        <div class="sp-item"><dt>Account status</dt><dd>{% if user.is_active %}<span class="sp-pill is-ok" data-no-semantic>Active</span>{% else %}<span class="sp-pill is-bad" data-no-semantic>Inactive</span>{% endif %}</dd></div>
+                        <div class="sp-item"><dt>Member since</dt><dd>{{ user.date_joined|date:"d M Y" }}</dd></div>
+                        <div class="sp-item"><dt>Last sign-in</dt><dd>{% if user.last_login %}{{ user.last_login|date:"d M Y, h:i A" }}{% else %}—{% endif %}</dd></div>
+                    </dl>
+                    <div style="margin-top:1.1rem">
+                        <a href="{% url 'password_reset' %}" class="sp-btn sp-btn-neutral" data-no-semantic><i class="fas fa-key"></i> Change password</a>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+{% include 'partials/_profile_scripts.html' %}
+{% endblock %}

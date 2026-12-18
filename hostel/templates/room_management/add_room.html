@@ -1,482 +1,122 @@
 {% extends 'base.html' %}
-
 {% block title %}Add New Room{% endblock %}
-
 {% block content %}
-<div class="bg-gradient-to-b from-indigo-50 to-gray-100 min-h-screen py-8">
-    <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-        <!-- Page Header -->
-        <div class="mb-6 text-center">
-            <h1 class="text-3xl font-extrabold text-indigo-800">Add New Room</h1>
-            <p class="mt-2 text-gray-600">Create and configure a new room for your hostel</p>
-        </div>
-        
-        <!-- Form Card -->
-        <div class="bg-white shadow-lg rounded-lg overflow-hidden transform transition-all duration-300 hover:shadow-xl">
-            <div class="bg-gradient-to-r from-indigo-600 to-indigo-700 px-6 py-4">
-                <div class="flex justify-between items-center">
-                    <h2 class="text-2xl font-bold text-white">Room Details</h2>
-                    <a href="{% if selected_hostel %}{% url 'view_hostel_rooms' selected_hostel.Hostel_ID %}{% else %}{% url 'list_rooms' %}{% endif %}" 
-                       class="inline-flex items-center px-3 py-1.5 bg-white text-indigo-700 rounded-md hover:bg-indigo-50 text-sm font-medium transition-all duration-150 hover:shadow-md">
-                        <svg class="-ml-1 mr-2 h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                        </svg>
-                        Back
-                    </a>
-                </div>
+<div class="uf-page is-narrow">
+    <form method="post" id="roomForm" class="uf-card" novalidate data-novalidate-ui>
+        {% csrf_token %}
+        <div class="uf-head">
+            <span class="uf-head-icon"><i class="fas fa-door-open"></i></span>
+            <div>
+                <h1 class="uf-title">Add New Room</h1>
+                <p class="uf-sub">Create a room in a hostel. The room type sets how many students it holds.</p>
             </div>
-            
-            <div class="px-6 py-6">
-                <form method="post" id="roomForm" novalidate>
-                    {% csrf_token %}
-                    
-                    <div class="space-y-8">
-                        <!-- Hostel Selection with enhanced styling -->
-                        <div class="form-group">
-                            <label for="hostel_id" class="block text-sm font-medium text-gray-700 mb-1">
-                                Hostel <span class="text-red-500">*</span>
-                            </label>
-                            <div class="relative">
-                                <select id="hostel_id" name="hostel_id" 
-                                        class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 pl-3 pr-10 py-2 text-base cursor-pointer appearance-none" 
-                                        required>
-                                    <option value="">Select a hostel</option>
-                                    {% for hostel in hostels %}
-                                        <option value="{{ hostel.Hostel_ID }}" 
-                                                {% if selected_hostel and selected_hostel.Hostel_ID == hostel.Hostel_ID %}selected{% endif %}
-                                                {% if form_data.hostel_id == hostel.Hostel_ID|stringformat:"s" %}selected{% endif %}>
-                                            {{ hostel.Hostel_Name }}
-                                        </option>
-                                    {% endfor %}
-                                </select>
-                                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-700">
-                                    <svg class="h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                                        <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-                                    </svg>
-                                </div>
-                            </div>
-                            <div id="hostel_id_error" class="mt-1 text-sm text-red-600 hidden"></div>
-                        </div>
-                        
-                        <!-- Room Info Row with enhanced styling -->
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div class="form-group">
-                                <label for="room_no" class="block text-sm font-medium text-gray-700 mb-1">
-                                    Room Number <span class="text-red-500">*</span>
-                                </label>
-                                <div class="mt-1 relative rounded-md shadow-sm">
-                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                        <svg class="h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14" />
-                                        </svg>
-                                    </div>
-                                    <input type="text" id="room_no" name="room_no" 
-                                           class="pl-10 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                                           placeholder="e.g., 101, A-101, Room-1" 
-                                           value="{% if form_data.room_no %}{{ form_data.room_no }}{% endif %}"
-                                           maxlength="20" required>
-                                </div>
-                                <p class="mt-1 text-xs text-gray-500">Must be unique within the hostel (max 20 characters)</p>
-                                <div id="room_no_error" class="mt-1 text-sm text-red-600 hidden"></div>
-                            </div>
-                            
-                            <div class="form-group">
-                                <label for="room_type" class="block text-sm font-medium text-gray-700 mb-1">
-                                    Room Type <span class="text-red-500">*</span>
-                                </label>
-                                <div class="relative">
-                                    <select id="room_type" name="room_type" 
-                                            class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 pl-3 pr-10 py-2 text-base cursor-pointer appearance-none" 
-                                            required>
-                                        <option value="">Select room type</option>
-                                        <option value="One Seater" {% if form_data.room_type == "One Seater" %}selected{% endif %}>One Seater</option>
-                                        <option value="Two Seater" {% if form_data.room_type == "Two Seater" %}selected{% endif %}>Two Seater</option>
-                                        <option value="Three Seater" {% if form_data.room_type == "Three Seater" %}selected{% endif %}>Three Seater</option>
-                                        <option value="Four Seater" {% if form_data.room_type == "Four Seater" %}selected{% endif %}>Four Seater</option>
-                                        <option value="Five Seater" {% if form_data.room_type == "Five Seater" %}selected{% endif %}>Five Seater</option>
-                                        <option value="Six Seater" {% if form_data.room_type == "Six Seater" %}selected{% endif %}>Six Seater</option>
-                                        <option value="Seven Seater" {% if form_data.room_type == "Seven Seater" %}selected{% endif %}>Seven Seater</option>
-                                        <option value="Eight Seater" {% if form_data.room_type == "Eight Seater" %}selected{% endif %}>Eight Seater</option>
-                                        <option value="Nine Seater" {% if form_data.room_type == "Nine Seater" %}selected{% endif %}>Nine Seater</option>
-                                        <option value="Ten Seater" {% if form_data.room_type == "Ten Seater" %}selected{% endif %}>Ten Seater</option>
-                                    </select>
-                                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-700">
-                                        <svg class="h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                                            <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-                                        </svg>
-                                    </div>
-                                </div>
-                                <div id="room_type_error" class="mt-1 text-sm text-red-600 hidden"></div>
-                            </div>
-                        </div>
-                        
-                        <!-- Location Info Row with enhanced styling -->
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-10">
-                            <!-- Floor Number -->
-                            <div class="form-group">
-                                <label for="floor_no" class="block text-sm font-medium text-gray-700 mb-1">
-                                    Floor Number <span class="text-red-500">*</span>
-                                </label>
-                                <div class="mt-1 relative rounded-md shadow-sm">
-                                    <input type="number" id="floor_no" name="floor_no" 
-                                           class="block w-full pl-10 pr-3 py-2 rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" 
-                                           min="0" max="50" placeholder="Enter floor number" 
-                                           value="{% if form_data.floor_no %}{{ form_data.floor_no }}{% endif %}"
-                                           required>
-                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                        <svg class="h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-                                        </svg>
-                                    </div>
-                                </div>
-                                <p class="mt-1 text-xs text-gray-500">Floor number (0-50)</p>
-                                <div id="floor_no_error" class="mt-1 text-sm text-red-600 hidden"></div>
-                            </div>
-                        
-                            <!-- Location -->
-                            <div class="form-group">
-                                <label for="location" class="block text-sm font-medium text-gray-700 mb-1">
-                                    Location <span class="text-red-500">*</span>
-                                </label>
-                                <div class="mt-1 relative rounded-md shadow-sm">
-                                    <input type="text" id="location" name="location" 
-                                           class="block w-full pl-10 pr-3 py-2 rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" 
-                                           placeholder="e.g., North Wing, B Block" 
-                                           value="{% if form_data.location %}{{ form_data.location }}{% endif %}"
-                                           maxlength="100" required>
-                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                        <svg class="h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                                        </svg>
-                                    </div>
-                                </div>
-                                <p class="mt-1 text-xs text-gray-500">Location description (max 100 characters)</p>
-                                <div id="location_error" class="mt-1 text-sm text-red-600 hidden"></div>
-                            </div>
-                        </div>
-                        
-                        <!-- Real-time Capacity Display -->
-                        <div id="capacity_display" class="hidden">
-                            <div class="bg-indigo-50 border border-indigo-200 rounded-lg p-4">
-                                <div class="flex items-center">
-                                    <svg class="h-5 w-5 text-indigo-600 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                                    </svg>
-                                    <span class="text-sm font-medium text-indigo-800">
-                                        Room Capacity: <span id="capacity_value" class="font-bold">0</span> students
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <!-- Submit Buttons with enhanced styling -->
-                        <div class="flex justify-end space-x-3 pt-6">
-                            <a href="{% if selected_hostel %}{% url 'view_hostel_rooms' selected_hostel.Hostel_ID %}{% else %}{% url 'list_rooms' %}{% endif %}" 
-                               class="inline-flex justify-center items-center py-2 px-4 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all duration-150">
-                                <svg class="mr-2 h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                                </svg>
-                                Cancel
-                            </a>
-                            <button type="submit" id="submitBtn"
-                                    class="inline-flex justify-center items-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed">
-                                <svg class="mr-2 h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                                </svg>
-                                <span id="submitBtnText">Add Room</span>
-                            </button>
-                        </div>
+        </div>
+        <div class="uf-body">
+            <div class="uf-section">
+                <h2 class="uf-section-title">Room details</h2>
+                <div class="uf-grid">
+                    <div class="uf-field is-wide">
+                        <label for="hostel_id">Hostel <span class="text-danger">*</span></label>
+                        <select id="hostel_id" name="hostel_id" class="form-control" required>
+                            <option value="">Select a hostel</option>
+                            {% for hostel in hostels %}
+                            <option value="{{ hostel.Hostel_ID }}" {% if form_data.hostel_id %}{% if form_data.hostel_id == hostel.Hostel_ID|stringformat:"s" %}selected{% endif %}{% elif selected_hostel and selected_hostel.Hostel_ID == hostel.Hostel_ID %}selected{% endif %}>{{ hostel.Hostel_Name }}</option>
+                            {% endfor %}
+                        </select>
+                        <p class="uf-error" id="hostel_id_error" hidden></p>
                     </div>
-                </form>
-                
-                <!-- Display flash messages with enhanced styling -->
-                {% if messages %}
-                <div class="mt-8">
-                    {% for message in messages %}
-                    <div class="p-4 mb-4 flex items-center {% if message.tags == 'success' %}bg-green-100 text-green-800{% elif message.tags == 'error' %}bg-red-100 text-red-800{% else %}bg-blue-100 text-blue-800{% endif %} rounded-lg animate-pulse">
-                        {% if message.tags == 'success' %}
-                        <svg class="h-5 w-5 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                        {% elif message.tags == 'error' %}
-                        <svg class="h-5 w-5 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                        {% else %}
-                        <svg class="h-5 w-5 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                        {% endif %}
-                        {{ message }}
+                    <div class="uf-field">
+                        <label for="room_no">Room number <span class="text-danger">*</span></label>
+                        <input type="text" id="room_no" name="room_no" class="form-control" placeholder="e.g. 101 or A-101" value="{{ form_data.room_no|default:'' }}" maxlength="20" required>
+                        <p class="uf-help">Unique within the hostel, up to 20 characters.</p>
+                        <p class="uf-error" id="room_no_error" hidden></p>
                     </div>
-                    {% endfor %}
+                    <div class="uf-field">
+                        <label for="room_type">Room type <span class="text-danger">*</span></label>
+                        <select id="room_type" name="room_type" class="form-control" required>
+                            <option value="">Select room type</option>
+                            <option value="One Seater" data-cap="1" {% if form_data.room_type == "One Seater" %}selected{% endif %}>One Seater (1 bed)</option>
+                            <option value="Two Seater" data-cap="2" {% if form_data.room_type == "Two Seater" %}selected{% endif %}>Two Seater (2 beds)</option>
+                            <option value="Three Seater" data-cap="3" {% if form_data.room_type == "Three Seater" %}selected{% endif %}>Three Seater (3 beds)</option>
+                            <option value="Four Seater" data-cap="4" {% if form_data.room_type == "Four Seater" %}selected{% endif %}>Four Seater (4 beds)</option>
+                            <option value="Five Seater" data-cap="5" {% if form_data.room_type == "Five Seater" %}selected{% endif %}>Five Seater (5 beds)</option>
+                            <option value="Six Seater" data-cap="6" {% if form_data.room_type == "Six Seater" %}selected{% endif %}>Six Seater (6 beds)</option>
+                            <option value="Seven Seater" data-cap="7" {% if form_data.room_type == "Seven Seater" %}selected{% endif %}>Seven Seater (7 beds)</option>
+                            <option value="Eight Seater" data-cap="8" {% if form_data.room_type == "Eight Seater" %}selected{% endif %}>Eight Seater (8 beds)</option>
+                            <option value="Nine Seater" data-cap="9" {% if form_data.room_type == "Nine Seater" %}selected{% endif %}>Nine Seater (9 beds)</option>
+                            <option value="Ten Seater" data-cap="10" {% if form_data.room_type == "Ten Seater" %}selected{% endif %}>Ten Seater (10 beds)</option>
+                        </select>
+                        <p class="uf-error" id="room_type_error" hidden></p>
+                    </div>
+                    <div class="uf-field">
+                        <label for="floor_no">Floor number <span class="text-danger">*</span></label>
+                        <input type="number" id="floor_no" name="floor_no" class="form-control" min="0" max="50" placeholder="0 to 50" value="{{ form_data.floor_no|default:'' }}" required>
+                        <p class="uf-error" id="floor_no_error" hidden></p>
+                    </div>
+                    <div class="uf-field">
+                        <label for="location">Location <span class="text-danger">*</span></label>
+                        <input type="text" id="location" name="location" class="form-control" placeholder="e.g. North Wing, B Block" value="{{ form_data.location|default:'' }}" maxlength="100" required>
+                        <p class="uf-error" id="location_error" hidden></p>
+                    </div>
                 </div>
-                {% endif %}
+            </div>
+            <div class="uf-summary" id="capacity_display" hidden>
+                <div><span>Room capacity</span><strong><span id="capacity_value">0</span> students</strong></div>
+                <div><span>Pricing</span><strong>Set per room type on the hostel</strong></div>
             </div>
         </div>
-        
-        <!-- Additional Help Card with enhanced styling -->
-        <div class="bg-white shadow-lg rounded-lg mt-8 p-6 transform transition-all duration-300 hover:shadow-xl">
-            <div class="flex items-center text-indigo-700 mb-4">
-                <svg class="h-6 w-6 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <h2 class="text-lg font-medium">Room Type Information</h2>
-            </div>
-            <p class="text-sm text-gray-600 mb-4">The room type determines the maximum capacity of the room:</p>
-            
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div class="bg-indigo-50 p-4 rounded-md border border-indigo-100 transition-all duration-300 hover:bg-indigo-100">
-                    <h3 class="font-medium text-indigo-700 mb-2 text-sm">Single to Five Seaters</h3>
-                    <ul class="text-sm space-y-2">
-                        <li class="flex items-center">
-                            <svg class="h-4 w-4 mr-2 text-indigo-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-                            </svg>
-                            One Seater: 1 student
-                        </li>
-                        <li class="flex items-center">
-                            <svg class="h-4 w-4 mr-2 text-indigo-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-                            </svg>
-                            Two Seater: 2 students
-                        </li>
-                        <li class="flex items-center">
-                            <svg class="h-4 w-4 mr-2 text-indigo-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-                            </svg>
-                            Three Seater: 3 students
-                        </li>
-                        <li class="flex items-center">
-                            <svg class="h-4 w-4 mr-2 text-indigo-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-                            </svg>
-                            Four Seater: 4 students
-                        </li>
-                        <li class="flex items-center">
-                            <svg class="h-4 w-4 mr-2 text-indigo-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-                            </svg>
-                            Five Seater: 5 students
-                        </li>
-                    </ul>
-                </div>
-                <div class="bg-indigo-50 p-4 rounded-md border border-indigo-100 transition-all duration-300 hover:bg-indigo-100">
-                    <h3 class="font-medium text-indigo-700 mb-2 text-sm">Six to Ten Seaters</h3>
-                    <ul class="text-sm space-y-2">
-                        <li class="flex items-center">
-                            <svg class="h-4 w-4 mr-2 text-indigo-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-                            </svg>
-                            Six Seater: 6 students
-                        </li>
-                        <li class="flex items-center">
-                            <svg class="h-4 w-4 mr-2 text-indigo-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-                            </svg>
-                            Seven Seater: 7 students
-                        </li>
-                        <li class="flex items-center">
-                            <svg class="h-4 w-4 mr-2 text-indigo-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-                            </svg>
-                            Eight Seater: 8 students
-                        </li>
-                        <li class="flex items-center">
-                            <svg class="h-4 w-4 mr-2 text-indigo-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-                            </svg>
-                            Nine Seater: 9 students
-                        </li>
-                        <li class=<li class="flex items-center">
-                            <svg class="h-4 w-4 mr-2 text-indigo-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-                            </svg>
-                            Ten Seater: 10 students
-                        </li>
-                    </ul>
-                </div>
-            </div>
-            
-            <div class="mt-4 p-4 bg-yellow-50 border border-yellow-200 rounded-md">
-                <div class="flex items-center">
-                    <svg class="h-5 w-5 text-yellow-600 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.268 16.5c-.77.833.192 2.5 1.732 2.5z" />
-                    </svg>
-                    <p class="text-sm text-yellow-800">
-                        <strong>Note:</strong> Room number must be unique within the selected hostel. Make sure the room doesn't already exist.
-                    </p>
-                </div>
-            </div>
+        <div class="uf-actions">
+            <a href="{% if selected_hostel %}{% url 'view_hostel_rooms' selected_hostel.Hostel_ID %}{% else %}{% url 'list_rooms' %}{% endif %}" class="uf-btn uf-btn-neutral" data-no-semantic>Cancel</a>
+            <button type="submit" id="submitBtn" class="uf-btn uf-btn-primary"><i class="fas fa-plus"></i> <span id="submitBtnText">Add Room</span></button>
         </div>
-    </div>
+    </form>
 </div>
 
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    const roomTypeSelect = document.getElementById('room_type');
-    const capacityDisplay = document.getElementById('capacity_display');
-    const capacityValue = document.getElementById('capacity_value');
+document.addEventListener('DOMContentLoaded', function () {
     const form = document.getElementById('roomForm');
-    const submitBtn = document.getElementById('submitBtn');
-    const submitBtnText = document.getElementById('submitBtnText');
-    
-    // Room type to capacity mapping
-    const roomCapacities = {
-        'One Seater': 1,
-        'Two Seater': 2,
-        'Three Seater': 3,
-        'Four Seater': 4,
-        'Five Seater': 5,
-        'Six Seater': 6,
-        'Seven Seater': 7,
-        'Eight Seater': 8,
-        'Nine Seater': 9,
-        'Ten Seater': 10
-    };
-    
-    // Update capacity display when room type changes
-    roomTypeSelect.addEventListener('change', function() {
-        const selectedType = this.value;
-        if (selectedType && roomCapacities[selectedType]) {
-            capacityValue.textContent = roomCapacities[selectedType];
-            capacityDisplay.classList.remove('hidden');
-        } else {
-            capacityDisplay.classList.add('hidden');
-        }
-    });
-    
-    // Initialize capacity display if room type is already selected
-    if (roomTypeSelect.value && roomCapacities[roomTypeSelect.value]) {
-        capacityValue.textContent = roomCapacities[roomTypeSelect.value];
-        capacityDisplay.classList.remove('hidden');
+    const typeSelect = document.getElementById('room_type');
+    const capBox = document.getElementById('capacity_display');
+
+    function showCapacity() {
+        const opt = typeSelect.options[typeSelect.selectedIndex];
+        const cap = opt && opt.dataset.cap;
+        document.getElementById('capacity_value').textContent = cap || 0;
+        capBox.hidden = !cap;
     }
-    
-    // Form validation
-    function validateForm() {
-        let isValid = true;
+    function setError(field, msg) {
+        const el = document.getElementById(field + '_error');
+        const input = document.getElementById(field);
+        if (el) { el.textContent = msg || ''; el.hidden = !msg; }
+        if (input) input.classList.toggle('is-invalid', !!msg);
+    }
+    function validate() {
         const errors = {};
-        
-        // Clear previous errors
-        document.querySelectorAll('.text-red-600').forEach(el => {
-            if (el.id.includes('_error')) {
-                el.classList.add('hidden');
-                el.textContent = '';
-            }
-        });
-        
-        // Validate hostel selection
-        const hostelId = document.getElementById('hostel_id').value;
-        if (!hostelId) {
-            errors.hostel_id = 'Please select a hostel';
-            isValid = false;
-        }
-        
-        // Validate room number
+        if (!document.getElementById('hostel_id').value) errors.hostel_id = 'Please select a hostel.';
         const roomNo = document.getElementById('room_no').value.trim();
-        if (!roomNo) {
-            errors.room_no = 'Room number is required';
-            isValid = false;
-        } else if (roomNo.length > 20) {
-            errors.room_no = 'Room number must be 20 characters or less';
-            isValid = false;
-        }
-        
-        // Validate room type
-        const roomType = document.getElementById('room_type').value;
-        if (!roomType) {
-            errors.room_type = 'Please select a room type';
-            isValid = false;
-        }
-        
-        // Validate floor number
-        const floorNo = document.getElementById('floor_no').value;
-        if (!floorNo) {
-            errors.floor_no = 'Floor number is required';
-            isValid = false;
-        } else if (parseInt(floorNo) < 0 || parseInt(floorNo) > 50) {
-            errors.floor_no = 'Floor number must be between 0 and 50';
-            isValid = false;
-        }
-        
-        // Validate location
-        const location = document.getElementById('location').value.trim();
-        if (!location) {
-            errors.location = 'Location is required';
-            isValid = false;
-        } else if (location.length > 100) {
-            errors.location = 'Location must be 100 characters or less';
-            isValid = false;
-        }
-        
-        // Display errors
-        Object.keys(errors).forEach(field => {
-            const errorEl = document.getElementById(field + '_error');
-            if (errorEl) {
-                errorEl.textContent = errors[field];
-                errorEl.classList.remove('hidden');
-            }
-        });
-        
-        return isValid;
+        if (!roomNo) errors.room_no = 'Room number is required.';
+        else if (roomNo.length > 20) errors.room_no = 'Room number must be 20 characters or less.';
+        if (!typeSelect.value) errors.room_type = 'Please select a room type.';
+        const floor = document.getElementById('floor_no').value;
+        if (floor === '') errors.floor_no = 'Floor number is required.';
+        else if (+floor < 0 || +floor > 50) errors.floor_no = 'Floor number must be between 0 and 50.';
+        const loc = document.getElementById('location').value.trim();
+        if (!loc) errors.location = 'Location is required.';
+        else if (loc.length > 100) errors.location = 'Location must be 100 characters or less.';
+        ['hostel_id', 'room_no', 'room_type', 'floor_no', 'location'].forEach(function (f) { setError(f, errors[f]); });
+        return Object.keys(errors).length === 0;
     }
-    
-    // Form submission
-    form.addEventListener('submit', function(e) {
-        e.preventDefault();
-        
-        if (!validateForm()) {
-            return;
-        }
-        
-        // Show loading state
-        submitBtn.disabled = true;
-        submitBtnText.textContent = 'Adding Room...';
-        
-        // Submit the form
-        setTimeout(() => {
-            form.submit();
-        }, 500);
+
+    typeSelect.addEventListener('change', showCapacity);
+    form.querySelectorAll('input, select').forEach(function (el) {
+        el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', function () { setError(el.id, ''); });
     });
-    
-    // Real-time validation
-    document.getElementById('room_no').addEventListener('input', function() {
-        const errorEl = document.getElementById('room_no_error');
-        if (this.value.trim() && this.value.length <= 20) {
-            errorEl.classList.add('hidden');
-        }
+    form.addEventListener('submit', function (e) {
+        if (!validate()) { e.preventDefault(); return; }
+        document.getElementById('submitBtn').disabled = true;
+        document.getElementById('submitBtnText').textContent = 'Adding room...';
     });
-    
-    document.getElementById('location').addEventListener('input', function() {
-        const errorEl = document.getElementById('location_error');
-        if (this.value.trim() && this.value.length <= 100) {
-            errorEl.classList.add('hidden');
-        }
-    });
-    
-    document.getElementById('floor_no').addEventListener('input', function() {
-        const errorEl = document.getElementById('floor_no_error');
-        const value = parseInt(this.value);
-        if (value >= 0 && value <= 50) {
-            errorEl.classList.add('hidden');
-        }
-    });
-    
-    // Auto-dismiss messages after 5 seconds
-    setTimeout(() => {
-        const messages = document.querySelectorAll('[class*="bg-green-100"], [class*="bg-red-100"], [class*="bg-blue-100"]');
-        messages.forEach(message => {
-            if (message.classList.contains('animate-pulse')) {
-                message.style.transition = 'opacity 0.5s ease-out';
-                message.style.opacity = '0';
-                setTimeout(() => {
-                    message.remove();
-                }, 500);
-            }
-        });
-    }, 5000);
+    showCapacity();
 });
 </script>
-
 {% endblock %}

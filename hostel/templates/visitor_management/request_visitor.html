@@ -1,74 +1,65 @@
 {% extends 'base.html' %}
-
-{% block title %}Visitor Request{% endblock %}
+{% block title %}Request a Visitor | UniAdmin{% endblock %}
 
 {% block content %}
-<div class="max-w-2xl mx-auto px-4 py-8">
-    <div class="mb-8">
-        <h1 class="text-2xl font-semibold text-gray-900">Request a New Visitor</h1>
-        <p class="mt-2 text-gray-600">Please enter the details of the visitor below.</p>
-    </div>
-
-    <div class="bg-white rounded-lg shadow-lg p-6">
-        <form method="POST">
-            {% csrf_token %}
-            
-            <!-- Visitor Name Input -->
-            <div class="mb-4">
-                <label for="visitor_name" class="block text-gray-700 font-medium">Visitor Name:</label>
-                <input type="text" id="visitor_name" name="visitor_name" class="mt-2 w-full p-3 border rounded-md" required minlength="3" maxlength="255" value="{{ form_data.visitor_name|default:'' }}">
-            </div>
-        
-            <!-- Visitor Contact Info Input -->
-            <div class="mb-4">
-                <label for="contact_info" class="block text-gray-700 font-medium">Contact Info:</label>
-                <input type="tel" id="contact_info" name="contact_info" class="mt-2 w-full p-3 border rounded-md" required placeholder="0300-1234567" value="{{ form_data.contact_info|default:'' }}">
-            </div>
-
-            <!-- Visitor CNIC Input -->
-            <div class="mb-4">
-                <label for="cnic" class="block text-gray-700 font-medium">Visitor CNIC:</label>
-                <input type="text" id="cnic" name="cnic" class="mt-2 w-full p-3 border rounded-md" required placeholder="12345-1234567-1" pattern="\d{5}-\d{7}-\d" title="Enter the CNIC as 12345-1234567-1." maxlength="15" value="{{ form_data.cnic|default:'' }}">
-            </div>
-        
-            <!-- Purpose of Visit Input -->
-            <div class="mb-4">
-                <label for="purpose_of_visit" class="block text-gray-700 font-medium">Purpose of Visit:</label>
-                <input type="text" id="purpose_of_visit" name="purpose_of_visit" class="mt-2 w-full p-3 border rounded-md" required minlength="3" maxlength="255" value="{{ form_data.purpose_of_visit|default:'' }}">
-            </div>
-        
-            <!-- Time In Input -->
-            <div class="mb-4">
-                <label for="time_in" class="block text-gray-700 font-medium">Time In:</label>
-                <input type="datetime-local" id="time_in" name="time_in" class="mt-2 w-full p-3 border rounded-md" required value="{{ form_data.time_in|default:'' }}">
-            </div>
-        
-            <!-- Time Out Input -->
-            <div class="mb-4">
-                <label for="time_out" class="block text-gray-700 font-medium">Time Out:</label>
-                <input type="datetime-local" id="time_out" name="time_out" class="mt-2 w-full p-3 border rounded-md" required value="{{ form_data.time_out|default:'' }}">
-            </div>
-        
-            <!-- Hidden Student ID (using logged-in student) -->
-            <input type="hidden" name="student_id" value="{{ request.user.student.Student_ID }}">
-            
-            <div class="alert alert-info">
-                <h5>Hostel Visitor Policy</h5>
-                <ul>
-                    <li>All visitors must be approved by hostel administration</li>
-                    <li>Visitors are allowed only during designated hours (8:00 AM - 8:00 PM)</li>
-                    <li>Visitors must carry valid ID proof at all times</li>
-                    <li>Maximum visit duration is 7 days</li>
-                </ul>
-            </div>
-
-            <!-- Submit Button -->
+<div class="uf-page">
+    <form method="POST" class="uf-card" novalidate data-once>
+        {% csrf_token %}
+        <div class="uf-head">
+            <span class="uf-head-icon"><i class="fas fa-user-plus"></i></span>
             <div>
-                <button type="submit" class="w-full py-3 px-4 bg-blue-500 text-white font-semibold rounded-lg shadow-md hover:bg-blue-600">
-                    Submit Request
-                </button>
+                <h1 class="uf-title">Request a New Visitor</h1>
+                <p class="uf-sub">The hostel office approves every visit. You will see the decision in Request History.</p>
             </div>
-        </form>
-    </div>
+            <div class="uf-head-aside"><a href="{% url 'std_request_history' %}" class="uf-btn uf-btn-neutral" data-no-semantic><i class="fas fa-history"></i> History</a></div>
+        </div>
+        <div class="uf-body">
+            <section class="uf-section">
+                <h2 class="uf-section-title"><i class="fas fa-id-card"></i> Visitor details</h2>
+                <div class="uf-grid">
+                    <div class="uf-field">
+                        <label for="visitor_name">Visitor name <span class="req">*</span></label>
+                        <input type="text" id="visitor_name" name="visitor_name" class="form-control" required minlength="3" maxlength="255" placeholder="Full name" value="{{ form_data.visitor_name|default:'' }}">
+                    </div>
+                    <div class="uf-field">
+                        <label for="contact_info">Contact number <span class="req">*</span></label>
+                        <input type="tel" id="contact_info" name="contact_info" class="form-control" required placeholder="0300-1234567" value="{{ form_data.contact_info|default:'' }}">
+                    </div>
+                    <div class="uf-field">
+                        <label for="cnic">CNIC <span class="req">*</span></label>
+                        <input type="text" id="cnic" name="cnic" class="form-control" required placeholder="12345-1234567-1" pattern="\d{5}-\d{7}-\d" title="Enter the CNIC as 12345-1234567-1." maxlength="15" value="{{ form_data.cnic|default:'' }}">
+                    </div>
+                    <div class="uf-field">
+                        <label for="purpose_of_visit">Purpose of visit <span class="req">*</span></label>
+                        <input type="text" id="purpose_of_visit" name="purpose_of_visit" class="form-control" required minlength="3" maxlength="255" placeholder="e.g. Parent meeting" value="{{ form_data.purpose_of_visit|default:'' }}">
+                    </div>
+                </div>
+            </section>
+            <section class="uf-section">
+                <h2 class="uf-section-title"><i class="fas fa-clock"></i> Visit timing</h2>
+                <div class="uf-grid">
+                    <div class="uf-field">
+                        <label for="time_in">Time in <span class="req">*</span></label>
+                        <input type="datetime-local" id="time_in" name="time_in" class="form-control" required value="{{ form_data.time_in|default:'' }}">
+                    </div>
+                    <div class="uf-field">
+                        <label for="time_out">Time out <span class="req">*</span></label>
+                        <input type="datetime-local" id="time_out" name="time_out" class="form-control" required value="{{ form_data.time_out|default:'' }}">
+                    </div>
+                    <div class="uf-field is-wide">
+                        <div class="uf-note">
+                            <i class="fas fa-info-circle" style="margin-top:.15rem"></i>
+                            <div><strong>Visitor policy:</strong> visits must be approved by the hostel office, are allowed 8:00 AM to 8:00 PM, visitors carry a valid ID, and a visit lasts at most 7 days.</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <input type="hidden" name="student_id" value="{{ request.user.student.Student_ID }}">
+        </div>
+        <div class="uf-actions" data-no-semantic>
+            <a href="{% url 'student_dashboard' %}" class="uf-btn uf-btn-neutral"><i class="fas fa-arrow-left"></i> Cancel</a>
+            <button type="submit" class="uf-btn uf-btn-primary"><i class="fas fa-paper-plane"></i> Submit Request</button>
+        </div>
+    </form>
 </div>
 {% endblock %}

@@ -1,341 +1,228 @@
 {% extends 'base.html' %}
-{% load static %}
+{% block title %}My Profile | UniAdmin{% endblock %}
+{% block extra_css %}
+{% include 'partials/_profile_styles.html' %}
+{% endblock %}
+
 {% block content %}
-<style>
-    .container {
-        font-family: 'Arial', sans-serif;
-        line-height: 1.6;
-        color: #333;
-        max-width: 800px;
-        margin: 2rem auto;
-        padding: 1.5rem;
-        background-color: #f7f7f7;
-    }
+<form method="post" enctype="multipart/form-data" action="{% url 'std_profile' %}" id="spForm"
+      class="sp-page{% if edit_mode %} sp-editing{% endif %}" data-once novalidate>
+    {% csrf_token %}
 
-    .profile-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        background: #2563eb;
-        color: white;
-        padding: 1rem;
-        border-radius: 10px 10px 0 0;
-    }
-
-    .profile-header img {
-        border-radius: 50%;
-        width: 80px;
-        height: 80px;
-        object-fit: cover;
-        border: 2px solid white;
-    }
-
-    .profile-header .name {
-        font-size: 1.8rem;
-        font-weight: bold;
-    }
-
-    .section {
-        display: flex;
-        justify-content: space-between;
-        background: white;
-        border-radius: 10px;
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-        padding: 1.5rem;
-        margin-bottom: 1.5rem;
-        transition: transform 0.3s ease, box-shadow 0.3s ease;
-    }
-
-    .section:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 8px 14px rgba(0, 0, 0, 0.15);
-    }
-
-    .info-section {
-        width: 48%;
-    }
-
-    .info-section h2 {
-        border-bottom: 2px solid #ecf0f1;
-        padding-bottom: 0.5rem;
-        margin-bottom: 1.5rem;
-        font-size: 1.5rem;
-        font-weight: 600;
-        color: #34495e;
-    }
-
-    .info-item {
-        display: flex;
-        justify-content: space-between;
-        margin-bottom: 1rem;
-        padding-bottom: 1rem;
-        border-bottom: 1px solid #ecf0f1;
-        animation: fadeIn 0.5s ease;
-    }
-
-    .info-item:last-child {
-        border-bottom: none;
-        margin-bottom: 0;
-        padding-bottom: 0;
-    }
-
-    .info-label {
-        color: #95a5a6;
-        font-weight: 500;
-        flex: 1;
-    }
-
-    .info-value {
-        font-weight: 600;
-        color: #2c3e50;
-        text-transform: capitalize;
-        flex: 2;
-        text-align: right;
-    }
-
-    .fee-status {
-        font-weight: 600;
-        flex: 2;
-        text-align: right;
-    }
-
-    .status-green {
-        color: #27ae60;
-    }
-
-    .status-red {
-        color: #e74c3c;
-    }
-
-    .status-orange {
-        color: #f39c12;
-    }
-
-    .status-gray {
-        color: #7f8c8d;
-    }
-
-    /* Notices section */
-    .notices-section {
-        background: white;
-        border-radius: 10px;
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-        padding: 1.5rem;
-        transition: transform 0.3s ease, box-shadow 0.3s ease;
-    }
-
-    .notices-section:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 8px 14px rgba(0, 0, 0, 0.15);
-    }
-
-    .notice-item {
-        padding: 0.8rem;
-        margin-bottom: 0.8rem;
-        border-left: 3px solid #2563eb;
-        background: #f8f9fa;
-    }
-
-    .notice-date {
-        font-size: 0.8rem;
-        color: #95a5a6;
-    }
-
-    /* Mess Fee Section Styles */
-    .mess-fee-section {
-        background: white;
-        border-radius: 10px;
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-        padding: 1.5rem;
-        margin-bottom: 1.5rem;
-        transition: transform 0.3s ease, box-shadow 0.3s ease;
-    }
-
-    .mess-fee-section:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 8px 14px rgba(0, 0, 0, 0.15);
-    }
-
-    .mess-fee-header {
-        display: flex;
-        align-items: center;
-        margin-bottom: 1rem;
-    }
-
-    .mess-fee-header i {
-        margin-right: 0.5rem;
-        color: #2563eb;
-    }
-
-    .mess-fee-grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 1rem;
-    }
-
-    .mess-fee-card {
-        background-color: #f8f9fa;
-        border-radius: 8px;
-        padding: 1rem;
-        text-align: center;
-        border-left: 3px solid #2563eb;
-    }
-
-    .mess-fee-card p:first-child {
-        color: #95a5a6;
-        font-size: 0.9rem;
-        margin-bottom: 0.5rem;
-    }
-
-    .mess-fee-card p:last-child {
-        font-weight: 600;
-        font-size: 1.2rem;
-        color: #2c3e50;
-    }
-
-    .remaining-due {
-        color: #e74c3c !important;
-    }
-
-    @keyframes fadeIn {
-        from {
-            opacity: 0;
-            transform: translateY(10px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-
-    @media (max-width: 600px) {
-        .container {
-            margin: 1rem;
-            padding: 1rem;
-        }
-
-        .section {
-            flex-direction: column;
-        }
-
-        .info-section {
-            width: 100%;
-            margin-bottom: 1rem;
-        }
-
-        .info-item {
-            flex-direction: column;
-        }
-
-        .info-value, .fee-status {
-            text-align: left;
-            margin-top: 0.5rem;
-        }
-
-        .mess-fee-grid {
-            grid-template-columns: 1fr;
-        }
-    }
-</style>
-
-<div class="container">
-    <div class="profile-header">
-        <div class="name">{{ student.F_Name }} {{ student.L_Name }}</div>
-        {% if student.profile_picture %}
-            <img src="{{ student.profile_picture.url }}" alt="Profile Picture">
-        {% else %}
-            <img src="{% static 'images/default-avatar.png' %}" alt="Default Profile Picture">
-        {% endif %}
-    </div>
-
-    <div class="section">
-        <div class="info-section">
-            <h2>Personal Information</h2>
-            <div class="info-item">
-                <span class="info-label">Registration Number</span>
-                <span class="info-value">{{ student.Registration_Number }}</span>
-            </div>
-            <div class="info-item">
-                <span class="info-label">Father's Name</span>
-                <span class="info-value">{{ student.FatherName }}</span>
-            </div>
-            <div class="info-item">
-                <span class="info-label">Email</span>
-                <span class="info-value">{{ student.user.email }}</span>
-            </div>
-            <div class="info-item">
-                <span class="info-label">Contact</span>
-                <span class="info-value">{{ student.Contact_Info }}</span>
-            </div>
-            <div class="info-item">
-                <span class="info-label">Address</span>
-                <span class="info-value">{{ student.Address }}</span>
-            </div>
-            <div class="info-item">
-                <span class="info-label">Department</span>
-                <span class="info-value">{{ student.Department }}</span>
+    {# ---------- Header banner ---------- #}
+    <section class="sp-hero">
+        <div class="sp-avatar-wrap">
+            <label for="id_profile_picture" class="sp-avatar{% if student.profile_picture %} has-photo{% endif %}" id="spAvatar" title="Change profile photo" tabindex="0">
+                {% if student.profile_picture %}<img src="{{ student.profile_picture.url }}" alt="{{ student.F_Name }} {{ student.L_Name }}" id="spAvatarImg" onerror="this.parentNode.classList.remove('has-photo');this.remove();">{% endif %}
+                <span class="sp-initial" aria-hidden="true">{{ student.F_Name|default:user.username|first|upper }}</span>
+                <span class="sp-avatar-overlay"><i class="fas fa-camera"></i>{% if student.profile_picture %}Change photo{% else %}Upload photo{% endif %}</span>
+            </label>
+            <span class="sp-avatar-badge" aria-hidden="true"><i class="fas fa-camera"></i></span>
+        </div>
+        <div class="sp-id">
+            <h1 class="sp-name">{{ student.F_Name }} {{ student.L_Name }}</h1>
+            <div class="sp-meta">
+                <span class="sp-chip is-role"><i class="fas fa-user-graduate"></i> Student</span>
+                <span class="sp-chip"><i class="fas fa-id-card"></i> {{ student.Registration_Number|default:"No registration no." }}</span>
+                {% if student.Department %}<span class="sp-chip"><i class="fas fa-building-columns fa-university"></i> {{ student.Department }}</span>{% endif %}
+                {% if room %}<span class="sp-chip"><i class="fas fa-bed"></i> {{ student.Hostel_ID.Hostel_Name }} · Room {{ room.Room_No }}</span>{% endif %}
             </div>
         </div>
+        <div class="sp-hero-actions" data-sp-view>
+            <button type="button" class="sp-btn sp-btn-light" data-sp-open data-no-semantic><i class="fas fa-pen"></i> Edit profile</button>
+        </div>
+    </section>
 
-        <div class="info-section">
-            <h2>Hostel Information</h2>
-            <div class="info-item">
-                <span class="info-label">Hostel Name</span>
-                <span class="info-value">{{ student.Hostel_ID.Hostel_Name }}</span>
-            </div>
-            <div class="info-item">
-                <span class="info-label">Room Number</span>
-                <span class="info-value">{{ student.Room_ID.Room_No }}</span>
-            </div>
-            <div class="info-item">
-                <span class="info-label">Room Type</span>
-                <span class="info-value">{{ student.Room_ID.Room_Type }}</span>
-            </div>
-            <div class="info-item">
-                <span class="info-label">Floor Number</span>
-                <span class="info-value">{{ student.Room_ID.Floor_No }}</span>
-            </div>
+    <div class="sp-grid">
+        <div class="sp-col">
+            {# ---------- Personal information (view + edit) ---------- #}
+            <section class="sp-card" id="personal">
+                <div class="sp-card-head">
+                    <span class="sp-card-icon"><i class="fas fa-user"></i></span>
+                    <div>
+                        <h2 class="sp-card-title">Personal Information</h2>
+                        <p class="sp-card-sub" data-sp-view>Your details as the university sees them.</p>
+                        <p class="sp-card-sub" data-sp-edit>Update your details and press Save changes.</p>
+                    </div>
+                </div>
+
+                <div class="sp-card-body" data-sp-view>
+                    <dl class="sp-list">
+                        <div class="sp-item"><dt>First name</dt><dd>{{ student.F_Name|default:"—" }}</dd></div>
+                        <div class="sp-item"><dt>Last name</dt><dd>{{ student.L_Name|default:"—" }}</dd></div>
+                        <div class="sp-item"><dt>Father's name</dt><dd{% if not student.FatherName %} class="is-empty"{% endif %}>{{ student.FatherName|default:"Not provided" }}</dd></div>
+                        <div class="sp-item"><dt>Registration number</dt><dd>{{ student.Registration_Number|default:"—" }}</dd></div>
+                        <div class="sp-item"><dt>Email</dt><dd{% if not student.user.email %} class="is-empty"{% endif %}>{{ student.user.email|default:"Not provided" }}</dd></div>
+                        <div class="sp-item"><dt>Contact number</dt><dd{% if not student.Contact_Info %} class="is-empty"{% endif %}>{{ student.Contact_Info|default:"Not provided" }}</dd></div>
+                        <div class="sp-item"><dt>Department</dt><dd{% if not student.Department %} class="is-empty"{% endif %}>{{ student.Department|default:"Not provided" }}</dd></div>
+                        <div class="sp-item is-wide"><dt>Address</dt><dd{% if not student.Address %} class="is-empty"{% endif %}>{{ student.Address|default:"Not provided"|linebreaksbr }}</dd></div>
+                    </dl>
+                </div>
+
+                <div class="sp-card-body" data-sp-edit>
+                    <div class="sp-form-grid">
+                        {% with f=form.first_name %}
+                        <div class="sp-field">
+                            <label for="id_first_name">First name <span class="req">*</span></label>
+                            <input type="text" name="first_name" id="id_first_name" class="form-control{% if f.errors %} is-invalid{% endif %}" value="{{ f.value|default:'' }}" maxlength="50" required autocomplete="given-name">
+                            {% if f.errors %}<div class="ui-field-error">{{ f.errors|first }}</div>{% endif %}
+                        </div>
+                        {% endwith %}
+                        {% with f=form.last_name %}
+                        <div class="sp-field">
+                            <label for="id_last_name">Last name <span class="req">*</span></label>
+                            <input type="text" name="last_name" id="id_last_name" class="form-control{% if f.errors %} is-invalid{% endif %}" value="{{ f.value|default:'' }}" maxlength="50" required autocomplete="family-name">
+                            {% if f.errors %}<div class="ui-field-error">{{ f.errors|first }}</div>{% endif %}
+                        </div>
+                        {% endwith %}
+                        {% with f=form.father_name %}
+                        <div class="sp-field">
+                            <label for="id_father_name">Father's name <span class="req">*</span></label>
+                            <input type="text" name="father_name" id="id_father_name" class="form-control{% if f.errors %} is-invalid{% endif %}" value="{{ f.value|default:'' }}" maxlength="50" required>
+                            {% if f.errors %}<div class="ui-field-error">{{ f.errors|first }}</div>{% endif %}
+                        </div>
+                        {% endwith %}
+                        <div class="sp-field">
+                            <label for="id_registration_number">Registration number</label>
+                            <input type="text" id="id_registration_number" class="form-control" value="{{ student.Registration_Number|default:'' }}" readonly tabindex="-1">
+                            <div class="sp-help"><i class="fas fa-lock"></i> Managed by the University Admin.</div>
+                        </div>
+                        {% with f=form.email %}
+                        <div class="sp-field">
+                            <label for="id_email">Email address <span class="req">*</span></label>
+                            <input type="email" name="email" id="id_email" class="form-control{% if f.errors %} is-invalid{% endif %}" value="{{ f.value|default:'' }}" maxlength="254" required autocomplete="email" inputmode="email" spellcheck="false">
+                            {% if f.errors %}<div class="ui-field-error">{{ f.errors|first }}</div>{% endif %}
+                            <div class="sp-hint" id="spEmailHint" hidden></div>
+                        </div>
+                        {% endwith %}
+                        {% with f=form.contact_info %}
+                        <div class="sp-field">
+                            <label for="id_contact_info">Contact number <span class="req">*</span></label>
+                            <input type="tel" name="contact_info" id="id_contact_info" class="form-control{% if f.errors %} is-invalid{% endif %}" value="{{ f.value|default:'' }}" maxlength="20" required autocomplete="tel" inputmode="tel"
+                                   pattern="^\s*(?:\+92|0092|0)3\d{2}[\-]?\d{7}\s*$" title="Enter a valid Pakistani mobile number, e.g. 0300-1234567 or +923001234567." placeholder="0300-1234567">
+                            {% if f.errors %}<div class="ui-field-error">{{ f.errors|first }}</div>{% endif %}
+                            <div class="sp-help">Format: 03XX-XXXXXXX or +923XXXXXXXXX</div>
+                        </div>
+                        {% endwith %}
+                        {% with f=form.department %}
+                        <div class="sp-field is-wide">
+                            <label for="id_department">Department <span class="req">*</span></label>
+                            <input type="text" name="department" id="id_department" class="form-control{% if f.errors %} is-invalid{% endif %}" value="{{ f.value|default:'' }}" maxlength="100" required placeholder="e.g. Computer Science">
+                            {% if f.errors %}<div class="ui-field-error">{{ f.errors|first }}</div>{% endif %}
+                        </div>
+                        {% endwith %}
+                        {% with f=form.address %}
+                        <div class="sp-field is-wide">
+                            <label for="id_address">Address <span class="req">*</span></label>
+                            <textarea name="address" id="id_address" class="form-control{% if f.errors %} is-invalid{% endif %}" rows="3" maxlength="500" minlength="5" required autocomplete="street-address">{{ f.value|default:'' }}</textarea>
+                            {% if f.errors %}<div class="ui-field-error">{{ f.errors|first }}</div>{% endif %}
+                        </div>
+                        {% endwith %}
+                        <div class="sp-field is-wide">
+                            <label for="id_profile_picture">Profile photo</label>
+                            <div class="sp-photo-row">
+                                <label for="id_profile_picture" class="sp-btn sp-btn-neutral" style="margin:0"><i class="fas fa-upload"></i> Choose photo</label>
+                                <span class="sp-photo-name" id="spPhotoName">{% if student.profile_picture %}Current photo saved{% else %}No photo yet{% endif %}</span>
+                                {% if student.profile_picture %}
+                                <label class="sp-check"><input type="checkbox" name="remove_picture" id="id_remove_picture"{% if form.remove_picture.value %} checked{% endif %}> Remove current photo</label>
+                                {% endif %}
+                                <input type="file" name="profile_picture" id="id_profile_picture" accept="image/jpeg,image/png,image/webp" data-max-mb="{{ photo_max_mb }}">
+                            </div>
+                            {% if form.profile_picture.errors %}<div class="ui-field-error" id="spPhotoError">{{ form.profile_picture.errors|first }}</div>{% else %}<div class="ui-field-error" id="spPhotoError" hidden></div>{% endif %}
+                            <div class="sp-help">JPG, PNG or WEBP, up to {{ photo_max_mb }} MB. A square photo looks best.</div>
+                        </div>
+                    </div>
+                    <div class="sp-form-actions">
+                        <button type="button" class="sp-btn sp-btn-neutral" data-sp-cancel data-no-semantic><i class="fas fa-rotate-left fa-undo"></i> Cancel</button>
+                        <button type="submit" class="sp-btn sp-btn-primary" data-no-semantic><i class="fas fa-check"></i> Save changes</button>
+                    </div>
+                </div>
+            </section>
+
+            {# ---------- Fees summary (read-only) ---------- #}
+            <section class="sp-card">
+                <div class="sp-card-head">
+                    <span class="sp-card-icon"><i class="fas fa-wallet"></i></span>
+                    <div>
+                        <h2 class="sp-card-title">Fees Overview</h2>
+                        <p class="sp-card-sub">Hostel fee and this month's mess bill.</p>
+                    </div>
+                    <span class="sp-pill {% if student.fee_status == 'FULLY_PAID' %}is-ok{% elif student.fee_status == 'NOT_PAID' %}is-bad{% else %}is-warn{% endif %}" style="margin-left:auto" data-no-semantic>{{ fee_status_display }}</span>
+                </div>
+                <div class="sp-card-body">
+                    <div class="sp-stats">
+                        <div class="sp-stat"><span>Total hostel fee</span><strong>Rs {{ student.total_fee|floatformat:0 }}</strong></div>
+                        <div class="sp-stat"><span>Paid</span><strong class="is-ok">Rs {{ student.total_paid_amount|floatformat:0 }}</strong></div>
+                        <div class="sp-stat"><span>Remaining</span><strong class="{% if remaining_fee > 0 %}is-due{% else %}is-ok{% endif %}">Rs {{ remaining_fee|floatformat:0 }}</strong></div>
+                        <div class="sp-stat"><span>Mess bill (month)</span><strong>Rs {{ mess_fee_status.total_cost|floatformat:0 }}</strong></div>
+                        <div class="sp-stat"><span>Mess paid</span><strong class="is-ok">Rs {{ mess_fee_status.total_paid|floatformat:0 }}</strong></div>
+                        <div class="sp-stat"><span>Mess due</span><strong class="{% if mess_fee_status.remaining_due > 0 %}is-due{% else %}is-ok{% endif %}">Rs {{ mess_fee_status.remaining_due|floatformat:0 }}</strong></div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div class="sp-col">
+            {# ---------- Hostel information (read-only) ---------- #}
+            <section class="sp-card">
+                <div class="sp-card-head">
+                    <span class="sp-card-icon"><i class="fas fa-hotel"></i></span>
+                    <div>
+                        <h2 class="sp-card-title">Hostel Information</h2>
+                        <p class="sp-card-sub">Your residence allocation.</p>
+                    </div>
+                    <span class="sp-lock"><i class="fas fa-lock"></i> Admin / Warden</span>
+                </div>
+                <div class="sp-card-body">
+                    {% if room %}
+                    <dl class="sp-list">
+                        <div class="sp-item"><dt>Hostel name</dt><dd>{{ student.Hostel_ID.Hostel_Name|default:"—" }}</dd></div>
+                        <div class="sp-item"><dt>Room number</dt><dd>{{ room.Room_No }}</dd></div>
+                        <div class="sp-item"><dt>Room type</dt><dd>{{ room.Room_Type|default:"—" }}</dd></div>
+                        <div class="sp-item"><dt>Floor</dt><dd>{{ room.Floor_No }}</dd></div>
+                    </dl>
+                    {% if occupancy %}
+                    <div class="sp-occ">
+                        <div class="sp-occ-text" style="margin:0 0 .4rem">
+                            <strong style="color:#1e3a5f">Occupancy</strong>
+                            <span class="sp-pill {% if occupancy.is_full %}is-warn{% else %}is-info{% endif %}" data-no-semantic>{% if occupancy.is_full %}Full{% else %}{{ occupancy.free }} bed{{ occupancy.free|pluralize }} free{% endif %}</span>
+                        </div>
+                        <div class="sp-occ-bar{% if occupancy.is_full %} is-full{% endif %}"><span style="width: {{ occupancy.percent }}%"></span></div>
+                        <div class="sp-occ-text"><span>{{ occupancy.occupied }} of {{ occupancy.capacity }} beds occupied</span><span>{{ occupancy.percent }}%</span></div>
+                    </div>
+                    {% endif %}
+                    {% else %}
+                    <div class="sp-empty"><i class="fas fa-info-circle" style="margin-top:.15rem"></i><span>You have not been assigned a hostel room yet. The University Admin will allocate one for you.</span></div>
+                    {% endif %}
+                </div>
+            </section>
+
+            {# ---------- Account & security ---------- #}
+            <section class="sp-card">
+                <div class="sp-card-head">
+                    <span class="sp-card-icon"><i class="fas fa-shield-alt"></i></span>
+                    <div>
+                        <h2 class="sp-card-title">Account &amp; Security</h2>
+                        <p class="sp-card-sub">How you sign in to UniAdmin.</p>
+                    </div>
+                </div>
+                <div class="sp-card-body">
+                    <dl class="sp-list is-single">
+                        <div class="sp-item"><dt>Username</dt><dd>{{ user.username }}</dd></div>
+                        <div class="sp-item"><dt>Role</dt><dd><span class="sp-pill is-info" data-no-semantic><i class="fas fa-user-graduate"></i> Student</span></dd></div>
+                        <div class="sp-item"><dt>Member since</dt><dd>{{ user.date_joined|date:"d M Y" }}</dd></div>
+                        <div class="sp-item"><dt>Last sign-in</dt><dd>{% if user.last_login %}{{ user.last_login|date:"d M Y, h:i A" }}{% else %}—{% endif %}</dd></div>
+                    </dl>
+                    <div style="margin-top:1.1rem">
+                        <a href="{% url 'password_reset' %}" class="sp-btn sp-btn-neutral" data-no-semantic><i class="fas fa-key"></i> Change password</a>
+                    </div>
+                </div>
+            </section>
         </div>
     </div>
+</form>
+{% endblock %}
 
-    <!-- Hostel Fee Information Section -->
-    <div class="section">
-        <div class="info-section" style="width: 100%;">
-            <h2>Hostel Fee Information</h2>
-            {% for label, value, color in fee_status_info %}
-            <div class="info-item">
-                <span class="info-label">{{ label }}</span>
-                <span class="fee-status status-{{ color }}">{{ value }}</span>
-            </div>
-            {% endfor %}
-        </div>
-    </div>
-
-    <!-- Mess Fee Information Section -->
-    <div class="mess-fee-section">
-        <div class="mess-fee-header">
-            <i class="fas fa-utensils"></i>
-            <h2>Mess Fee Information</h2>
-        </div>
-        
-        <div class="mess-fee-grid">
-            <div class="mess-fee-card">
-                <p>Total Mess Cost</p>
-                <p>Rs {{ mess_fee_status.total_cost|floatformat:2 }}</p>
-            </div>
-            <div class="mess-fee-card">
-                <p>Total Paid</p>
-                <p>Rs {{ mess_fee_status.total_paid|floatformat:2 }}</p>
-            </div>
-            <div class="mess-fee-card">
-                <p>Remaining Due</p>
-                <p class="{% if mess_fee_status.remaining_due > 0 %}remaining-due{% endif %}">
-                    Rs {{ mess_fee_status.remaining_due|floatformat:2 }}
-                </p>
-            </div>
-        </div>
-    </div>
-
-    
-</div>
+{% block extra_js %}
+{% include 'partials/_profile_scripts.html' %}
 {% endblock %}

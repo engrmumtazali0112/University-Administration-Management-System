@@ -127,7 +127,9 @@
     var RULES = {
         cnic: { re: /^\d{5}-\d{7}-\d$/, msg: 'Enter the CNIC as 12345-1234567-1.' },
         phone: { re: /^\+?[0-9][0-9\s-]{8,16}$/, msg: 'Enter a valid phone number, e.g. 0300-1234567.' },
-        email: { re: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, msg: 'Enter a valid email address, e.g. name@example.com.' }
+        /* Strict syntax (matches the server): dot-separated local part, real host labels and a 2+ letter TLD.
+           user@gnmail.com is well-formed and accepted; user@gmail, user@x..com, a b@x.com are rejected. */
+        email: { re: /^[A-Za-z0-9!#$%&'*+\/=?^_`|~-]+(?:\.[A-Za-z0-9!#$%&'*+\/=?^_`|~-]+)*@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,24}$/, msg: 'Enter a valid email address, e.g. name@example.com.' }
     };
     function fieldKey(f) { return ((f.name || '') + ' ' + (f.id || '')).toLowerCase(); }
     function labelFor(f) {

@@ -1,0 +1,116 @@
+{# Shared profile page behaviour: edit toggle, photo preview/validation, email typo hint. #}
+<script>
+(function () {
+    var form = document.getElementById('spForm');
+    if (!form) { return; }
+    var fileInput = document.getElementById(form.dataset.fileInput || 'id_profile_picture');
+    var avatar = document.getElementById('spAvatar');
+    var photoName = document.getElementById('spPhotoName');
+    var photoError = document.getElementById('spPhotoError');
+    var removeBox = document.getElementById(form.dataset.removeInput || 'id_remove_picture');
+    var emailInput = document.getElementById('id_email');
+    var emailHint = document.getElementById('spEmailHint');
+    var originalImg = avatar.querySelector('img');
+    var originalSrc = originalImg ? originalImg.getAttribute('src') : '';
+    var originalPhotoText = photoName ? photoName.textContent : '';
+    var MAX_MB = Number(fileInput.dataset.maxMb || 3);
+    var ALLOWED = ['image/jpeg', 'image/png', 'image/webp'];
+    var previewUrl = null;
+
+    function openEdit() {
+        form.classList.add('sp-editing');
+        var first = document.getElementById('id_first_name');
+        if (first) { first.focus({ preventScroll: true }); }
+        document.getElementById('personal').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    function setAvatar(src) {
+        var img = avatar.querySelector('img');
+        if (!src) { if (img) { img.remove(); } avatar.classList.remove('has-photo'); return; }
+        if (!img) { img = document.createElement('img'); img.alt = ''; avatar.insertBefore(img, avatar.firstChild); }
+        img.src = src;
+        avatar.classList.add('has-photo');
+    }
+    function photoFail(msg) {
+        fileInput.value = '';
+        photoError.textContent = msg;
+        photoError.hidden = false;
+        if (window.uiToast) { window.uiToast('error', msg); }
+    }
+
+    document.querySelectorAll('[data-sp-open]').forEach(function (b) { b.addEventListener('click', openEdit); });
+    document.querySelectorAll('[data-sp-cancel]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            form.reset();
+            form.querySelectorAll('.is-invalid').forEach(function (el) { el.classList.remove('is-invalid'); });
+            form.querySelectorAll('.ui-field-error').forEach(function (el) { el.textContent = ''; el.hidden = true; });
+            if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
+            setAvatar(originalSrc);
+            if (photoName) { photoName.textContent = originalPhotoText; }
+            if (emailHint) { emailHint.hidden = true; }
+            form.classList.remove('sp-editing');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+    });
+    avatar.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+    });
+
+    /* Photo: validate type and size in the browser, then preview it in the banner. */
+    fileInput.addEventListener('change', function () {
+        var f = fileInput.files && fileInput.files[0];
+        photoError.textContent = ''; photoError.hidden = true;
+        if (!f) { setAvatar(originalSrc); photoName.textContent = originalPhotoText; return; }
+        if (ALLOWED.indexOf(f.type) === -1) { return photoFail('Only JPG, PNG or WEBP photos are allowed.'); }
+        if (f.size > MAX_MB * 1024 * 1024) { return photoFail('The photo is too large. The maximum size is ' + MAX_MB + ' MB.'); }
+        if (previewUrl) { URL.revokeObjectURL(previewUrl); }
+        previewUrl = URL.createObjectURL(f);
+        setAvatar(previewUrl);
+        photoName.textContent = f.name + ' (' + (f.size / 1024 / 1024).toFixed(2) + ' MB) - press Save changes';
+        if (removeBox) { removeBox.checked = false; }
+        if (!form.classList.contains('sp-editing')) { openEdit(); }
+    });
+    if (removeBox) {
+        removeBox.addEventListener('change', function () {
+            if (removeBox.checked) { fileInput.value = ''; setAvatar(''); }
+            else { setAvatar(originalSrc); }
+        });
+    }
+
+    /* Optional hint for common domain typos (user@gnmail.com). It never blocks saving. */
+    var TYPOS = {
+        'gnmail.com': 'gmail.com', 'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gamil.com': 'gmail.com',
+        'gmaill.com': 'gmail.com', 'gmail.co': 'gmail.com', 'gmail.con': 'gmail.com', 'gmal.com': 'gmail.com',
+        'hotmial.com': 'hotmail.com', 'hotmai.com': 'hotmail.com', 'hotmail.co': 'hotmail.com',
+        'yaho.com': 'yahoo.com', 'yahooo.com': 'yahoo.com', 'yahoo.co': 'yahoo.com',
+        'outlok.com': 'outlook.com', 'outllok.com': 'outlook.com', 'outlook.co': 'outlook.com'
+    };
+    function checkTypo() {
+        if (!emailHint) { return; }
+        var v = (emailInput.value || '').trim();
+        var at = v.lastIndexOf('@');
+        var fix = at > 0 ? TYPOS[v.slice(at + 1).toLowerCase()] : null;
+        if (!fix) { emailHint.hidden = true; return; }
+        var suggestion = v.slice(0, at + 1) + fix;
+        emailHint.innerHTML = '';
+        emailHint.appendChild(document.createTextNode('Did you mean '));
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = suggestion;
+        btn.setAttribute('data-no-semantic', '');
+        btn.addEventListener('click', function () {
+            emailInput.value = suggestion;
+            emailHint.hidden = true;
+            emailInput.dispatchEvent(new Event('input', { bubbles: true }));
+            emailInput.focus();
+        });
+        emailHint.appendChild(btn);
+        emailHint.appendChild(document.createTextNode('? You can still save the address as typed.'));
+        emailHint.hidden = false;
+    }
+    if (emailInput) {
+        emailInput.addEventListener('input', checkTypo);
+        emailInput.addEventListener('blur', checkTypo);
+        if (form.classList.contains('sp-editing')) { checkTypo(); }
+    }
+})();
+</script>
