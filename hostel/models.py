@@ -586,6 +586,12 @@ class Profile(models.Model):
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, blank=True, default='', db_index=True)
     # Residences a Warden looks after. Empty for other roles.
     assigned_hostels = models.ManyToManyField('Hostel', blank=True, related_name='wardens')
+    # Self-service profile for staff (Warden, University Admin, Platform Owner).
+    # Students keep using Student.profile_picture / Student.Address.
+    photo = models.ImageField(upload_to='profile_photos/', null=True, blank=True)
+    address = models.TextField(max_length=500, blank=True, default='')
+    bio = models.TextField(max_length=500, blank=True, default='')
+    department = models.CharField(max_length=100, blank=True, default='')
 
     def __str__(self):
         return self.user.username

@@ -1,0 +1,16 @@
+{% load ui_tags %}
+{# Pagination footer for ul-* list pages. Needs page_obj; keeps the current filters. #}
+{% if page_obj and page_obj.paginator.num_pages > 1 %}
+<nav class="ul-pager" aria-label="Pagination">
+    <span>Showing <strong>{{ page_obj.start_index }}</strong>-<strong>{{ page_obj.end_index }}</strong> of <strong>{{ page_obj.paginator.count }}</strong></span>
+    <div class="ul-pager-links">
+        {% if page_obj.has_previous %}<a href="?{% url_replace page=page_obj.previous_page_number %}" aria-label="Previous page"><i class="fas fa-chevron-left"></i></a>{% else %}<span class="is-disabled"><i class="fas fa-chevron-left"></i></span>{% endif %}
+        {% for n in page_obj.paginator.page_range %}
+            {% if n == page_obj.number %}<span class="is-current" aria-current="page">{{ n }}</span>
+            {% elif n == 1 or n == page_obj.paginator.num_pages or n >= page_obj.number|add:-2 and n <= page_obj.number|add:2 %}<a href="?{% url_replace page=n %}">{{ n }}</a>
+            {% elif n == page_obj.number|add:-3 or n == page_obj.number|add:3 %}<span class="is-disabled">…</span>{% endif %}
+        {% endfor %}
+        {% if page_obj.has_next %}<a href="?{% url_replace page=page_obj.next_page_number %}" aria-label="Next page"><i class="fas fa-chevron-right"></i></a>{% else %}<span class="is-disabled"><i class="fas fa-chevron-right"></i></span>{% endif %}
+    </div>
+</nav>
+{% endif %}

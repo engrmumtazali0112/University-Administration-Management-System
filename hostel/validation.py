@@ -22,6 +22,54 @@ from django.core.validators import validate_email
 
 CNIC_RE = re.compile(r'^\d{5}-\d{7}-\d$')
 PHONE_RE = re.compile(r'^\+?[0-9][0-9\s-]{8,16}$')
+# Pakistani mobile numbers: 03XXXXXXXXX, 03XX-XXXXXXX, +923XXXXXXXXX or 00923XXXXXXXXX.
+PK_MOBILE_RE = re.compile(r'^(?:\+92|0092|0)3\d{2}-?\d{7}$')
+# Letters (any language), spaces, dots, apostrophes and hyphens: "Muhammad Ali", "O'Neil", "Abdul-Rehman".
+PERSON_NAME_RE = re.compile(r"^[^\W\d_](?:[^\W\d_]|[ .'-])*$")
+# Common misspellings of popular mail domains. Syntax-valid addresses on these domains are
+# still accepted; the profile page only shows a "did you mean ...?" hint.
+EMAIL_DOMAIN_TYPOS = {
+    'gnmail.com': 'gmail.com', 'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gamil.com': 'gmail.com',
+    'gmaill.com': 'gmail.com', 'gmail.co': 'gmail.com', 'gmail.con': 'gmail.com', 'gmal.com': 'gmail.com',
+    'hotmial.com': 'hotmail.com', 'hotmai.com': 'hotmail.com', 'hotmail.co': 'hotmail.com',
+    'yaho.com': 'yahoo.com', 'yahooo.com': 'yahoo.com', 'yahoo.co': 'yahoo.com',
+    'outlok.com': 'outlook.com', 'outllok.com': 'outlook.com', 'outlook.co': 'outlook.com',
+}
+
+
+def is_valid_email(value):
+    """Strict email syntax check (Django's validator plus a few extra rules).
+
+    Only the *format* is checked: a well-formed address on a domain that looks like a
+    typo (user@gnmail.com) is accepted, a malformed one (user@gmail, user@@x.com,
+    user@x..com, user name@x.com) is rejected.
+    """
+    value = (value or '').strip()
+    if not value or len(value) > 254 or value.count('@') != 1:
+        return False
+    try:
+        validate_email(value)
+    except ValidationError:
+        return False
+    local, domain = value.rsplit('@', 1)
+    if local.startswith('.') or local.endswith('.') or '..' in local:
+        return False
+    labels = domain.split('.')
+    if len(labels) < 2 or not re.fullmatch(r'[A-Za-z]{2,24}', labels[-1]):
+        return False
+    return all(label and not label.startswith('-') and not label.endswith('-') for label in labels)
+
+
+def email_domain_suggestion(value):
+    """'gmail.com' for 'x@gnmail.com', otherwise ''."""
+    domain = (value or '').rsplit('@', 1)[-1].lower()
+    return EMAIL_DOMAIN_TYPOS.get(domain, '')
+
+
+def normalize_pk_mobile(value):
+    """Strip spaces; returns the cleaned number, or '' when it is not a Pakistani mobile."""
+    cleaned = re.sub(r'\s+', '', value or '')
+    return cleaned if PK_MOBILE_RE.match(cleaned) else ''
 
 
 class FormValidator:
@@ -103,10 +151,8 @@ class FormValidator:
             if required:
                 self.error(f"{label} is required.")
             return ''
-        try:
-            validate_email(value)
-        except ValidationError:
-            self.error(f"Enter a valid {label.lower()} address.")
+        if not is_valid_email(value):
+            self.error(f"Enter a valid {label.lower()} address, for example name@example.com.")
         return value
 
     def phone(self, name, label='Contact number', required=True):

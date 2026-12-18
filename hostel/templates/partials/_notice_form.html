@@ -1,0 +1,53 @@
+{# Shared Create / Edit Notice form. Context: notice (edit only), form_data (after a failed submit). #}
+<div class="uf-page is-narrow">
+    <nav class="uf-crumbs" aria-label="Breadcrumb">
+        <a href="{% url 'list_of_notices' %}"><i class="fas fa-bullhorn"></i> Notices</a><span>/</span><span>{% if notice %}Edit notice{% else %}Create notice{% endif %}</span>
+    </nav>
+    <form method="post" class="uf-card" id="noticeForm" novalidate data-once
+          action="{% if notice %}{% url 'edit_notice' notice.Notice_ID %}{% else %}{% url 'add_notice' %}{% endif %}">
+        {% csrf_token %}
+        <div class="uf-head">
+            <span class="uf-head-icon"><i class="fas {% if notice %}fa-edit{% else %}fa-bullhorn{% endif %}"></i></span>
+            <div>
+                <h1 class="uf-title">{% if notice %}Edit Notice{% else %}Create Notice{% endif %}</h1>
+                <p class="uf-sub">{% if notice %}Update the notice students see on their board.{% else %}Publish a notice to every student's notice board. Fields marked * are required.{% endif %}</p>
+            </div>
+        </div>
+        <div class="uf-body">
+            <div class="uf-grid">
+                <div class="uf-field is-wide">
+                    <label for="title">Title <span class="req">*</span></label>
+                    <input type="text" class="form-control" id="title" name="title" placeholder="e.g. Water tank cleaning on Sunday" required minlength="3" maxlength="255"
+                           value="{% if form_data %}{{ form_data.title }}{% elif notice %}{{ notice.Title }}{% endif %}">
+                </div>
+                <div class="uf-field is-wide">
+                    <label for="content">Content <span class="req">*</span></label>
+                    <textarea class="form-control" id="content" name="content" rows="7" placeholder="Write the full notice..." required minlength="10">{% if form_data %}{{ form_data.content }}{% elif notice %}{{ notice.Content }}{% endif %}</textarea>
+                    <div class="uf-help">At least 10 characters.</div>
+                </div>
+                <div class="uf-field">
+                    <label for="expiry_date">Expiry date</label>
+                    <input type="date" class="form-control" id="expiry_date" name="expiry_date"
+                           value="{% if form_data %}{{ form_data.expiry_date }}{% elif notice.Expiry_Date %}{{ notice.Expiry_Date|date:'Y-m-d' }}{% endif %}">
+                    <div class="uf-help">Optional. Leave blank if the notice should not expire.</div>
+                </div>
+                {% if notice %}
+                <div class="uf-field">
+                    <span class="uf-label">Visibility</span>
+                    <label class="uf-chip" style="margin-top:.15rem"><input type="checkbox" id="is_active" name="is_active"{% if notice.Is_Active %} checked{% endif %}><i class="fas fa-check"></i> Active (visible to students)</label>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        <div class="uf-actions" data-no-semantic>
+            <a href="{% if notice %}{% url 'view_notice' notice.Notice_ID %}{% else %}{% url 'list_of_notices' %}{% endif %}" class="uf-btn uf-btn-neutral"><i class="fas fa-times"></i> Cancel</a>
+            <button type="submit" class="uf-btn uf-btn-primary"><i class="fas fa-save"></i> {% if notice %}Save changes{% else %}Publish notice{% endif %}</button>
+        </div>
+    </form>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var d = document.getElementById('expiry_date');
+    if (d && !d.value) { d.min = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+});
+</script>

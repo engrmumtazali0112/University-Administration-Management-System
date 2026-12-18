@@ -7,13 +7,10 @@
 <div class="ud">
     <header class="ud-header">
         <div class="ud-header-text ud-hero">
-            <div class="ud-hero-photo">
-                {% if student.profile_picture %}
-                    <img src="{{ student.profile_picture.url }}" alt="Profile picture">
-                {% else %}
-                    <img src="{% static 'default-avatar.png' %}" alt="Default profile picture">
-                {% endif %}
-            </div>
+            <a class="ud-hero-photo{% if user_avatar_url %} has-photo{% endif %}" href="{% url 'std_profile' %}" title="My profile">
+                {% if user_avatar_url %}<img src="{{ user_avatar_url }}" alt="{{ student.F_Name }} {{ student.L_Name }}" onerror="this.parentNode.classList.remove('has-photo');this.remove();">{% endif %}
+                <span class="ud-hero-initial" aria-hidden="true">{{ student.F_Name|default:user.username|first|upper }}</span>
+            </a>
             <div style="min-width:0;">
                 <p class="ud-eyebrow">Student</p>
                 <h1 class="ud-title">Welcome, {{ student.F_Name }} {{ student.L_Name }}</h1>

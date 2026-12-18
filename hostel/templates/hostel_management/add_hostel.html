@@ -3,421 +3,178 @@
 {% block title %}Add Hostel{% endblock %}
 
 {% block content %}
-<div class="container">
-    <div class="form-header">
-        <h2 class="form-title">Add New Hostel</h2>
-        <p class="form-subtitle">Fill in the details to create a new hostel</p>
-    </div>
-
-    <form method="post" action="{% url 'add_hostel' %}">
-        {% csrf_token %}
-        
-        <div class="form-row">
-            <div class="form-group">
-                <label class="form-label" for="hostel_name">Hostel Name</label>
-                <input type="text" id="hostel_name" name="hostel_name" minlength="3" maxlength="255" value="{{ form_data.hostel_name|default:'' }}" class="form-control" 
-                       required placeholder="Enter hostel name">
-            </div>
-            
-            <div class="form-group">
-                <label class="form-label" for="no_of_rooms">Total Rooms</label>
-                <input type="number" id="no_of_rooms" name="no_of_rooms" value="{{ form_data.no_of_rooms|default:'' }}" class="form-control" 
-                       required placeholder="Enter total number of rooms" min="1" readonly>
-            </div>
-        </div>
-
-        <div class="form-row">
-            <div class="form-group">
-                <label class="form-label" for="no_of_students">Total Students Capacity</label>
-                <input type="number" id="no_of_students" name="no_of_students" value="{{ form_data.no_of_students|default:'' }}" class="form-control" 
-                       required placeholder="Enter total student capacity" min="300">
-            </div>
-        </div>
-
-        <div class="form-section">
-            <h3 class="section-title">Room Distribution & Pricing</h3>
-            <div class="rooms-container">
-                <div class="room-type-row">
-                    <div class="form-group">
-                        <label class="form-label" for="one_seater">One Seater Rooms</label>
-                        <input type="number" id="one_seater" name="one_seater" class="form-control room-count" 
-                               required placeholder="Number of rooms" min="0" value="{{ form_data.one_seater|default:'0' }}">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label class="form-label" for="one_seater_price">One Seater Price (Rs)</label>
-                        <input type="number" id="one_seater_price" name="one_seater_price" class="form-control" 
-                               required placeholder="Price per semester" min="0" value="{{ form_data.one_seater_price|default:'12000' }}">
-                    </div>
-                </div>
-                
-                <div class="room-type-row">
-                    <div class="form-group">
-                        <label class="form-label" for="two_seater">Two Seater Rooms</label>
-                        <input type="number" id="two_seater" name="two_seater" class="form-control room-count" 
-                               required placeholder="Number of rooms" min="0" value="{{ form_data.two_seater|default:'0' }}">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label class="form-label" for="two_seater_price">Two Seater Price (Rs)</label>
-                        <input type="number" id="two_seater_price" name="two_seater_price" class="form-control" 
-                               required placeholder="Price per semester" min="0" value="{{ form_data.two_seater_price|default:'10000' }}">
-                    </div>
-                </div>
-                
-                <div class="room-type-row">
-                    <div class="form-group">
-                        <label class="form-label" for="three_seater">Three Seater Rooms</label>
-                        <input type="number" id="three_seater" name="three_seater" class="form-control room-count" 
-                               required placeholder="Number of rooms" min="0" value="{{ form_data.three_seater|default:'0' }}">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label class="form-label" for="three_seater_price">Three Seater Price (Rs)</label>
-                        <input type="number" id="three_seater_price" name="three_seater_price" class="form-control" 
-                               required placeholder="Price per semester" min="0" value="{{ form_data.three_seater_price|default:'9000' }}">
-                    </div>
-                </div>
-                
-                <div class="room-type-row">
-                    <div class="form-group">
-                        <label class="form-label" for="four_seater">Four Seater Rooms</label>
-                        <input type="number" id="four_seater" name="four_seater" class="form-control room-count" 
-                               required placeholder="Number of rooms" min="0" value="{{ form_data.four_seater|default:'0' }}">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label class="form-label" for="four_seater_price">Four Seater Price (Rs)</label>
-                        <input type="number" id="four_seater_price" name="four_seater_price" class="form-control" 
-                               required placeholder="Price per semester" min="0" value="{{ form_data.four_seater_price|default:'8000' }}">
-                    </div>
-                </div>
-                
-                <div class="room-type-row">
-                    <div class="form-group">
-                        <label class="form-label" for="five_seater">Five Seater Rooms</label>
-                        <input type="number" id="five_seater" name="five_seater" class="form-control room-count" 
-                               required placeholder="Number of rooms" min="0" value="{{ form_data.five_seater|default:'0' }}">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label class="form-label" for="five_seater_price">Five Seater Price (Rs)</label>
-                        <input type="number" id="five_seater_price" name="five_seater_price" class="form-control" 
-                               required placeholder="Price per semester" min="0" value="{{ form_data.five_seater_price|default:'7500' }}">
-                    </div>
-                </div>
-                
-                <div class="room-type-row">
-                    <div class="form-group">
-                        <label class="form-label" for="six_seater">Six Seater Rooms</label>
-                        <input type="number" id="six_seater" name="six_seater" class="form-control room-count" 
-                               required placeholder="Number of rooms" min="0" value="{{ form_data.six_seater|default:'0' }}">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label class="form-label" for="six_seater_price">Six Seater Price (Rs)</label>
-                        <input type="number" id="six_seater_price" name="six_seater_price" class="form-control" 
-                               required placeholder="Price per semester" min="0" value="{{ form_data.six_seater_price|default:'7000' }}">
-                    </div>
-                </div>
-                
-                <div class="room-type-row">
-                    <div class="form-group">
-                        <label class="form-label" for="seven_seater">Seven Seater Rooms</label>
-                        <input type="number" id="seven_seater" name="seven_seater" class="form-control room-count" 
-                               required placeholder="Number of rooms" min="0" value="{{ form_data.seven_seater|default:'0' }}">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label class="form-label" for="seven_seater_price">Seven Seater Price (Rs)</label>
-                        <input type="number" id="seven_seater_price" name="seven_seater_price" class="form-control" 
-                               required placeholder="Price per semester" min="0" value="{{ form_data.seven_seater_price|default:'6500' }}">
-                    </div>
-                </div>
-                
-                <div class="room-type-row">
-                    <div class="form-group">
-                        <label class="form-label" for="eight_seater">Eight Seater Rooms</label>
-                        <input type="number" id="eight_seater" name="eight_seater" class="form-control room-count" 
-                               required placeholder="Number of rooms" min="0" value="{{ form_data.eight_seater|default:'0' }}">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label class="form-label" for="eight_seater_price">Eight Seater Price (Rs)</label>
-                        <input type="number" id="eight_seater_price" name="eight_seater_price" class="form-control" 
-                               required placeholder="Price per semester" min="0" value="{{ form_data.eight_seater_price|default:'6000' }}">
-                    </div>
-                </div>
-                
-                <div class="room-type-row">
-                    <div class="form-group">
-                        <label class="form-label" for="nine_seater">Nine Seater Rooms</label>
-                        <input type="number" id="nine_seater" name="nine_seater" class="form-control room-count" 
-                               required placeholder="Number of rooms" min="0" value="{{ form_data.nine_seater|default:'0' }}">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label class="form-label" for="nine_seater_price">Nine Seater Price (Rs)</label>
-                        <input type="number" id="nine_seater_price" name="nine_seater_price" class="form-control" 
-                               required placeholder="Price per semester" min="0" value="{{ form_data.nine_seater_price|default:'5500' }}">
-                    </div>
-                </div>
-                
-                <div class="room-type-row">
-                    <div class="form-group">
-                        <label class="form-label" for="ten_seater">Ten Seater Rooms</label>
-                        <input type="number" id="ten_seater" name="ten_seater" class="form-control room-count" 
-                               required placeholder="Number of rooms" min="0" value="{{ form_data.ten_seater|default:'0' }}">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label class="form-label" for="ten_seater_price">Ten Seater Price (Rs)</label>
-                        <input type="number" id="ten_seater_price" name="ten_seater_price" class="form-control" 
-                               required placeholder="Price per semester" min="0" value="{{ form_data.ten_seater_price|default:'5000' }}">
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="form-summary">
-            <div class="summary-item">
-                <span class="summary-label">Total Rooms:</span>
-                <span id="total-rooms-count" class="summary-value">0</span>
-            </div>
-            <div class="summary-item">
-                <span class="summary-label">Required Minimum Students:</span>
-                <span id="min-students-required" class="summary-value">300</span>
-            </div>
-        </div>
-
-        <button type="submit" class="form-button btn-primary">
-            <i class="fas fa-plus-circle mr-2"></i>
-            Create Hostel
-        </button>
-    </form>
-</div>
-
 <style>
-    /* Inter font import */
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-
-    /* Global styles */
-    .container {
-        font-family: 'Inter', sans-serif;
-        max-width: 800px;
-        margin: 0 auto;
-        padding: 2rem;
-        background-color: #ffffff;
-        border-radius: 12px;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
-    }
-
-    /* Form header */
-    .form-header {
-        text-align: center;
-        margin-bottom: 2.5rem;
-    }
-
-    .form-title {
-        font-weight: 700;
-        font-size: 2rem;
-        color: #1a202c;
-        margin-bottom: 0.5rem;
-    }
-
-    .form-subtitle {
-        font-weight: 400;
-        font-size: 1rem;
-        color: #64748b;
-    }
-
-    /* Form layout */
-    .form-row {
-        display: flex;
-        gap: 1.5rem;
-        margin-bottom: 1.5rem;
-    }
-
-    .form-group {
-        flex: 1;
-        margin-bottom: 1.5rem;
-    }
-
-    /* Form section */
-    .form-section {
-        background-color: #f8fafc;
-        border-radius: 10px;
-        padding: 1.5rem;
-        margin-bottom: 2rem;
-        border: 1px solid #e2e8f0;
-    }
-
-    .section-title {
-        font-size: 1.25rem;
-        font-weight: 600;
-        color: #334155;
-        margin-bottom: 1.5rem;
-        border-bottom: 2px solid #e2e8f0;
-        padding-bottom: 0.75rem;
-    }
-
-    .rooms-container {
-        display: flex;
-        flex-direction: column;
-        gap: 1rem;
-    }
-
-    .room-type-row {
-        display: flex;
-        gap: 1.5rem;
-    }
-
-    /* Form elements */
-    .form-label {
-        display: block;
-        font-weight: 500;
-        font-size: 0.9rem;
-        color: #4a5568;
-        margin-bottom: 0.5rem;
-    }
-
-    .form-control {
-        width: 100%;
-        padding: 0.75rem 1rem;
-        font-family: 'Inter', sans-serif;
-        font-size: 0.95rem;
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
-        background-color: #ffffff;
-        transition: all 0.2s ease;
-    }
-
-    .form-control:focus {
-        outline: none;
-        border-color: #3b82f6;
-        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
-        background-color: #ffffff;
-    }
-
-    .form-control::placeholder {
-        color: #a0aec0;
-    }
-
-    /* Summary section */
-    .form-summary {
-        background-color: #ebf5ff;
-        border-radius: 8px;
-        padding: 1rem 1.5rem;
-        margin-bottom: 2rem;
-        border-left: 4px solid #3b82f6;
-    }
-
-    .summary-item {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 0.5rem 0;
-    }
-
-    .summary-label {
-        font-weight: 500;
-        color: #4a5568;
-    }
-
-    .summary-value {
-        font-weight: 600;
-        color: #3b82f6;
-    }
-
-    /* Button */
-    .form-button {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 100%;
-        padding: 0.85rem 1.5rem;
-        font-family: 'Inter', sans-serif;
-        font-size: 1rem;
-        font-weight: 600;
-        border: none;
-        border-radius: 8px;
-        cursor: pointer;
-        transition: all 0.2s ease;
-    }
-
-    .btn-primary {
-        background-color: #3b82f6;
-        color: white;
-    }
-
-    .btn-primary:hover {
-        background-color: #2563eb;
-        transform: translateY(-1px);
-    }
-
-    .mr-2 {
-        margin-right: 0.5rem;
-    }
-
-    /* Responsive adjustments */
-    @media (max-width: 768px) {
-        .form-row, .room-type-row {
-            flex-direction: column;
-            gap: 0;
-        }
+    .content .ah-table { border: 1px solid var(--ui-line); border-radius: 12px; overflow: hidden; }
+    .content .ah-row { display: grid; grid-template-columns: 1.1fr 1fr 1.2fr .7fr; gap: .75rem; align-items: center; padding: .6rem .9rem; border-top: 1px solid var(--ui-line); }
+    .content .ah-row:first-child { border-top: 0; }
+    .content .ah-row.is-head { background: #f8fbff; font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ui-muted); }
+    .content .ah-row input { margin: 0; }
+    .content .ah-type { display: flex; align-items: center; gap: .6rem; font-weight: 600; color: var(--ui-ink); }
+    .content .ah-badge { width: 28px; height: 28px; border-radius: 8px; display: inline-grid; place-items: center; background: var(--ui-blue-soft); color: var(--ui-blue); font-size: .8rem; font-weight: 800; }
+    .content .ah-beds { text-align: right; color: var(--ui-muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
+    .content .ah-mlabel { display: none; }
+    @media (max-width: 640px) {
+        .content .ah-row { grid-template-columns: 1fr 1fr; }
+        .content .ah-row.is-head { display: none; }
+        .content .ah-type, .content .ah-beds { grid-column: 1 / -1; }
+        .content .ah-beds { text-align: left; }
+        .content .ah-mlabel { display: block; font-size: .74rem; color: var(--ui-muted); margin-bottom: .2rem; }
     }
 </style>
 
+<div class="uf-page">
+    <form method="post" action="{% url 'add_hostel' %}" class="uf-card" id="add-hostel-form" novalidate>
+        {% csrf_token %}
+        <div class="uf-head">
+            <span class="uf-head-icon"><i class="fas fa-building"></i></span>
+            <div>
+                <h1 class="uf-title">Add New Hostel</h1>
+                <p class="uf-sub">Name the hostel, set its capacity and choose how many rooms of each type it has.</p>
+            </div>
+        </div>
+        <div class="uf-body">
+            <div class="uf-section">
+                <h2 class="uf-section-title">Hostel details</h2>
+                <div class="uf-grid is-3">
+                    <div class="uf-field">
+                        <label for="hostel_name">Hostel name <span class="text-danger">*</span></label>
+                        <input type="text" id="hostel_name" name="hostel_name" minlength="3" maxlength="255" value="{{ form_data.hostel_name|default:'' }}" class="form-control" required placeholder="e.g. Iqbal Hall">
+                    </div>
+                    <div class="uf-field">
+                        <label for="no_of_students">Student capacity <span class="text-danger">*</span></label>
+                        <input type="number" id="no_of_students" name="no_of_students" value="{{ form_data.no_of_students|default:'' }}" class="form-control" required min="300" placeholder="At least 300">
+                        <p class="uf-help">Minimum 300 students.</p>
+                    </div>
+                    <div class="uf-field">
+                        <label for="no_of_rooms">Total rooms</label>
+                        <input type="number" id="no_of_rooms" name="no_of_rooms" value="{{ form_data.no_of_rooms|default:'0' }}" class="form-control uf-readonly" readonly min="1">
+                        <p class="uf-help">Calculated from the room mix below.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="uf-section">
+                <h2 class="uf-section-title">Room distribution &amp; pricing</h2>
+                <div class="ah-table">
+                    <div class="ah-row is-head"><div>Room type</div><div>Rooms</div><div>Price / semester (Rs)</div><div style="text-align:right">Beds</div></div>
+                    <div class="ah-row">
+                        <div class="ah-type"><span class="ah-badge">1</span>One seater</div>
+                        <div><label class="ah-mlabel" for="one_seater">Rooms</label><input type="number" id="one_seater" name="one_seater" class="form-control room-count" data-beds="1" required min="0" value="{{ form_data.one_seater|default:'0' }}"></div>
+                        <div><label class="ah-mlabel" for="one_seater_price">Price / semester (Rs)</label><input type="number" id="one_seater_price" name="one_seater_price" class="form-control" required min="0" value="{{ form_data.one_seater_price|default:'12000' }}"></div>
+                        <div class="ah-beds" data-beds-for="one_seater">0 beds</div>
+                    </div>
+                    <div class="ah-row">
+                        <div class="ah-type"><span class="ah-badge">2</span>Two seater</div>
+                        <div><label class="ah-mlabel" for="two_seater">Rooms</label><input type="number" id="two_seater" name="two_seater" class="form-control room-count" data-beds="2" required min="0" value="{{ form_data.two_seater|default:'0' }}"></div>
+                        <div><label class="ah-mlabel" for="two_seater_price">Price / semester (Rs)</label><input type="number" id="two_seater_price" name="two_seater_price" class="form-control" required min="0" value="{{ form_data.two_seater_price|default:'10000' }}"></div>
+                        <div class="ah-beds" data-beds-for="two_seater">0 beds</div>
+                    </div>
+                    <div class="ah-row">
+                        <div class="ah-type"><span class="ah-badge">3</span>Three seater</div>
+                        <div><label class="ah-mlabel" for="three_seater">Rooms</label><input type="number" id="three_seater" name="three_seater" class="form-control room-count" data-beds="3" required min="0" value="{{ form_data.three_seater|default:'0' }}"></div>
+                        <div><label class="ah-mlabel" for="three_seater_price">Price / semester (Rs)</label><input type="number" id="three_seater_price" name="three_seater_price" class="form-control" required min="0" value="{{ form_data.three_seater_price|default:'9000' }}"></div>
+                        <div class="ah-beds" data-beds-for="three_seater">0 beds</div>
+                    </div>
+                    <div class="ah-row">
+                        <div class="ah-type"><span class="ah-badge">4</span>Four seater</div>
+                        <div><label class="ah-mlabel" for="four_seater">Rooms</label><input type="number" id="four_seater" name="four_seater" class="form-control room-count" data-beds="4" required min="0" value="{{ form_data.four_seater|default:'0' }}"></div>
+                        <div><label class="ah-mlabel" for="four_seater_price">Price / semester (Rs)</label><input type="number" id="four_seater_price" name="four_seater_price" class="form-control" required min="0" value="{{ form_data.four_seater_price|default:'8000' }}"></div>
+                        <div class="ah-beds" data-beds-for="four_seater">0 beds</div>
+                    </div>
+                    <div class="ah-row">
+                        <div class="ah-type"><span class="ah-badge">5</span>Five seater</div>
+                        <div><label class="ah-mlabel" for="five_seater">Rooms</label><input type="number" id="five_seater" name="five_seater" class="form-control room-count" data-beds="5" required min="0" value="{{ form_data.five_seater|default:'0' }}"></div>
+                        <div><label class="ah-mlabel" for="five_seater_price">Price / semester (Rs)</label><input type="number" id="five_seater_price" name="five_seater_price" class="form-control" required min="0" value="{{ form_data.five_seater_price|default:'7500' }}"></div>
+                        <div class="ah-beds" data-beds-for="five_seater">0 beds</div>
+                    </div>
+                    <div class="ah-row">
+                        <div class="ah-type"><span class="ah-badge">6</span>Six seater</div>
+                        <div><label class="ah-mlabel" for="six_seater">Rooms</label><input type="number" id="six_seater" name="six_seater" class="form-control room-count" data-beds="6" required min="0" value="{{ form_data.six_seater|default:'0' }}"></div>
+                        <div><label class="ah-mlabel" for="six_seater_price">Price / semester (Rs)</label><input type="number" id="six_seater_price" name="six_seater_price" class="form-control" required min="0" value="{{ form_data.six_seater_price|default:'7000' }}"></div>
+                        <div class="ah-beds" data-beds-for="six_seater">0 beds</div>
+                    </div>
+                    <div class="ah-row">
+                        <div class="ah-type"><span class="ah-badge">7</span>Seven seater</div>
+                        <div><label class="ah-mlabel" for="seven_seater">Rooms</label><input type="number" id="seven_seater" name="seven_seater" class="form-control room-count" data-beds="7" required min="0" value="{{ form_data.seven_seater|default:'0' }}"></div>
+                        <div><label class="ah-mlabel" for="seven_seater_price">Price / semester (Rs)</label><input type="number" id="seven_seater_price" name="seven_seater_price" class="form-control" required min="0" value="{{ form_data.seven_seater_price|default:'6500' }}"></div>
+                        <div class="ah-beds" data-beds-for="seven_seater">0 beds</div>
+                    </div>
+                    <div class="ah-row">
+                        <div class="ah-type"><span class="ah-badge">8</span>Eight seater</div>
+                        <div><label class="ah-mlabel" for="eight_seater">Rooms</label><input type="number" id="eight_seater" name="eight_seater" class="form-control room-count" data-beds="8" required min="0" value="{{ form_data.eight_seater|default:'0' }}"></div>
+                        <div><label class="ah-mlabel" for="eight_seater_price">Price / semester (Rs)</label><input type="number" id="eight_seater_price" name="eight_seater_price" class="form-control" required min="0" value="{{ form_data.eight_seater_price|default:'6000' }}"></div>
+                        <div class="ah-beds" data-beds-for="eight_seater">0 beds</div>
+                    </div>
+                    <div class="ah-row">
+                        <div class="ah-type"><span class="ah-badge">9</span>Nine seater</div>
+                        <div><label class="ah-mlabel" for="nine_seater">Rooms</label><input type="number" id="nine_seater" name="nine_seater" class="form-control room-count" data-beds="9" required min="0" value="{{ form_data.nine_seater|default:'0' }}"></div>
+                        <div><label class="ah-mlabel" for="nine_seater_price">Price / semester (Rs)</label><input type="number" id="nine_seater_price" name="nine_seater_price" class="form-control" required min="0" value="{{ form_data.nine_seater_price|default:'5500' }}"></div>
+                        <div class="ah-beds" data-beds-for="nine_seater">0 beds</div>
+                    </div>
+                    <div class="ah-row">
+                        <div class="ah-type"><span class="ah-badge">10</span>Ten seater</div>
+                        <div><label class="ah-mlabel" for="ten_seater">Rooms</label><input type="number" id="ten_seater" name="ten_seater" class="form-control room-count" data-beds="10" required min="0" value="{{ form_data.ten_seater|default:'0' }}"></div>
+                        <div><label class="ah-mlabel" for="ten_seater_price">Price / semester (Rs)</label><input type="number" id="ten_seater_price" name="ten_seater_price" class="form-control" required min="0" value="{{ form_data.ten_seater_price|default:'5000' }}"></div>
+                        <div class="ah-beds" data-beds-for="ten_seater">0 beds</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="uf-summary">
+                <div><span>Total rooms</span><strong id="total-rooms-count">0</strong></div>
+                <div><span>Total beds</span><strong id="total-beds-count">0</strong></div>
+                <div><span>Minimum capacity</span><strong>300</strong></div>
+            </div>
+            <p class="uf-error" id="add-hostel-error" hidden></p>
+        </div>
+        <div class="uf-actions">
+            <a href="{% url 'list_hostels' %}" class="uf-btn uf-btn-neutral" data-no-semantic>Cancel</a>
+            <button type="submit" class="uf-btn uf-btn-primary"><i class="fas fa-plus-circle"></i> Create Hostel</button>
+        </div>
+    </form>
+</div>
+
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    const form = document.querySelector('form');
-    const roomInputs = document.querySelectorAll('.room-count');
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('add-hostel-form');
+    const roomInputs = form.querySelectorAll('.room-count');
     const totalRoomsInput = document.getElementById('no_of_rooms');
-    const totalRoomsDisplay = document.getElementById('total-rooms-count');
-    
-    // Function to calculate total rooms
-    function calculateTotalRooms() {
-        let total = 0;
-        roomInputs.forEach(input => {
-            total += parseInt(input.value) || 0;
+    const errorBox = document.getElementById('add-hostel-error');
+
+    function recalc() {
+        let rooms = 0, beds = 0;
+        roomInputs.forEach(function (input) {
+            const n = Math.max(0, parseInt(input.value, 10) || 0);
+            const b = n * parseInt(input.dataset.beds, 10);
+            rooms += n; beds += b;
+            const cell = form.querySelector('[data-beds-for="' + input.id + '"]');
+            if (cell) cell.textContent = b + ' beds';
         });
-        
-        totalRoomsInput.value = total;
-        totalRoomsDisplay.textContent = total;
-        
-        // Return true if total is greater than 0
-        return total > 0;
+        totalRoomsInput.value = rooms;
+        document.getElementById('total-rooms-count').textContent = rooms;
+        document.getElementById('total-beds-count').textContent = beds;
+        return rooms;
     }
-    
-    // Add listeners to all room count inputs
-    roomInputs.forEach(input => {
-        input.addEventListener('input', function() {
-            if (this.value === '' || parseInt(this.value) < 0) {
-                this.value = 0;
-            }
-            calculateTotalRooms();
+    function showError(msg) { errorBox.textContent = msg; errorBox.hidden = !msg; }
+
+    roomInputs.forEach(function (input) {
+        input.addEventListener('input', function () {
+            if (this.value !== '' && parseInt(this.value, 10) < 0) this.value = 0;
+            recalc(); showError('');
         });
     });
-    
-    // Form validation
-    form.addEventListener('submit', function(e) {
-        // Validate total rooms
-        if (!calculateTotalRooms()) {
-            e.preventDefault();
-            alert('You must add at least one room to create a hostel.');
-            return;
-        }
-        
-        // Validate minimum students
-        const noOfStudents = parseInt(document.getElementById('no_of_students').value) || 0;
-        if (noOfStudents < 300) {
-            e.preventDefault();
-            alert('The hostel must have capacity for at least 300 students.');
-        }
+
+    form.addEventListener('submit', function (e) {
+        const name = document.getElementById('hostel_name').value.trim();
+        const students = parseInt(document.getElementById('no_of_students').value, 10) || 0;
+        let msg = '';
+        if (name.length < 3) msg = 'Hostel name must be at least 3 characters.';
+        else if (students < 300) msg = 'The hostel must have capacity for at least 300 students.';
+        else if (!recalc()) msg = 'Add at least one room to create a hostel.';
+        if (msg) { e.preventDefault(); showError(msg); errorBox.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     });
-    
-    // Initial calculation
-    calculateTotalRooms();
+
+    recalc();
 });
 </script>
 {% endblock %}

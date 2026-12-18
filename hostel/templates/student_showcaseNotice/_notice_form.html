@@ -1,65 +1,68 @@
 {# Shared create / edit form for disciplinary notices. Needs: form, submit_label, (notice) #}
-<div class="ud">
-    <header class="ud-header">
-        <div class="ud-header-text">
-            <p class="ud-eyebrow">Disciplinary</p>
-            <h1 class="ud-title">{{ page_title }}</h1>
-            <p class="ud-subtitle">Send a notice or fine to one or more students. They are emailed and see it on their dashboard.</p>
+<div class="uf-page">
+    <nav class="uf-crumbs" aria-label="Breadcrumb">
+        <a href="{% url 'admin_showcase_notices' %}"><i class="fas fa-gavel"></i> Disciplinary notices</a><span>/</span><span>{{ page_title }}</span>
+    </nav>
+    <form method="post" class="uf-card" novalidate data-once>
+        {% csrf_token %}
+        <div class="uf-head">
+            <span class="uf-head-icon is-red"><i class="fas fa-gavel"></i></span>
+            <div>
+                <h1 class="uf-title">{{ page_title }}</h1>
+                <p class="uf-sub">Send a notice or fine to one or more students. They are emailed and see it on their dashboard.</p>
+            </div>
         </div>
-        <div class="ud-actions">
-            <a href="{% url 'admin_showcase_notices' %}" class="ud-btn"><i class="fas fa-arrow-left"></i> Back to notices</a>
-        </div>
-    </header>
-
-    <section class="ud-card">
-        <div class="ud-card-body">
+        <div class="uf-body">
             {% if form.non_field_errors %}
-            <div class="alert alert-danger ui-form-summary">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>
+            <div class="uf-note is-warn" style="margin-bottom:1rem">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>
             {% endif %}
-            <form method="post" class="ud-form" novalidate data-once>
-                {% csrf_token %}
-                <div class="ud-form-grid">
-                    <div class="ud-field ud-span-2">
-                        <label class="ud-label" for="{{ form.title.id_for_label }}">Title</label>
+            <section class="uf-section">
+                <h2 class="uf-section-title"><i class="fas fa-file-alt"></i> Notice</h2>
+                <div class="uf-grid">
+                    <div class="uf-field is-wide">
+                        <label for="{{ form.title.id_for_label }}">Title</label>
                         {{ form.title }}
-                        <p class="ud-help">Optional. Leave blank to use the notice type and date.</p>
-                        {% for e in form.title.errors %}<div class="ui-field-error">{{ e }}</div>{% endfor %}
+                        <div class="uf-help">Optional. Leave blank to use the notice type and date.</div>
+                        {% for e in form.title.errors %}<div class="uf-error">{{ e }}</div>{% endfor %}
                     </div>
-                    <div class="ud-field">
-                        <label class="ud-label" for="{{ form.notice_type.id_for_label }}">Notice type <span class="ud-req">*</span></label>
+                    <div class="uf-field">
+                        <label for="{{ form.notice_type.id_for_label }}">Notice type <span class="req">*</span></label>
                         {{ form.notice_type }}
-                        {% for e in form.notice_type.errors %}<div class="ui-field-error">{{ e }}</div>{% endfor %}
+                        {% for e in form.notice_type.errors %}<div class="uf-error">{{ e }}</div>{% endfor %}
                     </div>
-                    <div class="ud-field">
-                        <label class="ud-label" for="{{ form.fine_amount.id_for_label }}">Fine amount (Rs)</label>
-                        {{ form.fine_amount }}
-                        <p class="ud-help">Required for the Fine type. Must be 0 or more.</p>
-                        {% for e in form.fine_amount.errors %}<div class="ui-field-error">{{ e }}</div>{% endfor %}
-                    </div>
-                    <div class="ud-field ud-span-2">
-                        <label class="ud-label" for="{{ form.description.id_for_label }}">Description <span class="ud-req">*</span></label>
-                        {{ form.description }}
-                        {% for e in form.description.errors %}<div class="ui-field-error">{{ e }}</div>{% endfor %}
-                    </div>
-                    <div class="ud-field">
-                        <label class="ud-label" for="{{ form.due_date.id_for_label }}">Due date</label>
+                    <div class="uf-field">
+                        <label for="{{ form.due_date.id_for_label }}">Due date</label>
                         {{ form.due_date }}
-                        {% for e in form.due_date.errors %}<div class="ui-field-error">{{ e }}</div>{% endfor %}
+                        {% for e in form.due_date.errors %}<div class="uf-error">{{ e }}</div>{% endfor %}
                     </div>
-                    <div class="ud-field ud-span-2">
-                        <label class="ud-label" for="{{ form.students.id_for_label }}">Students <span class="ud-req">*</span></label>
-                        {{ form.students }}
-                        <p class="ud-help">Type at least 2 letters of a name or registration number.</p>
-                        {% for e in form.students.errors %}<div class="ui-field-error">{{ e }}</div>{% endfor %}
+                    <div class="uf-field">
+                        <label for="{{ form.fine_amount.id_for_label }}">Fine amount (Rs)</label>
+                        {{ form.fine_amount }}
+                        <div class="uf-help">Required for the Fine type. Must be 0 or more.</div>
+                        {% for e in form.fine_amount.errors %}<div class="uf-error">{{ e }}</div>{% endfor %}
+                    </div>
+                    <div class="uf-field is-wide">
+                        <label for="{{ form.description.id_for_label }}">Description <span class="req">*</span></label>
+                        {{ form.description }}
+                        {% for e in form.description.errors %}<div class="uf-error">{{ e }}</div>{% endfor %}
                     </div>
                 </div>
-                <div class="ud-form-actions">
-                    <a href="{% url 'admin_showcase_notices' %}" class="ud-btn">Cancel</a>
-                    <button type="submit" class="ud-btn ud-btn-primary"><i class="fas fa-paper-plane"></i> {{ submit_label }}</button>
+            </section>
+            <section class="uf-section">
+                <h2 class="uf-section-title"><i class="fas fa-users"></i> Students</h2>
+                <div class="uf-field">
+                    <label for="{{ form.students.id_for_label }}">Students <span class="req">*</span></label>
+                    {{ form.students }}
+                    <div class="uf-help">Type at least 2 letters of a name or registration number.</div>
+                    {% for e in form.students.errors %}<div class="uf-error">{{ e }}</div>{% endfor %}
                 </div>
-            </form>
+            </section>
         </div>
-    </section>
+        <div class="uf-actions" data-no-semantic>
+            <a href="{% url 'admin_showcase_notices' %}" class="uf-btn uf-btn-neutral"><i class="fas fa-times"></i> Cancel</a>
+            <button type="submit" class="uf-btn uf-btn-primary"><i class="fas fa-paper-plane"></i> {{ submit_label }}</button>
+        </div>
+    </form>
 </div>
 <script>
 (function () {

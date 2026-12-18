@@ -1,240 +1,150 @@
 {% extends 'base.html' %}
-
-{% block title %}Edit Student{% endblock %}
+{% block title %}Edit Student | UniAdmin{% endblock %}
 
 {% block content %}
-<style>
-    /* Form Container Styles */
-    .form-container {
-        max-width: 800px;
-        width: 100%;
-        background: white;
-        padding: 2rem;
-        border-radius: 1rem;
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-        margin: 2rem auto;
-    }
+<div class="uf-page">
+    <nav class="uf-crumbs" aria-label="Breadcrumb">
+        <a href="{% url 'list_students' %}"><i class="fas fa-users"></i> Students</a><span>/</span><span>Edit {{ student.F_Name }} {{ student.L_Name }}</span>
+    </nav>
 
-    .form-header {
-        margin-bottom: 2rem;
-        text-align: center;
-    }
-
-    .form-title {
-        font-size: 1.875rem;
-        color: #333;
-        font-weight: 700;
-        margin-bottom: 0.5rem;
-    }
-
-    .form-subtitle {
-        color: #6b7280;
-        font-size: 0.975rem;
-    }
-
-    /* Form Group Styles */
-    .form-group {
-        margin-bottom: 1.5rem;
-    }
-
-    .form-label {
-        display: block;
-        font-size: 0.875rem;
-        font-weight: 500;
-        color: #374151;
-        margin-bottom: 0.5rem;
-    }
-
-    .form-control {
-        width: 100%;
-        padding: 0.75rem 1rem;
-        font-size: 0.875rem;
-        line-height: 1.5;
-        color: #1f2937;
-        background-color: #f9fafb;
-        border: 1px solid #e5e7eb;
-        border-radius: 0.5rem;
-        transition: all 0.15s ease;
-    }
-
-    .form-control:focus {
-        background-color: #fff;
-        border-color: #3b82f6;
-        outline: none;
-        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
-    }
-
-    /* Select Styles */
-    select.form-control {
-        appearance: none;
-        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
-        background-position: right 0.5rem center;
-        background-repeat: no-repeat;
-        background-size: 1.5em 1.5em;
-        padding-right: 2.5rem;
-    }
-
-    /* Form Grid */
-    .form-row {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 1rem;
-        margin-bottom: 1rem;
-    }
-
-    /* Button Styles */
-    .btn-primary {
-        background-color: #3b82f6;
-        color: white;
-        padding: 0.75rem 1.5rem;
-        font-size: 0.875rem;
-        font-weight: 500;
-        border-radius: 0.5rem;
-        border: none;
-        cursor: pointer;
-        transition: all 0.15s ease;
-        width: 100%;
-        margin-top: 1.5rem;
-    }
-
-    .btn-primary:hover {
-        background-color: #2563eb;
-        transform: translateY(-1px);
-    }
-
-    .btn-primary:active {
-        transform: translateY(0);
-    }
-
-    .btn-primary:focus {
-        outline: none;
-        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
-    }
-
-    /* Alert Styles */
-    .alert {
-        padding: 1rem;
-        border-radius: 0.5rem;
-        margin-bottom: 1.5rem;
-    }
-
-    .alert-warning {
-        background-color: #fff7ed;
-        border: 1px solid #fdba74;
-        color: #c2410c;
-    }
-
-    /* Responsive Design */
-    @media (max-width: 640px) {
-        .form-row {
-            grid-template-columns: 1fr;
-        }
-        
-        .form-container {
-            padding: 1.5rem;
-            margin: 1rem;
-        }
-    }
-</style>
-
-<div class="container-fluid d-flex justify-content-center">
-    <div class="form-container">
-        <h2 class="form-title">Edit Student</h2>
-
-        {% if messages %}
-        <div class="alert alert-warning">
-            {% for message in messages %}
-                <div>{{ message }}</div>
-            {% endfor %}
+    <form method="POST" enctype="multipart/form-data" class="uf-card" novalidate>
+        {% csrf_token %}
+        <div class="uf-head">
+            <span class="uf-head-icon"><i class="fas fa-user-edit"></i></span>
+            <div>
+                <h1 class="uf-title">Edit Student</h1>
+                <p class="uf-sub">{{ student.Registration_Number|default:"No registration number" }} · update details, room or photo.</p>
+            </div>
         </div>
-        {% endif %}
 
-        <form method="POST" enctype="multipart/form-data">
-            {% csrf_token %}
+        <div class="uf-body">
+            {% if messages %}
+            <div class="uf-note is-warn" style="margin-bottom:1.25rem" role="alert">
+                <i class="fas fa-exclamation-triangle" style="margin-top:.15rem"></i>
+                <div>{% for message in messages %}<div>{{ message }}</div>{% endfor %}</div>
+            </div>
+            {% endif %}
 
-            <!-- Student Info Section -->
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="first_name">First Name</label>
-                    <input type="text" class="form-control" name="first_name" id="first_name" maxlength="50" value="{{ student.F_Name }}" required>
+            <section class="uf-section">
+                <h2 class="uf-section-title"><i class="fas fa-user"></i> Personal details</h2>
+                <div class="uf-grid">
+                    <div class="uf-field">
+                        <label for="first_name">First name <span class="req">*</span></label>
+                        <input type="text" class="form-control" name="first_name" id="first_name" maxlength="50" value="{{ student.F_Name }}" required>
+                    </div>
+                    <div class="uf-field">
+                        <label for="last_name">Last name <span class="req">*</span></label>
+                        <input type="text" class="form-control" name="last_name" id="last_name" maxlength="50" value="{{ student.L_Name }}" required>
+                    </div>
+                    <div class="uf-field">
+                        <label for="father_name">Father's name <span class="req">*</span></label>
+                        <input type="text" class="form-control" name="father_name" id="father_name" maxlength="50" value="{{ student.FatherName|default:'' }}" required>
+                    </div>
+                    <div class="uf-field">
+                        <label for="contact_info">Contact number <span class="req">*</span></label>
+                        <input type="tel" class="form-control" name="contact_info" id="contact_info" pattern="\+?[0-9][0-9\s\-]{8,16}" title="Phone number, e.g. 0300-1234567" value="{{ student.Contact_Info|default:'' }}" required>
+                    </div>
+                    <div class="uf-field is-wide">
+                        <label for="address">Address <span class="req">*</span></label>
+                        <input type="text" class="form-control" name="address" id="address" minlength="3" maxlength="500" value="{{ student.Address|default:'' }}" required>
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label for="last_name">Last Name</label>
-                    <input type="text" class="form-control" name="last_name" id="last_name" maxlength="50" value="{{ student.L_Name }}" required>
+            </section>
+
+            <section class="uf-section">
+                <h2 class="uf-section-title"><i class="fas fa-graduation-cap"></i> Academic &amp; account</h2>
+                <div class="uf-grid">
+                    <div class="uf-field">
+                        <label for="registration_number">Registration number <span class="req">*</span></label>
+                        <input type="text" class="form-control" name="registration_number" id="registration_number" minlength="3" maxlength="20" value="{{ student.Registration_Number|default:'' }}" required>
+                    </div>
+                    <div class="uf-field">
+                        <label for="department">Department <span class="req">*</span></label>
+                        <input type="text" class="form-control" name="department" id="department" maxlength="100" value="{{ student.Department|default:'' }}" required>
+                    </div>
+                    <div class="uf-field">
+                        <label for="email">Email <span class="req">*</span></label>
+                        <input type="email" class="form-control" name="email" id="email" value="{{ student.user.email|default:'' }}" required>
+                    </div>
+                    <div class="uf-field">
+                        <label for="fee_status">Fee status</label>
+                        {% if warden_edit %}
+                        <div class="uf-readonly">{{ student.get_fee_status_display }}<small><i class="fas fa-lock"></i> University Admin</small></div>
+                        {% else %}
+                        <select class="form-control" name="fee_status" id="fee_status">
+                            <option value="NOT_PAID" {% if student.fee_status == "NOT_PAID" %}selected{% endif %}>Not Paid</option>
+                            <option value="PARTIALLY_PAID" {% if student.fee_status == "PARTIALLY_PAID" %}selected{% endif %}>Partially Paid</option>
+                            <option value="FULLY_PAID" {% if student.fee_status == "FULLY_PAID" %}selected{% endif %}>Fully Paid</option>
+                        </select>
+                        {% endif %}
+                    </div>
                 </div>
-            </div>
+            </section>
 
-            <div class="form-group">
-                <label for="email">Email</label>
-                <input type="email" class="form-control" name="email" id="email" value="{{ student.user.email }}" required>
-            </div>
+            <section class="uf-section">
+                <h2 class="uf-section-title"><i class="fas fa-bed"></i> Hostel, room &amp; photo</h2>
+                <div class="uf-grid">
+                    <div class="uf-field">
+                        <label for="hostel_id">Hostel <span class="req">*</span></label>
+                        <select class="form-control" name="hostel_id" id="hostel_id" required>
+                            <option value="">Select a hostel</option>
+                            {% for hostel in hostels %}
+                            <option value="{{ hostel.pk }}" {% if student.Hostel_ID_id == hostel.pk %}selected{% endif %}>{{ hostel.Hostel_Name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="uf-field">
+                        <label for="room_id">Room <span class="req">*</span></label>
+                        <select class="form-control" name="room_id" id="room_id" required data-current="{{ student.Room_ID_id|default:'' }}">
+                            {% for room in rooms %}
+                            <option value="{{ room.pk }}" {% if student.Room_ID_id == room.pk %}selected{% endif %}>Room {{ room.Room_No }} - {{ room.Room_Type }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="uf-help">Changing the room re-prices the remaining installments.</div>
+                    </div>
+                    <div class="uf-field is-wide">
+                        <label for="profile_picture">Profile photo</label>
+                        <div class="uf-file">
+                            <span class="ua-avatar{% if student.profile_picture %} has-photo{% endif %}" style="width:52px;height:52px">{% if student.profile_picture %}<img src="{{ student.profile_picture.url }}" alt="" onerror="this.parentNode.classList.remove('has-photo');this.remove();">{% endif %}<span>{{ student.F_Name|first|upper }}</span></span>
+                            <input type="file" name="profile_picture" id="profile_picture" accept="image/jpeg,image/png,image/webp">
+                        </div>
+                        <div class="uf-help">Leave empty to keep the current photo.</div>
+                    </div>
+                </div>
+            </section>
+        </div>
 
-            <!-- Registration Number -->
-            <div class="form-group">
-                <label for="registration_number">Registration Number</label>
-                <input type="text" class="form-control" name="registration_number" id="registration_number" minlength="3" maxlength="20" value="{{ student.Registration_Number }}" required>
-            </div>
-            
-
-            <div class="form-group">
-                <label for="contact_info">Contact Info</label>
-                <input type="tel" class="form-control" name="contact_info" pattern="\+?[0-9][0-9\s\-]{8,16}" title="Phone number, e.g. 0300-1234567" id="contact_info" value="{{ student.Contact_Info }}" required>
-            </div>
-
-            <div class="form-group">
-                <label for="address">Address</label>
-                <input type="text" class="form-control" name="address" id="address" value="{{ student.Address }}" required>
-            </div>
-
-            <div class="form-group">
-                <label for="department">Department</label>
-                <input type="text" class="form-control" name="department" id="department" value="{{ student.Department }}" required>
-            </div>
-
-            <div class="form-group">
-                <label for="father_name">Father's Name</label>
-                <input type="text" class="form-control" name="father_name" id="father_name" value="{{ student.FatherName }}" required>
-            </div>
-
-            <div class="form-group">
-                <label for="fee_status">Fee Status</label>
-                <select class="form-control" name="fee_status" required>
-                    <option value="NOT_PAID" {% if student.fee_status == "NOT_PAID" %}selected{% endif %}>Not Paid</option>
-                    <option value="PARTIALLY_PAID" {% if student.fee_status == "PARTIALLY_PAID" %}selected{% endif %}>Partially Paid</option>
-                    <option value="FULLY_PAID" {% if student.fee_status == "FULLY_PAID" %}selected{% endif %}>Fully Paid</option>
-                </select>
-            </div>
-
-            <!-- Room and Hostel Assignment -->
-            <div class="form-group">
-                <label for="hostel_id">Hostel</label>
-                <select class="form-control" name="hostel_id" id="hostel_id" required>
-                    {% for hostel in hostels %}
-                        <option value="{{ hostel.Hostel_ID }}" {% if student.Hostel_ID.Hostel_ID == hostel.Hostel_ID %}selected{% endif %}>
-                            {{ hostel.Hostel_Name }} ({{ hostel.No_Of_Rooms }} rooms, {{ hostel.No_Of_Students }} students)
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label for="room_id">Room</label>
-                <select class="form-control" name="room_id" id="room_id" required>
-                    {% for room in rooms %}
-                        <option value="{{ room.Room_ID }}" {% if student.Room_ID.Room_ID == room.Room_ID %}selected{% endif %}>
-                            {{ room.Room_No }} - {{ room.Room_Type }} ({{ room.remaining_capacity }} rooms left)
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label for="profile_picture">Update Profile Picture</label>
-                <input type="file" class="form-control" name="profile_picture" id="profile_picture" accept="image/*">
-            </div>
-
-            <button type="submit" class="btn btn-primary">Update Student</button>
-        </form>
-    </div>
+        <div class="uf-actions" data-no-semantic>
+            <a href="{% url 'list_students' %}" class="uf-btn uf-btn-neutral"><i class="fas fa-arrow-left"></i> Cancel</a>
+            <button type="submit" class="uf-btn uf-btn-success"><i class="fas fa-save"></i> Save changes</button>
+        </div>
+    </form>
 </div>
+{{ room_data|json_script:"room-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var rooms = JSON.parse(document.getElementById('room-data').textContent);
+    var hostel = document.getElementById('hostel_id');
+    var room = document.getElementById('room_id');
+    var current = room.dataset.current;
+    function fill() {
+        var keep = room.value || current;
+        room.innerHTML = '';
+        var list = rooms.filter(function (r) { return String(r.hostel_id) === String(hostel.value); });
+        room.add(new Option(list.length ? 'Select a room' : (hostel.value ? 'No rooms in this hostel' : 'Select a hostel first'), ''));
+        list.forEach(function (r) {
+            var mine = String(r.pk) === String(current);
+            var opt = new Option('Room ' + r.number + ' - ' + r.type + (mine ? ' (current)' : ' (' + (r.available > 0 ? r.available + ' free' : 'full') + ')'), r.pk);
+            if (!mine && r.available <= 0) { opt.disabled = true; }
+            if (String(r.pk) === String(keep) && !opt.disabled) { opt.selected = true; }
+            room.add(opt);
+        });
+    }
+    hostel.addEventListener('change', fill);
+    fill();
+})();
+</script>
 {% endblock %}

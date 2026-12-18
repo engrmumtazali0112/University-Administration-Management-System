@@ -159,7 +159,9 @@ class AdmitStudentTests(FlowTestBase):
         for name, data in cases.items():
             with self.subTest(name):
                 response = self.client.post(reverse('add_student'), data)
-                self.assertEqual(response.status_code, 302)
+                # The form is shown again with the error and the typed values kept.
+                self.assertEqual(response.status_code, 200)
+                self.assertTemplateUsed(response, 'student_management/add_student.html')
                 self.assertFalse(Student.objects.filter(Registration_Number='REG-NEW').exists())
 
     def test_delete_student_frees_seat(self):

@@ -50,6 +50,10 @@ urlpatterns = [
     path('warden/dashboard/', role_required(WARDEN)(role_views.warden_dashboard), name='warden_dashboard'),
     path('student/dashboard/', student_only(views.student_dashboard), name='student_dashboard'),
     path('student/profile/', student_only(views.std_profile), name='std_profile'),
+    path('profile/', any_role(role_views.my_profile_redirect), name='my_profile'),
+    path('warden/profile/', role_required(WARDEN)(role_views.staff_profile), name='warden_profile'),
+    path('university-admin/profile/', management_only(role_views.staff_profile), name='university_admin_profile'),
+    path('platform-owner/profile/', owner_only(role_views.staff_profile), name='platform_owner_profile'),
 
     # ===========================#
     # Student Management URLs    #
