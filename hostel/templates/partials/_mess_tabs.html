@@ -1,0 +1,7 @@
+{# Tabs shared by the four mess membership pages. Pass active='active'|'inactive'|'rejected'|'pending'. #}
+<nav class="ul-tabs" aria-label="Mess memberships">
+    <a href="{% url 'mess_request' %}" class="ul-tab{% if active == 'pending' %} is-active{% endif %}"{% if active == 'pending' %} aria-current="page"{% endif %}><i class="fas fa-hourglass-half"></i> Pending Requests</a>
+    <a href="{% url 'admin_mess_management' %}" class="ul-tab{% if active == 'active' %} is-active{% endif %}"{% if active == 'active' %} aria-current="page"{% endif %}><i class="fas fa-circle-check"></i> Active Memberships</a>
+    <a href="{% url 'inactive_memberships' %}" class="ul-tab{% if active == 'inactive' %} is-active{% endif %}"{% if active == 'inactive' %} aria-current="page"{% endif %}><i class="fas fa-user-slash"></i> Not in Mess</a>
+    <a href="{% url 'rejected_applications' %}" class="ul-tab{% if active == 'rejected' %} is-active{% endif %}"{% if active == 'rejected' %} aria-current="page"{% endif %}><i class="fas fa-circle-xmark"></i> Rejected</a>
+</nav>

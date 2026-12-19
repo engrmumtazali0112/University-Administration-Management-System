@@ -1,107 +1,86 @@
 {% extends 'base.html' %}
 
+{% block title %}{{ notice.title }} | UniAdmin{% endblock %}
+
 {% block content %}
-<div class="container mt-4">
-    <div class="card shadow">
-        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-            <h5 class="mb-0">{{ notice.get_notice_type_display }}</h5>
-            <span class="badge bg-light text-dark">{{ notice.created_date|date:"M d, Y" }}</span>
-        </div>
-        <div class="card-body">
-            <div class="row mb-4">
-                <!-- Application Format -->
-                <div class="col-md-12">
-                    <h6 class="text-muted mb-2">Notice Description</h6>
-                    <p>{{ notice.description }}</p>
-                </div>
+<div class="uf-page is-wide">
+    <nav class="uf-crumbs" aria-label="Breadcrumb">
+        <a href="{% url 'admin_showcase_notices' %}">Disciplinary Notices</a> <i class="fas fa-chevron-right"></i> <span>{{ notice.title }}</span>
+    </nav>
+    <article class="uf-card">
+        <div class="uf-head">
+            <span class="uf-head-icon {% if notice.notice_type == 'fine' or notice.notice_type == 'damage' %}is-red{% else %}is-amber{% endif %}"><i class="fas fa-gavel"></i></span>
+            <div>
+                <h1 class="uf-title">{{ notice.title }}</h1>
+                <p class="uf-sub">{{ notice.get_notice_type_display }} · issued {{ notice.created_date|date:"M d, Y" }}</p>
             </div>
-            
-            {% if notice.fine_amount %}
-            <div class="row mb-4">
-                <div class="col-md-6">
-                    <h6 class="text-muted mb-2">Fine Amount</h6>
-                    <p class="text-danger font-weight-bold">${{ notice.fine_amount }}</p>
-                </div>
-                {% if notice.due_date %}
-                <div class="col-md-6">
-                    <h6 class="text-muted mb-2">Due Date</h6>
-                    <p>{{ notice.due_date|date:"M d, Y" }}</p>
-                </div>
+            <div class="uf-head-aside">
+                <span class="ul-pill {% if notice.notice_type == 'fine' or notice.notice_type == 'damage' %}is-red{% elif notice.notice_type == 'noise' or notice.notice_type == 'conduct' %}is-amber{% else %}is-gray{% endif %}">{{ notice.get_notice_type_display }}</span>
+            </div>
+        </div>
+        <div class="uf-body">
+            <div class="uf-summary">
+                <div><span>Issued</span><strong>{{ notice.created_date|date:"M d, Y" }}</strong></div>
+                <div><span>Students</span><strong>{{ student_notices|length }}</strong></div>
+                {% if notice.fine_amount %}
+                <div><span>Fine</span><strong>Rs {{ notice.fine_amount }}</strong></div>
+                <div><span>Due date</span><strong>{{ notice.due_date|date:"M d, Y"|default:"—" }}</strong></div>
                 {% endif %}
             </div>
-            {% endif %}
-
-            <!-- Students List Section -->
-            <div class="card mt-4">
-                <div class="card-header bg-light">
-                    <h6 class="mb-0">Students ({{ student_notices.count }})</h6>
-                </div>
-                <div class="card-body">
-                    {% if student_notices %}
-                        <div class="row">
-                            {% for student_notice in student_notices %}
-                                <div class="col-md-6 mb-3">
-                                    <div class="card">
-                                        <div class="card-header">
-                                            <h6 class="mb-0">{{ student_notice.student.user.get_full_name }}</h6>
-                                        </div>
-                                        <div class="card-body">
-                                            <p class="text-muted mb-2">Read Status:</p>
-                                            <p>
-                                                {% if student_notice.read %}
-                                                    <span class="text-success"><i class="fas fa-check-circle"></i> Read</span>
-                                                {% else %}
-                                                    <span class="text-warning"><i class="fas fa-exclamation-circle"></i> Unread</span>
-                                                {% endif %}
-                                            </p>
-                                            <p class="text-muted mb-2">Read Date:</p>
-                                            <p>
-                                                {% if student_notice.read_date %}
-                                                    {{ student_notice.read_date|date:"M d, Y H:i" }}
-                                                {% else %}
-                                                    -
-                                                {% endif %}
-                                            </p>
-                                            {% if notice.fine_amount %}
-                                            <p class="text-muted mb-2">Fine (Rs {{ notice.fine_amount }}):</p>
-                                            <div class="d-flex align-items-center gap-2 flex-wrap">
-                                                {% if student_notice.paid %}
-                                                    <span class="badge badge-success">Paid</span>
-                                                {% else %}
-                                                    <span class="badge badge-danger">Unpaid</span>
-                                                    <form method="post" action="{% url 'mark_showcase_fine_paid' student_notice.id %}" data-once>
-                                                        {% csrf_token %}
-                                                        <button type="submit" class="btn btn-sm btn-success"><i class="fas fa-money-check-alt"></i> Mark as paid</button>
-                                                    </form>
-                                                {% endif %}
-                                            </div>
-                                            {% endif %}
-                                        </div>
-                                    </div>
-                                </div>
-                            {% endfor %}
-                        </div>
-                    {% else %}
-                        <div class="alert alert-info">
-                            No students associated with this notice.
-                        </div>
-                    {% endif %}
-                </div>
-            </div>
-
-            <!-- Action Buttons -->
-            <div class="mt-4">
-                <a href="{% url 'edit_showcase_notice' notice.id %}" class="btn btn-warning">
-                    <i class="fas fa-edit"></i> Edit
-                </a>
-                <a href="{% url 'delete_showcase_notice' notice.id %}" class="btn btn-danger">
-                    <i class="fas fa-trash"></i> Delete
-                </a>
-                <a href="{% url 'admin_showcase_notices' %}" class="btn btn-secondary">
-                    <i class="fas fa-arrow-left"></i> Back to List
-                </a>
-            </div>
+            <section class="uf-section">
+                <h2 class="uf-section-title"><i class="fas fa-align-left"></i> Description</h2>
+                <div class="sn-text">{{ notice.description|linebreaks }}</div>
+            </section>
         </div>
-    </div>
+    </article>
+
+    <section class="ul-card" style="margin-top:1.25rem">
+        <div class="ul-toolbar">
+            <span class="ul-count"><strong>Students</strong> ({{ student_notices|length }})</span>
+        </div>
+        <div class="ul-table-wrap">
+            <table class="ul-table">
+                <thead>
+                    <tr>
+                        <th>Student</th>
+                        <th>Read status</th>
+                        <th>Read on</th>
+                        {% if notice.fine_amount %}<th>Fine</th><th class="is-right">Actions</th>{% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sn in student_notices %}
+                    <tr>
+                        <td><div class="ul-person"><span class="ua-avatar"><span>{{ sn.student.F_Name|slice:':1'|upper }}</span></span><div><strong>{{ sn.student.F_Name }} {{ sn.student.L_Name }}</strong><small>{{ sn.student.Registration_Number|default:"" }}</small></div></div></td>
+                        <td>{% if sn.read %}<span class="ul-pill is-green"><i class="fas fa-check"></i> Read</span>{% else %}<span class="ul-pill is-amber">Unread</span>{% endif %}</td>
+                        <td class="ui-nowrap">{{ sn.read_date|date:"M d, Y H:i"|default:"—" }}</td>
+                        {% if notice.fine_amount %}
+                        <td>{% if sn.paid %}<span class="ul-pill is-green">Paid</span>{% else %}<span class="ul-pill is-red">Unpaid</span>{% endif %}</td>
+                        <td class="is-right">
+                            {% if not sn.paid %}
+                            <form method="post" action="{% url 'mark_showcase_fine_paid' sn.id %}" data-once style="display:inline">
+                                {% csrf_token %}
+                                <button type="submit" class="uf-btn uf-btn-success ul-btn-sm" data-no-semantic><i class="fas fa-money-check-alt"></i> Mark as paid</button>
+                            </form>
+                            {% else %}<span class="is-muted">—</span>{% endif %}
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5"><div class="ul-empty"><i class="fas fa-users"></i><p>No students are linked to this notice.</p></div></td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="uf-actions" data-no-semantic>
+            <a href="{% url 'admin_showcase_notices' %}" class="uf-btn uf-btn-neutral uf-actions-start"><i class="fas fa-arrow-left"></i> Back to list</a>
+            <a href="{% url 'delete_showcase_notice' notice.id %}" class="uf-btn uf-btn-danger"><i class="fas fa-trash"></i> Delete</a>
+            <a href="{% url 'edit_showcase_notice' notice.id %}" class="uf-btn uf-btn-primary"><i class="fas fa-pen"></i> Edit Notice</a>
+        </div>
+    </section>
 </div>
+<style>
+    .content .sn-text { padding: 1rem 1.15rem; border-radius: 12px; background: #f8fbff; border: 1px solid var(--ui-line); line-height: 1.65; overflow-wrap: anywhere; }
+    .content .sn-text p:last-child { margin-bottom: 0; }
+</style>
 {% endblock %}

@@ -1,57 +1,52 @@
 {% extends 'base.html' %}
-{% load static %}
 
-{% block title %}Notice Board{% endblock %}
+{% block title %}Notice Board | UniAdmin{% endblock %}
 
 {% block content %}
-<!-- Link to external CSS file -->
-<link rel="stylesheet" href="{% static 'css/student_notice_board.css' %}">
+<div class="ul-page">
+    <header class="ul-header">
+        <div>
+            <div class="ul-eyebrow"><i class="fas fa-bullhorn"></i> Notices &amp; Support</div>
+            <h1 class="ul-title">Notice Board</h1>
+            <p class="ul-sub">The latest notices from the hostel office.</p>
+        </div>
+    </header>
 
-<!-- Font Awesome if not already in base.html -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-
-<div class="main-content">
-    
-
-    <!-- Alert message (optional) -->
-    {% if show_alert %}
-    <div class="alert alert-info">
-        <p>Here are the latest notices. You can only view them.</p>
-        <button type="button" class="close" onclick="this.parentElement.style.display='none'">
-            <span>&times;</span>
-        </button>
-    </div>
-    {% endif %}
-
-    <div class="card">
-        <div class="card-body">
-            <!-- Original table that will be transformed via JavaScript -->
-            <table class="table table-bordered">
+    <section class="ul-card">
+        <div class="ul-toolbar">
+            <span class="ul-count"><strong>{{ notices|length }}</strong> active notice{{ notices|length|pluralize }}</span>
+        </div>
+        <div class="ul-table-wrap">
+            <table class="ul-table">
                 <thead>
                     <tr>
                         <th>Title</th>
-                        <th>Posted On</th>
+                        <th>Posted</th>
                         <th>Expires</th>
+                        <th class="is-right">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for notice in notices %}
                     <tr>
-                        <td><a href="{% url 'student_view_notice' notice.Notice_ID %}">{{ notice.Title }}</a></td>
-                        <td>{{ notice.Created_At|date:"Y-m-d" }}</td>
-                        <td>{% if notice.Expiry_Date %}{{ notice.Expiry_Date|date:"Y-m-d" }}{% else %}No expiry{% endif %}</td>
+                        <td>
+                            <a href="{% url 'student_view_notice' notice.Notice_ID %}" class="nb-title">{{ notice.Title }}</a>
+                            <div class="ui-clamp is-muted">{{ notice.Content|truncatechars:140 }}</div>
+                        </td>
+                        <td class="ui-nowrap">{{ notice.Created_At|date:"M d, Y" }}</td>
+                        <td class="ui-nowrap">{% if notice.Expiry_Date %}{{ notice.Expiry_Date|date:"M d, Y" }}{% else %}<span class="is-muted">No expiry</span>{% endif %}</td>
+                        <td class="is-right"><a href="{% url 'student_view_notice' notice.Notice_ID %}" class="uf-btn uf-btn-neutral ul-btn-sm" data-no-semantic><i class="fas fa-eye"></i> Read</a></td>
                     </tr>
                     {% empty %}
-                    <tr>
-                        <td colspan="3" class="text-center">No notices available</td>
-                    </tr>
+                    <tr><td colspan="4"><div class="ul-empty"><i class="fas fa-clipboard"></i><p>No notices right now.</p></div></td></tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
-    </div>
+    </section>
 </div>
-
-<!-- JavaScript to transform the table into cards -->
-<script src="{% static 'js/student_notice_board.js' %}"></script>
+<style>
+    .content .nb-title { display: inline-block; font-weight: 700; color: var(--ui-ink); text-decoration: none; margin-bottom: .15rem; }
+    .content .nb-title:hover { color: var(--ui-blue); text-decoration: underline; }
+</style>
 {% endblock %}

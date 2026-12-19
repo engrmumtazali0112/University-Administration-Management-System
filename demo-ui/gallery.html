@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UniAdmin · Page Gallery</title>
+<meta name="description" content="Gallery of every UniAdmin page mockup across Student, Warden, University Admin and Platform Owner portals.">
+<meta name="theme-color" content="#2563eb">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%232563eb'/%3E%3Cpath d='M5 13l11-5 11 5-11 5z' fill='white'/%3E%3Cpath d='M10 15.5v5c3 2 9 2 12 0v-5' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
+<!--
+  UniAdmin · University Administration Management System — gallery.html
+  Standalone showcase: plain HTML + CSS + JS, no build step needed to open it
+  and no network requests. Illustrations live in ./assets/ as small SVG files.
+  Every person, room and amount in the previews is SAMPLE / DEMO data.
+  UET Mardan · CS FYP 2024-25 · Mumtaz Ali, Muhammad Maaz, Muhammad Abubakar
+  Supervisor: Dr. Sarwar Shah Saib
+-->
+<style>
+/* ==========================================================================
+   1. Tokens: light-blue UniAdmin palette (matches hostel/templates/partials/_ui_system.html)
+   ========================================================================== */
+:root{
+  --bg:#f4f8ff; --bg-2:#eaf2ff; --card:#ffffff; --ink:#0f2544; --ink-2:#1e3a5f; --muted:#64748b;
+  --line:#e2ebf8; --line-2:#cbd9ee;
+  --blue:#2563eb; --blue-2:#3b82f6; --blue-d:#1d4ed8; --blue-soft:#eff6ff; --blue-soft-2:#dbeafe;
+  --green:#16a34a; --green-2:#22c55e; --green-d:#15803d; --green-soft:#dcfce7;
+  --red:#dc2626; --red-2:#ef4444; --red-d:#b91c1c; --red-soft:#fee2e2;
+  --amber:#d97706; --amber-d:#b45309; --amber-soft:#fef3c7;
+  --gold:#b8925a;
+  --glass:rgba(255,255,255,.72); --glass-line:rgba(255,255,255,.8);
+  --shadow-sm:0 2px 8px rgba(15,37,68,.06);
+  --shadow:0 18px 50px -18px rgba(30,64,175,.28), 0 4px 14px rgba(15,37,68,.06);
+  --shadow-lg:0 40px 90px -30px rgba(30,64,175,.38), 0 10px 30px rgba(15,37,68,.08);
+  --r-sm:12px; --r:18px; --r-lg:24px;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua","URW Palladio L",Georgia,serif;
+  --sans:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+}
+[data-theme="dark"]{
+  --bg:#0a1324; --bg-2:#0f1b33; --card:#111e38; --ink:#e7eefc; --ink-2:#c6d4ee; --muted:#93a3c2;
+  --line:#1f2f4f; --line-2:#2b3e63; --blue-soft:#13254a; --blue-soft-2:#1a3366;
+  --glass:rgba(17,30,56,.72); --glass-line:rgba(255,255,255,.08);
+  --shadow:0 18px 50px -18px rgba(0,0,0,.6), 0 4px 14px rgba(0,0,0,.3);
+  --shadow-lg:0 40px 90px -30px rgba(0,0,0,.7), 0 10px 30px rgba(0,0,0,.35);
+  --gold:#d8b57d;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{font-family:var(--sans);background:var(--bg);color:var(--ink);line-height:1.6;overflow-x:hidden;transition:background .4s,color .4s}
+img{max-width:100%;display:block}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid rgba(59,130,246,.5);outline-offset:3px;border-radius:10px}
+.wrap{width:min(1200px,92vw);margin-inline:auto}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+
+/* Background wash */
+.wash{position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+   radial-gradient(900px 520px at 85% -10%, rgba(59,130,246,.16), transparent 60%),
+   radial-gradient(700px 480px at -5% 30%, rgba(184,146,90,.10), transparent 60%),
+   radial-gradient(800px 600px at 50% 110%, rgba(37,99,235,.10), transparent 60%)}
+
+/* ==========================================================================
+   2. Navigation
+   ========================================================================== */
+.nav{position:sticky;top:0;z-index:50;backdrop-filter:saturate(160%) blur(14px);-webkit-backdrop-filter:saturate(160%) blur(14px);background:color-mix(in srgb,var(--bg) 78%,transparent);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;gap:1.2rem;height:68px}
+.brand{display:flex;align-items:center;gap:.6rem;font-weight:800;letter-spacing:-.01em;font-size:1.12rem}
+.brand-mark{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--blue-2),var(--blue-d));box-shadow:0 8px 20px -6px rgba(37,99,235,.6)}
+.brand-mark svg{width:20px;height:20px}
+.brand small{display:block;font-size:.66rem;font-weight:600;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-top:-3px}
+.nav-links{display:flex;gap:.3rem;margin-left:auto}
+.nav-links a{padding:.45rem .8rem;border-radius:999px;font-weight:600;font-size:.92rem;color:var(--ink-2);transition:background .2s,color .2s}
+.nav-links a:hover,.nav-links a.on{background:var(--blue-soft);color:var(--blue)}
+.icon-btn{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;border:1px solid var(--line);background:var(--card);transition:transform .2s,border-color .2s}
+.icon-btn:hover{transform:translateY(-1px);border-color:var(--blue-2)}
+.icon-btn svg{width:18px;height:18px}
+.menu-btn{display:none}
+@media (max-width:880px){
+  .nav-links{position:fixed;top:68px;left:0;right:0;flex-direction:column;background:var(--card);border-bottom:1px solid var(--line);padding:.8rem 4vw 1rem;transform:translateY(-120%);transition:transform .3s;box-shadow:var(--shadow)}
+  .nav-links.open{transform:none}
+  .nav-links a{padding:.75rem 1rem}
+  .menu-btn{display:grid;margin-left:auto}
+  .nav .theme-btn{margin-left:0}
+}
+
+/* ==========================================================================
+   3. Buttons, chips, typography
+   ========================================================================== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;padding:.8rem 1.35rem;border-radius:999px;font-weight:700;font-size:.95rem;transition:transform .2s,box-shadow .2s,background .2s;white-space:nowrap}
+.btn svg{width:18px;height:18px}
+.btn:hover{transform:translateY(-2px)}
+.btn-primary{color:#fff;background:linear-gradient(135deg,var(--blue-2),var(--blue));box-shadow:0 12px 26px -10px rgba(37,99,235,.7)}
+.btn-ghost{background:var(--card);border:1px solid var(--line-2);color:var(--ink)}
+.btn-green{color:#fff;background:linear-gradient(135deg,var(--green-2),var(--green));box-shadow:0 10px 22px -10px rgba(22,163,74,.7)}
+.btn-red{color:#fff;background:linear-gradient(135deg,var(--red-2),var(--red));box-shadow:0 10px 22px -10px rgba(220,38,38,.7)}
+.btn-amber{color:#fff;background:linear-gradient(135deg,#f59e0b,var(--amber));box-shadow:0 10px 22px -10px rgba(217,119,6,.7)}
+.btn-sm{padding:.5rem .95rem;font-size:.85rem}
+.eyebrow{display:inline-flex;align-items:center;gap:.6rem;font-size:.74rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--gold)}
+.eyebrow::before{content:"";width:28px;height:1px;background:currentColor}
+.display{font-family:var(--serif);font-weight:500;letter-spacing:-.015em;line-height:1.08}
+h1.display{font-size:clamp(2.4rem,5.6vw,4.4rem)}
+h2.display{font-size:clamp(1.9rem,3.8vw,3rem)}
+.display em{font-style:italic;color:var(--blue)}
+.lead{font-size:clamp(1rem,1.4vw,1.15rem);color:var(--muted);max-width:60ch}
+.section{padding:clamp(4rem,9vw,7rem) 0}
+.section-head{display:grid;gap:.9rem;margin-bottom:2.6rem;max-width:760px}
+.section-head.center{margin-inline:auto;text-align:center;justify-items:center}
+.demo-pill{display:inline-flex;align-items:center;gap:.35rem;font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:.25rem .6rem;border-radius:999px;background:var(--amber-soft);color:var(--amber-d)}
+.role-badge{white-space:nowrap;display:inline-flex;align-items:center;gap:.4rem;font-size:.75rem;font-weight:700;padding:.3rem .7rem;border-radius:999px;background:var(--blue-soft);color:var(--blue)}
+.role-badge[data-role="student"]{background:#e0f2fe;color:#0369a1}
+.role-badge[data-role="warden"]{background:var(--green-soft);color:var(--green-d)}
+.role-badge[data-role="admin"]{background:var(--blue-soft-2);color:var(--blue-d)}
+.role-badge[data-role="owner"]{background:#ede9fe;color:#5b21b6}
+.role-badge[data-role="public"]{background:#f1f5f9;color:#334155}
+.role-badge[data-role="shared"]{background:var(--amber-soft);color:var(--amber-d)}
+[data-theme="dark"] .role-badge{filter:saturate(1.1) brightness(1.05)}
+
+/* ==========================================================================
+   4. Hero
+   ========================================================================== */
+.hero{padding:clamp(2.5rem,6vw,4.5rem) 0 2rem}
+.hero .wrap{display:grid;grid-template-columns:1.02fr 1fr;gap:clamp(2rem,5vw,4rem);align-items:center}
+.hero-copy{display:grid;gap:1.4rem}
+.hero-cta{display:flex;flex-wrap:wrap;gap:.8rem}
+.hero-roles{display:flex;align-items:center;gap:.9rem;color:var(--muted);font-size:.88rem}
+.avatars{display:flex}
+.avatars span{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:3px solid var(--bg);margin-left:-10px;color:#fff;font-size:.72rem;font-weight:800}
+.avatars span:first-child{margin-left:0}
+.hero-visual{position:relative;aspect-ratio:1/1.02;max-width:600px;justify-self:end;width:100%}
+.hero-img{position:absolute;inset:0 0 12% 8%;border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow-lg);background:linear-gradient(160deg,#bcd6ff,#ffe9d2)}
+.hero-img img{width:100%;height:100%;object-fit:cover}
+.hero-img::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(15,37,68,.35))}
+.hero-caption{position:absolute;left:1.2rem;bottom:1.1rem;z-index:2;color:#fff;font-family:var(--serif);font-size:1.1rem;font-style:italic;text-shadow:0 2px 12px rgba(0,0,0,.3)}
+.float{position:absolute;z-index:3;background:var(--glass);border:1px solid var(--glass-line);backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);border-radius:var(--r);box-shadow:var(--shadow);padding:.9rem 1rem;animation:bob 6s ease-in-out infinite}
+.float.f2{animation-delay:-2s}.float.f3{animation-delay:-4s}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.float .k{font-size:.72rem;color:var(--muted);font-weight:600}
+.float .v{font-size:1.35rem;font-weight:800;letter-spacing:-.01em}
+.f-occ{top:6%;left:0;display:flex;gap:.8rem;align-items:center}
+.ring{--p:87;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--blue) calc(var(--p)*1%),var(--blue-soft-2) 0)}
+.ring::before{content:attr(data-label);width:40px;height:40px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:.72rem;font-weight:800;color:var(--blue)}
+.f-fee{left:-4%;top:44%;min-width:200px}
+.f-fee .bar{height:7px;border-radius:9px;background:var(--blue-soft-2);margin-top:.45rem;overflow:hidden}
+.f-fee .bar i{display:block;height:100%;width:62%;background:linear-gradient(90deg,var(--blue-2),var(--green-2));border-radius:inherit}
+.f-mess{left:2%;bottom:2%;display:flex;gap:.75rem;align-items:center;max-width:270px}
+.f-mess .fp{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--green-soft);color:var(--green-d)}
+.f-mess .fp svg{width:26px;height:26px}
+.f-mini{right:0;bottom:0;width:58%;padding:0;overflow:hidden;animation-duration:7s}
+@media (max-width:960px){
+  .hero .wrap{grid-template-columns:1fr}
+  .hero-visual{justify-self:center;max-width:560px}
+}
+@media (max-width:520px){
+  .f-fee{left:0;top:40%;min-width:150px}
+  .f-mess{max-width:210px;font-size:.85rem}
+  .f-mini{display:none}
+}
+
+/* KPI strip */
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow)}
+.kpi{background:var(--card);padding:1.5rem 1.2rem;text-align:center}
+.kpi .n{font-family:var(--serif);font-size:clamp(2rem,3.6vw,2.8rem);line-height:1;color:var(--blue);font-weight:600}
+.kpi .l{margin-top:.45rem;font-size:.82rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+@media (max-width:760px){.kpis{grid-template-columns:repeat(2,1fr)}.kpi:last-child{grid-column:1/-1}}
+
+/* ==========================================================================
+   5. Lifestyle mosaic
+   ========================================================================== */
+.mosaic{display:grid;grid-template-columns:1.25fr 1fr 1fr;grid-template-rows:260px 260px;gap:1.1rem}
+.tile{position:relative;border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow);background:var(--blue-soft-2);isolation:isolate}
+.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.tile:hover img{transform:scale(1.05)}
+.tile.big{grid-row:span 2}
+.tile.wide{grid-column:span 2}
+.tile .cap{position:absolute;left:1rem;right:1rem;bottom:1rem;background:var(--glass);border:1px solid var(--glass-line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:var(--r);padding:.9rem 1.1rem}
+.tile .cap h3{font-family:var(--serif);font-weight:600;font-size:1.25rem;letter-spacing:-.01em}
+.tile .cap p{font-size:.86rem;color:var(--muted)}
+.tile .tag{position:absolute;top:1rem;left:1rem;font-size:.7rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;padding:.35rem .7rem;border-radius:999px;background:rgba(255,255,255,.88);color:var(--blue-d)}
+@media (max-width:900px){.mosaic{grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,240px)}.tile.big{grid-row:span 1;grid-column:span 2}.tile.wide{grid-column:span 2}}
+@media (max-width:560px){.mosaic{grid-template-columns:1fr;grid-template-rows:none;grid-auto-rows:260px}.tile.big,.tile.wide{grid-column:auto}}
+
+/* ==========================================================================
+   6. Role switcher + portal grid
+   ========================================================================== */
+.role-tabs{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:.3rem;padding:.35rem;border-radius:999px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow-sm);max-width:820px;margin:0 auto 2.4rem}
+.role-tab{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:.5rem;padding:.8rem .6rem;border-radius:999px;font-weight:700;font-size:.93rem;color:var(--muted);transition:color .3s}
+.role-tab svg{width:18px;height:18px}
+.role-tab[aria-selected="true"]{color:#fff}
+.role-ind{position:absolute;z-index:0;top:0;left:0;border-radius:999px;background:linear-gradient(135deg,var(--blue-2),var(--blue));box-shadow:0 10px 22px -10px rgba(37,99,235,.8);transition:transform .45s cubic-bezier(.3,.8,.2,1),width .45s,height .45s}
+@media (max-width:640px){.role-tabs{grid-template-columns:repeat(2,1fr);border-radius:22px}.role-ind{border-radius:18px}.role-tab{border-radius:18px}}
+.role-intro{display:grid;grid-template-columns:360px 1fr;gap:2rem;align-items:center;margin-bottom:2rem}
+.role-photo{position:relative;border-radius:var(--r-lg);overflow:hidden;aspect-ratio:16/11;box-shadow:var(--shadow);background:var(--blue-soft-2)}
+.role-photo img{width:100%;height:100%;object-fit:cover}
+.role-intro h3{font-family:var(--serif);font-size:clamp(1.6rem,2.6vw,2.1rem);font-weight:600;letter-spacing:-.01em;margin:.5rem 0 .4rem}
+.role-intro ul{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:.45rem 1.2rem;margin-top:1rem}
+.role-intro li{display:flex;gap:.5rem;font-size:.92rem;color:var(--ink-2)}
+.role-intro li::before{content:"";flex:0 0 18px;height:18px;margin-top:3px;border-radius:50%;background:var(--green-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2315803d' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L19 8'/%3E%3C/svg%3E") center/11px no-repeat}
+@media (max-width:860px){.role-intro{grid-template-columns:1fr}.role-intro ul{grid-template-columns:1fr}}
+.fade-swap{animation:swapIn .5s cubic-bezier(.2,.7,.2,1)}
+@keyframes swapIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:1.5rem}
+.cards>*{min-width:0}
+@media (max-width:420px){.cards{grid-template-columns:1fr}}
+.card{display:flex;flex-direction:column;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:.8rem;box-shadow:var(--shadow-sm);transition:transform .35s cubic-bezier(.2,.7,.2,1),box-shadow .35s,border-color .35s;cursor:zoom-in}
+.card:hover{transform:translateY(-6px);box-shadow:var(--shadow-lg);border-color:var(--blue-soft-2)}
+.card-body{padding:1rem .5rem .4rem;display:grid;gap:.35rem}
+.card-body .row{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+.card-body h4{font-size:1.05rem;font-weight:800;letter-spacing:-.005em}
+.card-body p{font-size:.88rem;color:var(--muted)}
+.card .open{font-size:.8rem;font-weight:700;color:var(--blue);display:inline-flex;gap:.3rem;align-items:center}
+.card .open svg{width:14px;height:14px}
+
+/* Browser frame */
+.frame{border-radius:16px;overflow:hidden;background:#fff;border:1px solid #dbe5f4;box-shadow:0 1px 0 rgba(255,255,255,.6) inset}
+.frame-bar{display:flex;align-items:center;gap:.6rem;height:34px;padding:0 .75rem;background:linear-gradient(180deg,#f8fbff,#eef4fd);border-bottom:1px solid #dbe5f4}
+.dots{display:flex;gap:6px}.dots i{width:10px;height:10px;border-radius:50%;background:#f87171}.dots i:nth-child(2){background:#fbbf24}.dots i:nth-child(3){background:#34d399}
+.url{flex:1;display:flex;align-items:center;gap:.4rem;height:22px;padding:0 .6rem;border-radius:999px;background:#fff;border:1px solid #e2ebf8;font-family:var(--mono);font-size:.68rem;color:#64748b;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.url svg{width:11px;height:11px;flex:0 0 11px;color:#16a34a}
+.viewport{position:relative;width:100%;aspect-ratio:16/10;overflow:hidden;background:#f4f8ff}
+.screen{position:absolute;top:0;left:0;width:1280px;height:800px;transform-origin:0 0;transform:scale(var(--s,.3));pointer-events:none}
+.viewport.tall{aspect-ratio:16/12}
+.viewport.tall .screen{height:960px}
+.viewport.phone{aspect-ratio:9/16}
+.viewport.phone .screen{width:390px;height:693px}
+
+/* ==========================================================================
+   7. Feature band
+   ========================================================================== */
+.features{display:grid;grid-template-columns:repeat(3,1fr);gap:1.1rem}
+.feature{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:1.5rem;box-shadow:var(--shadow-sm);transition:transform .3s,box-shadow .3s}
+.feature:hover{transform:translateY(-4px);box-shadow:var(--shadow)}
+.feature .fi{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;margin-bottom:1rem;background:var(--blue-soft);color:var(--blue)}
+.feature .fi svg{width:22px;height:22px}
+.feature.g .fi{background:var(--green-soft);color:var(--green-d)}
+.feature.a .fi{background:var(--amber-soft);color:var(--amber-d)}
+.feature.r .fi{background:var(--red-soft);color:var(--red-d)}
+.feature h4{font-size:1.08rem;font-weight:800;margin-bottom:.3rem}
+.feature p{font-size:.9rem;color:var(--muted)}
+@media (max-width:900px){.features{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.features{grid-template-columns:1fr}}
+
+/* ==========================================================================
+   8. Live UI kit
+   ========================================================================== */
+.kit{display:grid;grid-template-columns:1.1fr 1fr;gap:1.4rem}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:1.5rem;box-shadow:var(--shadow-sm)}
+.panel h4{font-size:1rem;font-weight:800;margin-bottom:.2rem}
+.panel .sub{font-size:.85rem;color:var(--muted);margin-bottom:1.1rem}
+.btn-row{display:flex;flex-wrap:wrap;gap:.6rem}
+.sb-demo{display:flex;height:330px;border-radius:16px;overflow:hidden;border:1px solid #dbe5f4;background:#f4f8ff;position:relative}
+.sb{width:220px;flex:0 0 auto;background:linear-gradient(180deg,#eff6ff,#dbeafe);border-right:1px solid #cfe0f7;padding:.9rem .7rem;display:flex;flex-direction:column;gap:.25rem;transition:width .35s cubic-bezier(.3,.8,.2,1);overflow:hidden;color:#1e3a5f}
+.sb .sb-brand{display:flex;align-items:center;gap:.55rem;font-weight:800;padding:.2rem .4rem .8rem;white-space:nowrap;color:#0f2544}
+.sb .sb-brand .brand-mark{width:30px;height:30px;flex:0 0 30px;border-radius:9px}
+.sb a{display:flex;align-items:center;gap:.7rem;padding:.55rem .6rem;border-radius:10px;font-size:.88rem;font-weight:600;white-space:nowrap}
+.sb a svg{width:18px;height:18px;flex:0 0 18px}
+.sb a.on{background:#fff;color:#2563eb;box-shadow:0 4px 12px rgba(37,99,235,.12)}
+.sb a:hover:not(.on){background:rgba(255,255,255,.6)}
+.sb-demo.collapsed .sb{width:62px}
+.sb-demo.collapsed .sb span{opacity:0}
+.sb span{transition:opacity .2s}
+.sb-main{flex:1;padding:1rem;display:grid;align-content:start;gap:.7rem;color:#0f2544}
+.sb-main .skel{height:12px;border-radius:6px;background:#e2ebf8}
+.sb-main .skc{height:70px;border-radius:12px;background:#fff;border:1px solid #e2ebf8}
+.sb-demo.mobile .sb{position:absolute;inset:0 auto 0 0;z-index:2;transform:translateX(-105%);transition:transform .35s;box-shadow:10px 0 30px rgba(15,37,68,.18);width:220px}
+.sb-demo.mobile.drawer .sb{transform:none}
+.sb-demo.mobile .scrim{position:absolute;inset:0;background:rgba(15,37,68,.35);opacity:0;pointer-events:none;transition:opacity .3s;z-index:1}
+.sb-demo.mobile.drawer .scrim{opacity:1}
+.seg{display:inline-flex;padding:.25rem;border-radius:12px;background:var(--bg-2);border:1px solid var(--line);margin-bottom:.9rem}
+.seg button{padding:.42rem .8rem;border-radius:9px;font-size:.82rem;font-weight:700;color:var(--muted)}
+.seg button.on{background:var(--card);color:var(--blue);box-shadow:var(--shadow-sm)}
+.form-card{max-width:460px;margin:0 auto;display:grid;gap:.9rem}
+.field{display:grid;gap:.35rem}
+.field label{font-size:.82rem;font-weight:700;color:var(--ink-2)}
+.input{width:100%;padding:.75rem .95rem;border-radius:12px;border:1.5px solid var(--line-2);background:var(--card);color:var(--ink);font:inherit;font-size:.93rem;transition:border-color .2s,box-shadow .2s}
+.input:focus{outline:none;border-color:var(--blue-2);box-shadow:0 0 0 4px rgba(59,130,246,.18)}
+.field.err .input{border-color:var(--red-2);background:color-mix(in srgb,var(--red-soft) 40%,var(--card))}
+.field.ok .input{border-color:var(--green-2)}
+.hint{font-size:.78rem;color:var(--muted)}
+.field.err .hint{color:var(--red-d);font-weight:600}
+.field.ok .hint{color:var(--green-d);font-weight:600}
+.pw{position:relative}.pw .input{padding-right:2.8rem}
+.pw button{position:absolute;right:.55rem;top:50%;transform:translateY(-50%);width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--muted)}
+.pw button svg{width:18px;height:18px}
+.kit>*,.sb-main{min-width:0}
+@media (max-width:900px){.kit{grid-template-columns:1fr}}
+@media (max-width:520px){.panel{padding:1.1rem}.sb{width:180px}}
+
+/* Toasts */
+.toasts{position:fixed;right:1.2rem;bottom:1.2rem;z-index:200;display:grid;gap:.6rem;width:min(360px,calc(100vw - 2.4rem))}
+.toast{display:flex;gap:.75rem;align-items:flex-start;padding:.9rem 1rem;border-radius:14px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--blue);box-shadow:var(--shadow-lg);animation:tin .4s cubic-bezier(.2,.8,.2,1)}
+.toast.out{animation:tout .35s forwards}
+.toast .ti{width:28px;height:28px;flex:0 0 28px;border-radius:9px;display:grid;place-items:center;background:var(--blue-soft);color:var(--blue)}
+.toast .ti svg{width:16px;height:16px}
+.toast b{display:block;font-size:.9rem}.toast span{font-size:.82rem;color:var(--muted)}
+.toast.success{border-left-color:var(--green)}.toast.success .ti{background:var(--green-soft);color:var(--green-d)}
+.toast.error{border-left-color:var(--red)}.toast.error .ti{background:var(--red-soft);color:var(--red-d)}
+.toast.warning{border-left-color:var(--amber)}.toast.warning .ti{background:var(--amber-soft);color:var(--amber-d)}
+@keyframes tin{from{opacity:0;transform:translateY(16px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes tout{to{opacity:0;transform:translateX(30px)}}
+
+/* ==========================================================================
+   9. Lightbox
+   ========================================================================== */
+.lb{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;padding:clamp(.6rem,3vw,2rem);background:rgba(8,18,40,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.lb.open{display:flex;animation:fadeIn .3s}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.lb-box{width:min(1320px,100%);max-height:100%;display:grid;grid-template-columns:1fr 320px;background:var(--card);border-radius:var(--r-lg);overflow:hidden;box-shadow:0 50px 120px rgba(0,0,0,.45);animation:zoomIn .4s cubic-bezier(.2,.8,.2,1)}
+@keyframes zoomIn{from{opacity:0;transform:scale(.96) translateY(10px)}to{opacity:1;transform:none}}
+.lb-stage{padding:1.2rem;background:linear-gradient(160deg,var(--bg-2),var(--bg));overflow:auto;display:grid;align-items:center}
+.lb-side{padding:1.6rem 1.5rem;display:flex;flex-direction:column;gap:.9rem;border-left:1px solid var(--line);overflow:auto}
+.lb-side>.role-badge,.lb-side>.demo-pill{align-self:flex-start}
+.lb-side h3{font-family:var(--serif);font-size:1.6rem;font-weight:600;letter-spacing:-.01em;line-height:1.15}
+.lb-side p{color:var(--muted);font-size:.92rem}
+.lb-side ul{list-style:none;display:grid;gap:.55rem}
+.lb-side li{display:flex;gap:.6rem;font-size:.9rem}
+.lb-side li::before{content:"";flex:0 0 8px;height:8px;margin-top:.5rem;border-radius:50%;background:var(--blue-2);box-shadow:0 0 0 4px var(--blue-soft)}
+.lb-nav{display:flex;gap:.5rem;margin-top:auto;align-items:center}
+.lb-nav .count{margin-left:auto;font-size:.8rem;color:var(--muted);font-weight:700}
+.lb-close{position:absolute;top:1rem;right:1rem;z-index:2;background:rgba(255,255,255,.95);color:#0f2544}
+@media (max-width:980px){.lb-box{grid-template-columns:1fr;overflow:auto}.lb-side{border-left:0;border-top:1px solid var(--line)}}
+
+/* ==========================================================================
+   10. Gallery CTA + footer + reveal
+   ========================================================================== */
+.cta-band{position:relative;border-radius:32px;overflow:hidden;padding:clamp(2.4rem,6vw,4rem);color:#fff;background:linear-gradient(120deg,#1d4ed8,#2563eb 45%,#3b82f6);box-shadow:var(--shadow-lg);display:grid;grid-template-columns:1.2fr 1fr;gap:2rem;align-items:center}
+.cta-band::before{content:"";position:absolute;inset:0;background:radial-gradient(500px 300px at 90% 10%,rgba(255,255,255,.22),transparent 60%),radial-gradient(400px 260px at 0% 100%,rgba(184,146,90,.35),transparent 60%)}
+.cta-band>*{position:relative}
+.cta-band .display{color:#fff}
+.cta-band p{color:rgba(255,255,255,.85)}
+.cta-band .eyebrow{color:#fde7c2}
+.cta-band .btn-ghost{background:#fff;color:#1d4ed8;border:0}
+.cta-thumbs{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;transform:rotate(-3deg)}
+.cta-thumbs .frame{box-shadow:0 20px 40px rgba(0,0,0,.25)}
+@media (max-width:860px){.cta-band{grid-template-columns:1fr}}
+footer{margin-top:4rem;border-top:1px solid var(--line);background:var(--card)}
+footer .wrap{padding:2.6rem 0;display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:2rem}
+footer h5{font-size:.75rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:.7rem}
+footer p,footer li{font-size:.9rem;color:var(--muted)}
+footer ul{list-style:none;display:grid;gap:.3rem}
+footer .legal{grid-column:1/-1;padding-top:1.4rem;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;justify-content:space-between;gap:.6rem;font-size:.8rem;color:var(--muted)}
+@media (max-width:760px){footer .wrap{grid-template-columns:1fr}}
+.reveal{opacity:0;transform:translateY(26px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1)}
+.reveal.in{opacity:1;transform:none}
+.d1{transition-delay:.08s}.d2{transition-delay:.16s}.d3{transition-delay:.24s}
+
+/* Gallery page */
+.filters{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center;margin-bottom:2.2rem}
+.chip{padding:.55rem 1rem;border-radius:999px;border:1px solid var(--line-2);background:var(--card);font-weight:700;font-size:.88rem;color:var(--ink-2);transition:all .2s}
+.chip .c{margin-left:.35rem;font-size:.75rem;color:var(--muted)}
+.chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.chip.on .c{color:rgba(255,255,255,.8)}
+.group-title{display:flex;align-items:center;gap:.8rem;margin:2.6rem 0 1.2rem;font-family:var(--serif);font-size:1.6rem;font-weight:600}
+.group-title:first-child{margin-top:0}
+.group-title::after{content:"";flex:1;height:1px;background:var(--line)}
+
+/* ==========================================================================
+   11. App mockup styles (scoped to .m, rendered at 1280×800 then scaled)
+   ========================================================================== */
+.m{font-family:var(--sans);color:#0f2544;background:#f4f8ff;width:100%;height:100%;display:flex;font-size:14px;line-height:1.45;overflow:hidden;position:relative}
+.m *{box-sizing:border-box}
+.m svg{flex:0 0 auto;width:16px;height:16px}
+.m-card h3 svg{width:17px;height:17px;color:#2563eb}
+.m-b svg{width:11px;height:11px}
+.m-f label svg{width:14px;height:14px}
+.m .m-demo{position:absolute;right:14px;bottom:12px;z-index:9;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:4px 9px;border-radius:999px;background:#fef3c7;color:#b45309;border:1px solid #fde68a}
+.m-side{width:236px;flex:0 0 236px;background:linear-gradient(180deg,#eff6ff,#dbeafe);border-right:1px solid #cfe0f7;padding:18px 14px;display:flex;flex-direction:column;gap:3px;color:#1e3a5f}
+.m-side.mini{width:76px;flex-basis:76px;align-items:center}
+.m-logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;padding:2px 8px 16px;color:#0f2544}
+.m-logo i{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(135deg,#3b82f6,#1d4ed8);color:#fff;font-style:normal}
+.m-logo i svg{width:19px;height:19px}
+.m-logo small{display:block;font-size:10px;color:#64748b;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.m-nav{display:flex;align-items:center;gap:11px;padding:9px 11px;border-radius:10px;font-weight:600;font-size:13.5px}
+.m-nav svg{width:18px;height:18px}
+.m-nav.on{background:#fff;color:#2563eb;box-shadow:0 4px 12px rgba(37,99,235,.12)}
+.m-nav .cnt{margin-left:auto;font-size:11px;font-weight:800;background:#dc2626;color:#fff;border-radius:999px;padding:1px 7px}
+.m-sec{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#64748b;padding:14px 11px 5px}
+.m-user{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:rgba(255,255,255,.7)}
+.m-av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:12px;background:linear-gradient(135deg,#60a5fa,#2563eb);flex:0 0 auto}
+.m-user b{display:block;font-size:12.5px}.m-user span{font-size:11px;color:#64748b}
+.m-main{flex:1;display:flex;flex-direction:column;min-width:0}
+.m-top{height:62px;flex:0 0 62px;display:flex;align-items:center;gap:14px;padding:0 26px;background:#fff;border-bottom:1px solid #e2ebf8}
+.m-top h1{font-size:19px;font-weight:800;letter-spacing:-.01em}
+.m-crumb{font-size:12px;color:#64748b}
+.m-search{margin-left:auto;display:flex;align-items:center;gap:8px;width:260px;height:38px;padding:0 12px;border-radius:10px;background:#f4f8ff;border:1px solid #e2ebf8;color:#94a3b8;font-size:13px;white-space:nowrap;overflow:hidden}
+.m-search svg{width:16px;height:16px}
+.m-ib{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;border:1px solid #e2ebf8;color:#475569;position:relative}
+.m-ib svg{width:18px;height:18px}
+.m-ib .dot{position:absolute;top:7px;right:8px;width:8px;height:8px;border-radius:50%;background:#dc2626;border:2px solid #fff}
+.m-rolepill{font-size:11px;font-weight:800;padding:5px 10px;border-radius:999px;background:#dbeafe;color:#1d4ed8}
+.m-body{flex:1;padding:22px 26px;display:grid;gap:18px;align-content:start;overflow:hidden}
+.m-grid{display:grid;gap:16px}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}.g6{grid-template-columns:repeat(6,1fr)}
+.g-2-1{grid-template-columns:2fr 1fr}.g-1-2{grid-template-columns:1fr 2fr}.g-3-2{grid-template-columns:3fr 2fr}
+.m-card{background:#fff;border:1px solid #e2ebf8;border-radius:14px;padding:16px 18px;box-shadow:0 4px 16px rgba(37,99,235,.05)}
+.m-card h3{font-size:14.5px;font-weight:800;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.m-card h3 .r{margin-left:auto;font-size:12px;font-weight:700;color:#2563eb}
+.m-kpi{display:flex;align-items:center;gap:13px}
+.m-kpi .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:#eff6ff;color:#2563eb;flex:0 0 auto}
+.m-kpi .ic svg{width:21px;height:21px}
+.m-kpi .ic.g{background:#dcfce7;color:#15803d}.m-kpi .ic.a{background:#fef3c7;color:#b45309}.m-kpi .ic.r{background:#fee2e2;color:#b91c1c}.m-kpi .ic.v{background:#ede9fe;color:#6d28d9}
+.m-kpi .v{font-size:22px;font-weight:800;letter-spacing:-.01em;line-height:1.1}
+.m-kpi .l{font-size:12px;color:#64748b;font-weight:600}
+.m-kpi .t{font-size:11px;font-weight:700;color:#15803d}
+.m-b{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;letter-spacing:.02em}
+.b-g{background:#dcfce7;color:#15803d}.b-r{background:#fee2e2;color:#b91c1c}.b-a{background:#fef3c7;color:#b45309}.b-b{background:#dbeafe;color:#1d4ed8}.b-s{background:#f1f5f9;color:#475569}.b-v{background:#ede9fe;color:#6d28d9}
+.m-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 15px;border-radius:10px;font-weight:700;font-size:13px;color:#fff;background:linear-gradient(135deg,#3b82f6,#2563eb);white-space:nowrap}
+.m-btn svg{width:15px;height:15px}
+.m-btn.g{background:linear-gradient(135deg,#22c55e,#16a34a)}.m-btn.r{background:linear-gradient(135deg,#ef4444,#dc2626)}.m-btn.a{background:linear-gradient(135deg,#f59e0b,#d97706)}
+.m-btn.o{background:#fff;color:#1e3a5f;border:1px solid #cbd9ee}
+.m-btn.sm{height:28px;padding:0 10px;font-size:11.5px;border-radius:8px}
+.m-btn.lg{height:44px;padding:0 22px;font-size:14px;border-radius:12px}
+.m-tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:12.8px}
+.m-tbl th{text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#64748b;font-weight:800;padding:10px 12px;background:#f4f8ff;border-bottom:1px solid #e2ebf8}
+.m-tbl th:first-child{border-top-left-radius:10px}.m-tbl th:last-child{border-top-right-radius:10px}
+.m-tbl td{padding:10px 12px;border-bottom:1px solid #eef3fb;vertical-align:middle}
+.m-tbl.cmp td{padding:6.5px 12px}
+.m-tbl tr:last-child td{border-bottom:0}
+.m-tbl .nm{display:flex;align-items:center;gap:9px;font-weight:700}
+.m-tbl .nm .m-av{width:28px;height:28px;font-size:10.5px}
+.m-tbl .sub{font-size:11px;color:#64748b;font-weight:500}
+.m-f{display:grid;gap:5px}
+.m-f label{font-size:12px;font-weight:700;color:#1e3a5f}
+.m-in{height:40px;border-radius:10px;border:1.5px solid #cbd9ee;background:#fff;padding:0 12px;display:flex;align-items:center;gap:8px;font-size:13px;color:#0f2544}
+.m-in.ph{color:#94a3b8}
+.m-in svg{width:16px;height:16px;color:#94a3b8}
+.m-in .end{margin-left:auto}
+.m-in.focus{border-color:#3b82f6;box-shadow:0 0 0 4px rgba(59,130,246,.16)}
+.m-in.err{border-color:#ef4444;background:#fff7f7}
+.m-in.ok{border-color:#22c55e}
+.m-help{font-size:11px;color:#64748b}.m-help.err{color:#b91c1c;font-weight:700}.m-help.ok{color:#15803d;font-weight:700}
+.m-sel::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid #64748b;border-bottom:2px solid #64748b;transform:rotate(45deg) translateY(-3px)}
+.m-row{display:flex;align-items:center;gap:10px}
+.m-sp{margin-left:auto}
+.m-muted{color:#64748b}
+.m-prog{height:8px;border-radius:9px;background:#e2ebf8;overflow:hidden}
+.m-prog i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#3b82f6,#2563eb)}
+.m-prog i.g{background:linear-gradient(90deg,#22c55e,#16a34a)}.m-prog i.a{background:linear-gradient(90deg,#fbbf24,#d97706)}.m-prog i.r{background:linear-gradient(90deg,#f87171,#dc2626)}
+.m-list{display:grid;gap:2px}
+.m-li{display:flex;align-items:center;gap:11px;padding:9px 4px;border-bottom:1px solid #eef3fb}
+.m-li:last-child{border-bottom:0}
+.m-li .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:#eff6ff;color:#2563eb;flex:0 0 auto}
+.m-li .ic svg{width:17px;height:17px}
+.m-li b{font-size:13px;display:block}.m-li span{font-size:11.5px;color:#64748b}
+.m-banner{position:relative;border-radius:18px;overflow:hidden;color:#fff;padding:24px 28px;background:linear-gradient(120deg,#1d4ed8,#3b82f6);min-height:150px}
+.m-banner .img{position:absolute;right:0;top:0;bottom:0;width:46%;background-size:cover;background-position:center;-webkit-mask-image:linear-gradient(90deg,transparent,#000 45%);mask-image:linear-gradient(90deg,transparent,#000 45%);opacity:.95}
+.m-banner h2{font-family:var(--serif);font-size:28px;font-weight:600;letter-spacing:-.01em;position:relative}
+.m-banner p{opacity:.85;max-width:52%;position:relative;font-size:13.5px;margin-top:4px}
+.m-banner .acts{position:relative;display:flex;gap:10px;margin-top:16px}
+.m-banner .m-btn.o{background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.35)}
+.m-banner .m-btn.w{background:#fff;color:#1d4ed8}
+.m-ringbig{--p:62;width:128px;height:128px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#2563eb calc(var(--p)*1%),#e2ebf8 0);flex:0 0 auto}
+.m-ringbig>div{width:100px;height:100px;border-radius:50%;background:#fff;display:grid;place-items:center;text-align:center}
+.m-ringbig b{font-size:24px;line-height:1}.m-ringbig span{font-size:10.5px;color:#64748b;font-weight:700}
+.m-qa{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.m-qa div{border:1px solid #e2ebf8;border-radius:12px;padding:12px 8px;text-align:center;font-size:12px;font-weight:700;display:grid;justify-items:center;gap:7px;background:#fbfdff}
+.m-qa .ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:#eff6ff;color:#2563eb}
+.m-qa .ic svg{width:18px;height:18px}
+.m-qa .ic.g{background:#dcfce7;color:#15803d}.m-qa .ic.a{background:#fef3c7;color:#b45309}.m-qa .ic.r{background:#fee2e2;color:#b91c1c}
+.m-toggle{width:42px;height:24px;border-radius:999px;background:#cbd5e1;position:relative;flex:0 0 auto}
+.m-toggle::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.m-toggle.on{background:#16a34a}.m-toggle.on::after{left:21px}
+.m-fp{position:relative;width:150px;height:150px;border-radius:28px;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#eff6ff,#dbeafe);color:#2563eb;overflow:hidden;margin:0 auto}
+.m-fp svg{width:96px;height:96px}
+.m-fp::after{content:"";position:absolute;left:10%;right:10%;height:3px;border-radius:3px;background:#22c55e;box-shadow:0 0 14px 4px rgba(34,197,94,.6);top:20%;animation:scan 2.4s ease-in-out infinite}
+@keyframes scan{0%,100%{top:18%}50%{top:78%}}
+.m-room{border-radius:10px;padding:8px;font-size:11.5px;font-weight:800;display:grid;gap:5px;border:1.5px solid}
+.m-room .beds{display:flex;gap:3px}.m-room .beds i{flex:1;height:6px;border-radius:3px;background:currentColor;opacity:.3}.m-room .beds i.f{opacity:1}
+.rm-full{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}
+.rm-part{background:#fffbeb;border-color:#fde68a;color:#b45309}
+.rm-free{background:#f0fdf4;border-color:#bbf7d0;color:#15803d}
+.rm-fix{background:#fef2f2;border-color:#fecaca;color:#b91c1c}
+.m-bars{display:flex;align-items:flex-end;gap:12px;height:150px;padding-top:10px}
+.m-bars div{flex:1;display:grid;gap:6px;justify-items:center;font-size:10.5px;color:#64748b;font-weight:700}
+.m-bars i{display:block;width:100%;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,#60a5fa,#2563eb)}
+.m-bars i.g{background:linear-gradient(180deg,#4ade80,#16a34a)}
+.m-center{display:grid;place-items:start center;padding-top:6px}
+.m-formcard{width:640px;background:#fff;border:1px solid #e2ebf8;border-radius:18px;box-shadow:0 18px 40px -20px rgba(37,99,235,.35);overflow:hidden}
+.m-formcard .hd{padding:18px 24px;background:linear-gradient(120deg,#eff6ff,#fff);border-bottom:1px solid #e2ebf8;display:flex;align-items:center;gap:12px}
+.m-formcard .hd .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,#3b82f6,#2563eb);color:#fff}
+.m-formcard .hd .ic svg{width:20px;height:20px}
+.m-formcard .hd b{font-size:17px;display:block}.m-formcard .hd span{font-size:12px;color:#64748b}
+.m-formcard .bd{padding:20px 24px;display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
+.m-formcard .bd .full{grid-column:1/-1}
+.m-formcard .ft{padding:14px 24px;border-top:1px solid #e2ebf8;display:flex;justify-content:flex-end;gap:10px;background:#fbfdff}
+.m-tl{display:grid;gap:0}
+.m-tl div{display:grid;grid-template-columns:18px 1fr auto;gap:12px;padding:9px 0;position:relative;font-size:12.5px}
+.m-tl div::before{content:"";width:10px;height:10px;border-radius:50%;margin:4px 0 0 4px;background:#3b82f6;box-shadow:0 0 0 4px #dbeafe}
+.m-tl div.g::before{background:#16a34a;box-shadow:0 0 0 4px #dcfce7}.m-tl div.r::before{background:#dc2626;box-shadow:0 0 0 4px #fee2e2}.m-tl div.a::before{background:#d97706;box-shadow:0 0 0 4px #fef3c7}
+.m-tl div::after{content:"";position:absolute;left:8.5px;top:24px;bottom:-6px;width:1.5px;background:#e2ebf8}
+.m-tl div:last-child::after{display:none}
+.m-tl time{font-size:11px;color:#64748b;font-family:var(--mono)}
+.m-chips{display:flex;gap:8px;flex-wrap:wrap}
+.m-chip{height:32px;padding:0 13px;border-radius:999px;border:1px solid #cbd9ee;background:#fff;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#1e3a5f}
+.m-chip.on{background:#2563eb;border-color:#2563eb;color:#fff}
+.m-toast{display:flex;gap:10px;align-items:center;padding:11px 14px;border-radius:12px;background:#fff;border:1px solid #e2ebf8;border-left:4px solid #16a34a;box-shadow:0 10px 30px -10px rgba(15,37,68,.25);font-size:12.5px}
+.m-toast.r{border-left-color:#dc2626}.m-toast.a{border-left-color:#d97706}.m-toast.b{border-left-color:#2563eb}
+.m-toast .ic{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:#dcfce7;color:#15803d}
+.m-toast.r .ic{background:#fee2e2;color:#b91c1c}.m-toast.a .ic{background:#fef3c7;color:#b45309}.m-toast.b .ic{background:#dbeafe;color:#1d4ed8}
+.m-toast .ic svg{width:15px;height:15px}
+.m-stripe{border-radius:16px;overflow:hidden;border:1px solid #e2ebf8;background:#fff;box-shadow:0 18px 40px -20px rgba(99,91,255,.45)}
+.m-stripe .sh{background:linear-gradient(120deg,#635bff,#7a73ff);color:#fff;padding:16px 18px}
+.m-stripe .sh small{opacity:.8;font-size:11px}
+.m-stripe .sh b{display:block;font-size:24px}
+.m-stripe .sb2{padding:16px 18px;display:grid;gap:11px}
+.m-stripe .m-btn{background:linear-gradient(135deg,#7a73ff,#635bff);height:42px}
+.m-cardnum{display:flex;gap:8px;align-items:center;font-family:var(--mono);font-size:13px}
+.m-ph{border:2px dashed #bfdbfe;border-radius:14px;background:#f8fbff;display:grid;place-items:center;text-align:center;padding:18px;color:#64748b;font-size:12px;gap:6px}
+.m-ph svg{width:26px;height:26px;color:#3b82f6}
+/* Public pages (no sidebar) */
+.m-pub{flex-direction:column;background:#f4f8ff}
+.m-pnav{height:66px;display:flex;align-items:center;gap:22px;padding:0 48px;background:rgba(255,255,255,.85);border-bottom:1px solid #e2ebf8}
+.m-pnav a{font-size:13.5px;font-weight:600;color:#1e3a5f}
+.m-auth{flex:1;display:grid;grid-template-columns:1.05fr 1fr;gap:0}
+.m-authl{position:relative;overflow:hidden;padding:40px 44px;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;background:#1d4ed8}
+.m-authl .img{position:absolute;inset:0;background-size:cover;background-position:center}
+.m-authl::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(29,78,216,.1) 20%,rgba(15,37,68,.88))}
+.m-authl>*:not(.img){position:relative;z-index:1}
+.m-authl h2{font-family:var(--serif);font-size:32px;font-weight:600;line-height:1.1;letter-spacing:-.01em}
+.m-authl ul{list-style:none;display:grid;gap:8px;margin-top:16px;font-size:13.5px}
+.m-authl li{display:flex;gap:9px;align-items:center}
+.m-authl li i{width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.2);display:grid;place-items:center;font-style:normal}
+.m-authl li i svg{width:12px;height:12px}
+.m-authr{display:grid;place-items:center;padding:24px}
+.m-authcard{width:440px;background:#fff;border-radius:20px;border:1px solid #e2ebf8;box-shadow:0 30px 60px -30px rgba(37,99,235,.4);padding:26px 28px;display:grid;gap:13px}
+.m-authcard h3{font-size:22px;font-weight:800;letter-spacing:-.01em}
+.m-rtabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;border-radius:14px;background:#eff6ff}
+.m-rtabs div{display:grid;justify-items:center;gap:3px;padding:8px 2px;border-radius:10px;font-size:11px;font-weight:800;color:#475569}
+.m-rtabs div svg{width:17px;height:17px}
+.m-rtabs div.on{background:#fff;color:#2563eb;box-shadow:0 4px 12px rgba(37,99,235,.15)}
+.m-hero{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;padding:30px 60px}
+.m-hero h1{font-family:var(--serif);font-size:54px;font-weight:500;line-height:1.04;letter-spacing:-.02em}
+.m-hero h1 em{color:#2563eb}
+.m-hero .img{height:440px;border-radius:24px;background-size:cover;background-position:center;box-shadow:0 30px 60px -25px rgba(37,99,235,.45);position:relative}
+.m-hero .fl{position:absolute;background:rgba(255,255,255,.9);border-radius:14px;padding:10px 14px;box-shadow:0 14px 30px -10px rgba(15,37,68,.3);font-size:12px}
+.m-hero .fl b{display:block;font-size:20px}
+.m-kstrip{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:#e2ebf8;border:1px solid #e2ebf8;border-radius:16px;overflow:hidden;margin-top:24px}
+.m-kstrip div{background:#fff;padding:12px;text-align:center}
+.m-kstrip b{display:block;font-family:var(--serif);font-size:26px;color:#2563eb;font-weight:600}
+.m-kstrip span{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#64748b}
+/* Profile header */
+.m-phead{border-radius:18px;background:linear-gradient(120deg,#1d4ed8,#3b82f6);color:#fff;padding:22px 26px;display:flex;align-items:center;gap:20px;position:relative;overflow:hidden}
+.m-phead::after{content:"";position:absolute;right:-60px;top:-80px;width:280px;height:280px;border-radius:50%;background:rgba(255,255,255,.08)}
+.m-phead .big{width:84px;height:84px;border-radius:50%;border:4px solid rgba(255,255,255,.5);background:linear-gradient(135deg,#93c5fd,#1e40af);display:grid;place-items:center;font-size:28px;font-weight:800;position:relative}
+.m-phead .big i{position:absolute;right:-2px;bottom:-2px;width:28px;height:28px;border-radius:50%;background:#fff;color:#2563eb;display:grid;place-items:center}
+.m-phead .big i svg{width:14px;height:14px}
+.m-phead h2{font-size:22px;font-weight:800}
+.m-phead .meta{display:flex;gap:16px;font-size:12.5px;opacity:.9;margin-top:4px}
+/* Sidebar states mockup */
+.m-states{display:grid;grid-template-columns:1.25fr .9fr .9fr;gap:22px;padding:28px;width:100%}
+.m-state{border-radius:16px;overflow:hidden;border:1px solid #dbe5f4;background:#fff;display:flex;flex-direction:column;box-shadow:0 14px 30px -18px rgba(37,99,235,.35)}
+.m-state .lab{padding:10px 14px;font-size:12px;font-weight:800;border-bottom:1px solid #e2ebf8;display:flex;align-items:center;gap:8px}
+.m-state .in{flex:1;display:flex;position:relative;background:#f4f8ff}
+.m-state .m-side{padding:14px 10px}
+.m-mobile{width:100%;max-width:250px;margin:0 auto;border-radius:26px;border:8px solid #0f2544;overflow:hidden;position:relative;background:#f4f8ff;height:100%}
+.m-mobile .bar{height:46px;background:#fff;border-bottom:1px solid #e2ebf8;display:flex;align-items:center;gap:8px;padding:0 10px;font-weight:800;font-size:13px}
+.m-mobile .scr{position:absolute;inset:46px 0 0 0;background:rgba(15,37,68,.4)}
+.m-mobile .m-side{position:absolute;top:46px;left:0;bottom:0;width:180px;box-shadow:12px 0 30px rgba(15,37,68,.25);padding:12px 8px}
+/* Exports */
+.m-exp{display:flex;flex-direction:column;gap:10px;border:1px solid #e2ebf8;border-radius:14px;padding:16px;background:#fff}
+.m-exp .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:#eff6ff;color:#2563eb}
+.m-exp .ic svg{width:20px;height:20px}
+.m-exp b{font-size:14px}.m-exp span{font-size:12px;color:#64748b}
+.m-exp .acts{display:flex;gap:8px;margin-top:auto}
+/* Phone mockups */
+.m.phone{flex-direction:column;font-size:13px}
+.m.phone .m-ptop{height:54px;display:flex;align-items:center;gap:10px;padding:0 16px;background:#fff;border-bottom:1px solid #e2ebf8;font-weight:800}
+
+</style>
+</head>
+<body>
+<div class="wash" aria-hidden="true"></div>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="Back to the UniAdmin showcase"><span class="brand-mark" data-icon="cap"></span><span>UniAdmin<small>Page gallery</small></span></a>
+    <nav class="nav-links" id="navLinks" aria-label="Sections">
+      <a href="index.html">Showcase</a>
+      <a href="index.html#portals">Portals</a>
+      <a href="index.html#uikit">UI kit</a>
+      <a class="on" href="gallery.html" aria-current="page">Full gallery</a>
+    </nav>
+    <button class="icon-btn menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks"></button>
+    <button class="icon-btn theme-btn" id="themeBtn" aria-label="Switch light or dark theme"></button>
+  </div>
+</header>
+<main>
+  <section class="section" style="padding-top:clamp(2.5rem,6vw,4rem)">
+    <div class="wrap">
+      <div class="section-head center">
+        <span class="eyebrow">Gallery</span>
+        <h1 class="display" style="font-size:clamp(2.2rem,5vw,3.6rem)">Every page, <em>every</em> role.</h1>
+        <p class="lead">25 page mockups drawn in the live UniAdmin style. Filter by portal and click any page to open it full size. Use the arrow keys to move between pages.</p>
+        <span class="demo-pill">All names, rooms and amounts are sample / demo data</span>
+      </div>
+      <div class="filters" id="filters" role="group" aria-label="Filter pages by role"></div>
+      <div id="gallery" data-scope></div>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="wrap">
+    <div><a class="brand" href="index.html"><span class="brand-mark" data-icon="cap"></span><span>UniAdmin<small>University Administration Management System</small></span></a></div>
+    <div><h5>Project</h5><ul><li>UET Mardan · CS FYP 2024–25</li></ul></div>
+    <div><h5>Team</h5><ul><li>Mumtaz Ali · Muhammad Maaz · Muhammad Abubakar</li><li>Supervisor: Dr. Sarwar Shah Saib</li></ul></div>
+    <div class="legal"><span>UET Mardan · CS FYP 2024–25 · UniAdmin showcase</span><span>All names, rooms and amounts shown are sample / demo data.</span></div>
+  </div>
+</footer>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-labelledby="lbTitle">
+  <div class="lb-box" style="position:relative">
+    <button class="icon-btn lb-close" id="lbClose" aria-label="Close preview"></button>
+    <div class="lb-stage" id="lbStage"></div>
+    <aside class="lb-side" id="lbSide"></aside>
+  </div>
+</div>
+
+<script>
+/* ==========================================================================
+   UniAdmin page mockups. Every page is drawn as real HTML at 1280×800 and
+   scaled to fit its browser frame. All people, rooms and amounts are
+   SAMPLE / DEMO data, not records from the live database.
+   ========================================================================== */
+const IMG = 'assets/';
+const ICONS = {
+  home:'<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  users:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4.13a4 4 0 0 1 0 7.75M22 21c0-3-1.5-5-4-5.7"/>',
+  wallet:'<rect x="2" y="5" width="20" height="15" rx="2.5"/><path d="M2 10h20M16 15h2"/>',
+  utensils:'<path d="M4 3v8a3 3 0 0 0 6 0V3M7 3v18M17 3c-2 0-3 2-3 6s1 5 3 5v7"/>',
+  chat:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>',
+  visitor:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6"/>',
+  building:'<path d="M3 21h18M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/>',
+  bed:'<path d="M2 20V7M2 14h20v6M22 14a4 4 0 0 0-4-4h-7v4"/><circle cx="6.5" cy="11" r="1.6"/>',
+  bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0"/>',
+  shield:'<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M9 12l2 2 4-4"/>',
+  alert:'<path d="M12 3 2 21h20z"/><path d="M12 10v5M12 18h.01"/>',
+  chart:'<path d="M3 3v18h18M7 15v-4M12 15V7M17 15v-7"/>',
+  download:'<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
+  upload:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+  log:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  mail:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 6 10 7 10-7"/>',
+  fp:'<path d="M12 11v4M8.5 12a3.5 3.5 0 0 1 7 0v2a8 8 0 0 1-1 4M5.2 10.5a7 7 0 0 1 13.6 0V14M6.5 19a10 10 0 0 0 1.5-5v-1.5M2.5 8.5a10.5 10.5 0 0 1 19 0M10 21.5a13 13 0 0 0 2-6.5"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff:'<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  check:'<path d="M5 12l5 5L19 8"/>',
+  x:'<path d="M6 6l12 12M18 6 6 18"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  cap:'<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5M22 9v5"/>',
+  key:'<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 21 2M16 7l3 3"/>',
+  camera:'<path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.5"/>',
+  menu:'<path d="M3 6h18M3 12h18M3 18h18"/>',
+  megaphone:'<path d="M3 11v2a1 1 0 0 0 1 1h3l7 5V5L7 10H4a1 1 0 0 0-1 1zM18 8.5a5 5 0 0 1 0 7"/>',
+  arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+  left:'<path d="M15 6l-6 6 6 6"/>', right:'<path d="M9 6l6 6-6 6"/>',
+  max:'<path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  filter:'<path d="M3 5h18l-7 8v6l-4 2v-8z"/>',
+  receipt:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  crown:'<path d="M3 19h18M4 8l4 4 4-7 4 7 4-4-2 10H6z"/>',
+  card:'<rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20M6 15h4"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  sparkle:'<path d="M12 3l2 5.5L19.5 10 14 12l-2 5.5L10 12 4.5 10 10 8.5z"/>',
+  pdf:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 14h8M8 17h5"/>',
+  csv:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
+  logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  edit:'<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  trash:'<path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+};
+const ic = (n, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+const bg = (file, fallback = 'linear-gradient(135deg,#bcd6ff,#ffe9d2)') => `background-image:url('${IMG}${file}'),${fallback}`;
+
+/* ---------- Shared shell pieces ---------- */
+const NAV = {
+  student: [['home','Dashboard','dash'],['user','My Profile','profile'],['wallet','Account Book','pay'],['utensils','Mess & Attendance','mess'],['chat','Complaints','comp'],['visitor','Visitor Requests','vis'],['megaphone','Notices','notice']],
+  warden: [['home','Dashboard','dash'],['grid','Room Occupancy','rooms'],['visitor','Visitor Approvals','vis',4],['chat','Complaints Inbox','comp',6],['megaphone','Notices','notice'],['alert','Disciplinary','disc'],['utensils','Mess Approvals','mess',3]],
+  admin: [['home','Dashboard','dash'],['users','Students','students'],['building','Hostels','hostels'],['bed','Assign Hostel','assign'],['wallet','Fee Management','fees'],['utensils','Mess Management','mess'],['megaphone','Notices','notice'],['download','Exports','exp']],
+  owner: [['chart','System Overview','dash'],['shield','Users & Roles','users'],['log','Audit Log','audit'],['mail','Email Log','email'],['download','Platform Exports','exp'],['building','Hostels','hostels']],
+};
+const WHO = {
+  student: ['AK','Ayesha Khan','Student · CS-21','linear-gradient(135deg,#38bdf8,#0369a1)'],
+  warden: ['IS','Imran Shah','Warden · Block A','linear-gradient(135deg,#4ade80,#15803d)'],
+  admin: ['SN','Saima Noor','University Admin','linear-gradient(135deg,#60a5fa,#1d4ed8)'],
+  owner: ['PO','Platform Owner','Owner · all campuses','linear-gradient(135deg,#a78bfa,#5b21b6)'],
+};
+const ROLE_LABEL = { student:'Student', warden:'Warden', admin:'University Admin', owner:'Platform Owner', public:'Public', shared:'Shared UI' };
+const logo = () => `<div class="m-logo"><i>${ic('cap')}</i><div>UniAdmin<small>UET Mardan</small></div></div>`;
+
+function side(role, active, mini = false) {
+  const items = NAV[role].map(([i, t, k, c]) => `<div class="m-nav ${k === active ? 'on' : ''}">${ic(i)}${mini ? '' : `<span>${t}</span>${c ? `<span class="cnt">${c}</span>` : ''}`}</div>`).join('');
+  const [ini, name, sub, grad] = WHO[role];
+  return `<aside class="m-side ${mini ? 'mini' : ''}">${mini ? `<div class="m-logo"><i>${ic('cap')}</i></div>` : logo()}${items}
+  <div class="m-user"><div class="m-av" style="background:${grad}">${ini}</div>${mini ? '' : `<div><b>${name}</b><span>${sub}</span></div>`}</div></aside>`;
+}
+function shell(role, active, title, crumb, body) {
+  const [ini, , , grad] = WHO[role];
+  return `<div class="m">${side(role, active)}
+  <div class="m-main"><header class="m-top"><div><h1>${title}</h1><div class="m-crumb">${crumb}</div></div>
+  <div class="m-search">${ic('search')}Search students, rooms, receipts…</div>
+  <div class="m-ib">${ic('bell')}<span class="dot"></span></div><span class="m-rolepill">${ROLE_LABEL[role]}</span><div class="m-av" style="background:${grad}">${ini}</div></header>
+  <main class="m-body">${body}</main></div><span class="m-demo">Sample data</span></div>`;
+}
+const kpi = (icn, v, l, tone = '', t = '') => `<div class="m-card m-kpi"><div class="ic ${tone}">${ic(icn)}</div><div><div class="v">${v}</div><div class="l">${l}</div>${t ? `<div class="t">${t}</div>` : ''}</div></div>`;
+const badge = (txt, tone) => `<span class="m-b b-${tone}">${txt}</span>`;
+const av = (ini, g = 'linear-gradient(135deg,#60a5fa,#2563eb)') => `<div class="m-av" style="background:${g}">${ini}</div>`;
+const field = (label, val, opts = {}) => `<div class="m-f ${opts.full ? 'full' : ''}"><label>${label}</label><div class="m-in ${opts.cls || ''} ${opts.ph ? 'ph' : ''}">${opts.icon ? ic(opts.icon) : ''}${val}${opts.end || ''}</div>${opts.help ? `<div class="m-help ${opts.helpCls || ''}">${opts.help}</div>` : ''}</div>`;
+const GRADS = ['linear-gradient(135deg,#38bdf8,#0369a1)','linear-gradient(135deg,#4ade80,#15803d)','linear-gradient(135deg,#fbbf24,#b45309)','linear-gradient(135deg,#f87171,#b91c1c)','linear-gradient(135deg,#a78bfa,#5b21b6)','linear-gradient(135deg,#60a5fa,#1d4ed8)'];
+const g = i => GRADS[i % GRADS.length];
+
+/* ---------- Page definitions ---------- */
+const PAGES = [
+/* ===== Public ===== */
+{ id:'landing', role:'public', title:'Landing / Hero', url:'uniadmin.uetmardan.edu.pk/',
+  desc:'The public front door of UniAdmin: brand, campus lifestyle hero, live KPI strip and clear calls to action.',
+  bullets:['Editorial headline with campus hero imagery','KPI strip: students, rooms, roles, modules','Sign in and Register calls to action','Responsive light-blue layout'],
+  html:()=>`<div class="m m-pub"><nav class="m-pnav">${logo().replace('m-logo','m-logo" style="padding:0')}<a style="margin-left:auto">Features</a><a>Residences</a><a>Dining</a><a>Contact</a><span class="m-btn o">Sign in</span><span class="m-btn">Register</span></nav>
+  <div class="m-hero"><div><div style="font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#b8925a;margin-bottom:14px">University Administration · UET Mardan</div>
+  <h1>Campus life, <em>beautifully</em> administered.</h1><p style="font-size:16px;color:#64748b;margin:16px 0 22px;max-width:460px">Residences, fees, dining, visitors and notices in one calm portal for students, wardens and administrators.</p>
+  <div class="m-row"><span class="m-btn lg">Get started ${ic('arrow')}</span><span class="m-btn lg o">Sign in</span></div>
+  <div class="m-kstrip"><div><b>10+</b><span>Students</span></div><div><b>169</b><span>Rooms</span></div><div><b>4</b><span>Roles</span></div><div><b>12</b><span>Modules</span></div></div></div>
+  <div class="img" style="${bg('campus.svg')}"><div class="fl" style="left:-24px;top:40px"><span class="m-muted">Occupancy</span><b>87%</b></div><div class="fl" style="right:-18px;bottom:46px"><span class="m-muted">Fees collected</span><b style="color:#16a34a">Rs 6.2L</b></div></div></div><span class="m-demo">Sample data</span></div>` },
+{ id:'login', role:'public', title:'Login with role tabs', url:'uniadmin.uetmardan.edu.pk/login/',
+  desc:'One sign-in page for all four roles. The left panel shows a role-specific image and what that role can do.',
+  bullets:['Role tabs: Student, Warden, University Admin, Platform Owner','Password eye toggle and Forgot Password link','Role-specific bullets and campus imagery','Inline validation and friendly error toasts'],
+  html:()=>`<div class="m m-pub"><div class="m-auth"><div class="m-authl"><div class="img" style="${bg('residence.svg')}"></div>
+  <span class="m-b" style="background:rgba(255,255,255,.18);color:#fff;align-self:flex-start;margin-bottom:12px">${ic('user')} Student portal</span>
+  <h2>Your room, fees and meals,<br>in one quiet place.</h2><ul><li><i>${ic('check')}</i>Pay semester installments with Stripe</li><li><i>${ic('check')}</i>Mark meals with fingerprint attendance</li><li><i>${ic('check')}</i>Raise complaints and request visitors</li></ul></div>
+  <div class="m-authr"><div class="m-authcard">${logo()}<h3>Welcome back</h3><div class="m-muted" style="font-size:13px;margin-top:-8px">Choose your role to sign in</div>
+  <div class="m-rtabs"><div class="on">${ic('cap')}Student</div><div>${ic('bed')}Warden</div><div>${ic('building')}Univ. Admin</div><div>${ic('crown')}Owner</div></div>
+  ${field('Email or registration no.','ayesha.khan@student.uetmardan.edu.pk',{icon:'mail'})}
+  ${field('Password','••••••••••',{icon:'lock',cls:'focus',end:`<span class="end" style="color:#2563eb">${ic('eye')}</span>`})}
+  <div class="m-row" style="font-size:12px"><span class="m-row" style="gap:6px"><span style="width:16px;height:16px;border-radius:5px;background:#2563eb;display:grid;place-items:center;color:#fff">${ic('check')}</span>Remember me</span><a class="m-sp" style="color:#2563eb;font-weight:700">Forgot password?</a></div>
+  <span class="m-btn lg" style="width:100%">Sign in as Student ${ic('arrow')}</span><div style="text-align:center;font-size:12px" class="m-muted">New here? <b style="color:#2563eb">Create an account</b></div></div></div></div><span class="m-demo">Sample data</span></div>` },
+{ id:'register', role:'public', title:'Register with validation', url:'uniadmin.uetmardan.edu.pk/register/',
+  desc:'Registration adapts to the selected role and checks every field as you type, with clear green and red states.',
+  bullets:['Same four role tabs as login','Live validation: green for valid, red with a reason for errors','Password strength meter and confirm match','Restricted roles show an approval notice'],
+  html:()=>`<div class="m m-pub"><div class="m-auth"><div class="m-authl"><div class="img" style="${bg('library.svg')}"></div>
+  <span class="m-b" style="background:rgba(255,255,255,.18);color:#fff;align-self:flex-start;margin-bottom:12px">${ic('bed')} Warden access</span>
+  <h2>Run your block with<br>clarity and calm.</h2><ul><li><i>${ic('check')}</i>Approve visitors and mess requests</li><li><i>${ic('check')}</i>Track room occupancy at a glance</li><li><i>${ic('check')}</i>Issue notices and disciplinary letters</li></ul></div>
+  <div class="m-authr"><div class="m-authcard" style="width:470px;gap:11px"><h3>Create your account</h3>
+  <div class="m-rtabs"><div>${ic('cap')}Student</div><div class="on">${ic('bed')}Warden</div><div>${ic('building')}Univ. Admin</div><div>${ic('crown')}Owner</div></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${field('Full name','Imran Shah',{cls:'ok',help:'Looks good',helpCls:'ok'})}${field('Employee ID','WRD-0042',{cls:'ok',help:'Available',helpCls:'ok'})}</div>
+  ${field('Work email','imran.shah@uetmardan',{icon:'mail',cls:'err',help:'Enter a full email address, e.g. name@uetmardan.edu.pk',helpCls:'err'})}
+  ${field('Password','••••••••••••',{icon:'lock',end:`<span class="end" style="color:#64748b">${ic('eyeoff')}</span>`})}
+  <div class="m-row" style="gap:5px">${['#16a34a','#16a34a','#16a34a','#e2ebf8'].map(c=>`<i style="flex:1;height:5px;border-radius:3px;background:${c}"></i>`).join('')}<span style="font-size:11px;font-weight:800;color:#15803d;margin-left:6px">Strong</span></div>
+  <div class="m-toast a" style="box-shadow:none"><div class="ic">${ic('info')}</div>Warden accounts are activated after a University Admin approves them.</div>
+  <span class="m-btn lg" style="width:100%">Create Warden account</span></div></div></div><span class="m-demo">Sample data</span></div>` },
+
+/* ===== Student ===== */
+{ id:'s-dash', role:'student', title:'Student Dashboard', url:'uniadmin.uetmardan.edu.pk/dashboard/',
+  desc:'A warm welcome banner, fee progress ring, room card, mess dues, quick actions and the latest notices.',
+  bullets:['Fee progress ring: 5 of 8 installments paid','Room card with block, seater type and roommates','Mess dues for the current month','Quick actions and latest notices'],
+  html:()=>shell('student','dash','Good morning, Ayesha','Student portal · Fall 2025',`
+  <div class="m-banner"><div class="img" style="${bg('residence.svg')}"></div><h2>Welcome home, Ayesha.</h2><p>Your 6th installment is due on 15 Jan. Breakfast attendance is open until 9:30 AM.</p><div class="acts"><span class="m-btn w">${ic('card')} Pay installment</span><span class="m-btn o">${ic('fp')} Mark attendance</span></div></div>
+  <div class="m-grid" style="grid-template-columns:1.1fr 1fr 1fr">
+   <div class="m-card"><h3>${ic('wallet')} Semester fee</h3><div class="m-row" style="gap:18px"><div class="m-ringbig" style="--p:62"><div><div><b>5/8</b><br><span>PAID</span></div></div></div><div style="display:grid;gap:6px;font-size:12.5px"><div><span class="m-muted">Paid</span><br><b style="font-size:17px;color:#15803d">Rs 50,000</b></div><div><span class="m-muted">Remaining</span><br><b style="font-size:17px">Rs 30,000</b></div>${badge('PARTIAL','a')}</div></div></div>
+   <div class="m-card"><h3>${ic('bed')} My room</h3><div style="font-size:24px;font-weight:800">Block A · 204</div><div class="m-muted" style="font-size:12.5px">3-seater · Boys Hostel 1 · 2nd floor</div><div class="m-row" style="margin-top:12px">${av('AK',g(0))}${av('MR',g(1))}${av('ZS',g(2))}<span class="m-muted" style="font-size:12px">3 / 3 beds</span></div><div class="m-prog" style="margin-top:12px"><i class="g" style="width:100%"></i></div></div>
+   <div class="m-card"><h3>${ic('utensils')} Mess this month</h3><div style="font-size:24px;font-weight:800">Rs 4,350</div><div class="m-muted" style="font-size:12.5px">58 meals · Rs 75 per meal</div><div class="m-row" style="margin-top:12px">${badge('Unpaid','r')}<span class="m-btn sm m-sp">View bill</span></div><div class="m-prog" style="margin-top:12px"><i class="a" style="width:64%"></i></div></div>
+  </div>
+  <div class="m-grid g-3-2"><div class="m-card"><h3>Quick actions</h3><div class="m-qa"><div><span class="ic">${ic('card')}</span>Pay fee</div><div><span class="ic g">${ic('fp')}</span>Attendance</div><div><span class="ic r">${ic('chat')}</span>Complaint</div><div><span class="ic a">${ic('visitor')}</span>Visitor</div></div></div>
+  <div class="m-card"><h3>${ic('megaphone')} Latest notices <span class="r">View all</span></h3><div class="m-list"><div class="m-li"><span class="ic">${ic('megaphone')}</span><div><b>Hostel fee deadline extended</b><span>Admin · 2 days ago</span></div></div><div class="m-li"><span class="ic">${ic('utensils')}</span><div><b>New winter mess menu</b><span>Mess office · 4 days ago</span></div></div></div></div></div>`) },
+{ id:'s-profile', role:'student', title:'My Profile', url:'uniadmin.uetmardan.edu.pk/profile/',
+  desc:'A blue header with photo, an editable personal details form and a card with hostel information.',
+  bullets:['Profile photo upload with live preview','Editable form with centered save actions','Hostel information: block, room, seater, warden','Change password from the same page'],
+  html:()=>shell('student','profile','My Profile','Student portal · Account',`
+  <div class="m-phead"><div class="big">AK<i>${ic('camera')}</i></div><div><h2>Ayesha Khan</h2><div class="meta"><span>Reg. 21-CS-042</span><span>BS Computer Science</span><span>Semester 7</span></div></div><span class="m-btn w m-sp" style="background:#fff;color:#1d4ed8;position:relative;z-index:1">${ic('edit')} Edit profile</span></div>
+  <div class="m-grid g-2-1"><div class="m-card"><h3>Personal details</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:13px">
+  ${field('Full name','Ayesha Khan')}${field('Registration no.','21-CS-042')}${field('Email','ayesha.khan@student.uetmardan.edu.pk',{icon:'mail'})}${field('Phone','0300 1234567')}${field('Department','Computer Science',{cls:'m-sel'})}${field('Guardian contact','0345 7654321',{cls:'focus'})}</div>
+  <div class="m-row" style="justify-content:center;margin-top:16px"><span class="m-btn o">Cancel</span><span class="m-btn">${ic('check')} Save changes</span></div></div>
+  <div style="display:grid;gap:16px"><div class="m-card"><h3>${ic('camera')} Profile photo</h3><div class="m-ph">${ic('upload')}<b style="color:#1e3a5f">Drop a photo or browse</b>JPG or PNG up to 2 MB</div></div>
+  <div class="m-card"><h3>${ic('building')} Hostel information</h3><div class="m-list"><div class="m-li"><div><span>Hostel</span><b>Boys Hostel 1</b></div></div><div class="m-li"><div><span>Room</span><b>Block A · 204 (3-seater)</b></div></div><div class="m-li"><div><span>Warden</span><b>Imran Shah</b></div></div></div></div></div></div>`) },
+{ id:'s-pay', role:'student', title:'Payments / Account Book', url:'uniadmin.uetmardan.edu.pk/account-book/',
+  desc:'All eight semester installments in one account book, with paid badges, receipts and a Stripe checkout.',
+  bullets:['8 semester installments with due dates','Green PAID badges and downloadable receipts','Stripe Checkout in test mode','Status updates the moment payment succeeds'],
+  html:()=>shell('student','pay','Account Book','Student portal · Payments',`
+  <div class="m-grid g4">${kpi('wallet','Rs 80,000','Total programme fee')}${kpi('check','Rs 50,000','Paid · 5 installments','g')}${kpi('clock','Rs 10,000','Due 15 Jan','a')}${kpi('receipt','5','Receipts issued','v')}</div>
+  <div class="m-grid" style="grid-template-columns:1.7fr 1fr"><div class="m-card" style="padding:10px"><table class="m-tbl cmp"><tr><th>#</th><th>Installment</th><th>Due date</th><th>Amount</th><th>Status</th><th></th></tr>
+  ${[1,2,3,4,5,6,7,8].map(i=>{const st=i<=5?badge(ic('check')+'PAID','g'):i===6?badge('DUE','a'):badge('UPCOMING','s');const act=i<=5?`<span class="m-btn sm o">${ic('download')} Receipt</span>`:i===6?`<span class="m-btn sm">Pay now</span>`:'';const sem=['Fall 2022','Spring 2023','Fall 2023','Spring 2024','Fall 2024','Spring 2025','Fall 2025','Spring 2026'][i-1];return `<tr><td>${i}</td><td><b>Semester ${i}</b><div class="sub">${sem}</div></td><td>15 ${['Sep','Feb','Sep','Feb','Sep','Jan','Sep','Feb'][i-1]}</td><td><b>Rs 10,000</b></td><td>${st}</td><td>${act}</td></tr>`}).join('')}</table></div>
+  <div class="m-stripe"><div class="sh"><small>UniAdmin · Semester 6 fee</small><b>Rs 10,000.00</b><small>Stripe Checkout · test mode</small></div><div class="sb2">
+  ${field('Email','ayesha.khan@student…')}<div class="m-f"><label>Card information</label><div class="m-in m-cardnum">${ic('card')}4242 4242 4242 4242<span class="end" style="color:#635bff;font-weight:800;font-family:var(--sans)">VISA</span></div></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="m-in">12 / 28</div><div class="m-in">CVC ···</div></div>
+  ${field('Name on card','Ayesha Khan')}<span class="m-btn">${ic('lock')} Pay Rs 10,000</span><div class="m-muted" style="font-size:11px;text-align:center">Secured by Stripe · test card, no real charge</div></div></div></div>`) },
+{ id:'s-mess', role:'student', title:'Mess Attendance & Monthly Bill', url:'uniadmin.uetmardan.edu.pk/mess/attendance/',
+  desc:'Four meal toggles, a fingerprint scan to confirm attendance and a clear monthly bill breakdown.',
+  bullets:['Breakfast, Lunch, Evening Tea and Dinner toggles','Fingerprint scan mock confirms each meal','Monthly bill with per-meal breakdown','Mess membership and application status'],
+  html:()=>shell('student','mess','Mess Attendance','Student portal · Dining',`
+  <div class="m-grid" style="grid-template-columns:1fr 1.1fr 1fr">
+  <div class="m-card"><h3>${ic('calendar')} Today · Thu 18 Dec</h3><div class="m-list">
+  ${[['Breakfast','7:00 – 9:30 AM',1,'Paratha & chai'],['Lunch','12:30 – 2:30 PM',1,'Chicken pulao'],['Evening tea','5:00 – 6:00 PM',0,'Tea & biscuits'],['Dinner','7:30 – 9:30 PM',1,'Daal & roti']].map(([m,t,on,menu])=>`<div class="m-li"><span class="ic">${ic('utensils')}</span><div><b>${m}</b><span>${t} · ${menu}</span></div><span class="m-sp m-toggle ${on?'on':''}"></span></div>`).join('')}</div></div>
+  <div class="m-card" style="text-align:center;display:grid;gap:12px;align-content:start"><h3 style="justify-content:center">${ic('fp')} Confirm with fingerprint</h3><div class="m-fp">${ic('fp')}</div><div style="font-weight:800;font-size:15px">Place your finger on the scanner</div><div class="m-muted" style="font-size:12px">DigitalPersona U.are.U reader · simulated</div><div class="m-toast" style="justify-content:center;box-shadow:none"><div class="ic">${ic('check')}</div><b>Lunch marked</b> · verified at 12:41 PM</div></div>
+  <div class="m-card"><h3>${ic('receipt')} December bill</h3><table class="m-tbl"><tr><th>Item</th><th>Meals</th><th>Amount</th></tr><tr><td>Breakfast</td><td>17</td><td>Rs 1,020</td></tr><tr><td>Lunch</td><td>16</td><td>Rs 1,440</td></tr><tr><td>Evening tea</td><td>9</td><td>Rs 270</td></tr><tr><td>Dinner</td><td>16</td><td>Rs 1,440</td></tr><tr><td>Fixed charges</td><td>–</td><td>Rs 180</td></tr></table>
+  <div class="m-row" style="margin-top:10px;padding-top:10px;border-top:1px dashed #cbd9ee"><b>Total</b><b class="m-sp" style="font-size:20px">Rs 4,350</b></div><div class="m-row" style="margin-top:10px">${badge('Unpaid','r')}<span class="m-btn sm g m-sp">${ic('card')} Pay bill</span></div></div></div>
+  <div class="m-card"><h3>Attendance this month</h3><div style="display:grid;grid-template-columns:repeat(31,1fr);gap:4px">${Array.from({length:31},(_, i)=>`<i style="height:26px;border-radius:5px;background:${i>17?'#eef3fb':i%7===5?'#fee2e2':i%5===0?'#fef3c7':'#bbf7d0'}"></i>`).join('')}</div><div class="m-row" style="font-size:11px;margin-top:8px;gap:14px"><span>${badge('All meals','g')}</span><span>${badge('Partial','a')}</span><span>${badge('Missed','r')}</span></div></div>`) },
+{ id:'s-comp', role:'student', title:'Complaints & Visitor Requests', url:'uniadmin.uetmardan.edu.pk/complaints/',
+  desc:'Students raise complaints and request visitors from one page, then follow each status as wardens respond.',
+  bullets:['Complaint form with category and priority','Visitor request with CNIC, purpose and time slot','Status history: Pending, Approved, Resolved, Rejected','Email notification on every status change'],
+  html:()=>shell('student','comp','Complaints & Visitors','Student portal · Requests',`
+  <div class="m-grid g2"><div class="m-card"><h3>${ic('chat')} New complaint</h3><div style="display:grid;gap:12px">${field('Category','Electricity',{cls:'m-sel'})}${field('Subject','Ceiling fan not working in room 204',{cls:'focus'})}<div class="m-f"><label>Details</label><div class="m-in" style="height:70px;align-items:flex-start;padding-top:10px">Fan stopped on Monday night, regulator is fine.</div></div>
+  <div class="m-row"><span class="m-chip">Low</span><span class="m-chip on">Medium</span><span class="m-chip">High</span><span class="m-btn m-sp">${ic('check')} Submit complaint</span></div></div></div>
+  <div class="m-card"><h3>${ic('visitor')} Request a visitor</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${field('Visitor name','Mr. Raza Khan')}${field('Relation','Father',{cls:'m-sel'})}${field('CNIC','17301-1234567-1')}${field('Phone','0300 9876543')}${field('Date','Sat 20 Dec',{icon:'calendar'})}${field('Time','4:00 – 5:30 PM',{icon:'clock'})}</div><div class="m-row" style="margin-top:12px"><span class="m-btn m-sp">Send request</span></div></div></div>
+  <div class="m-card" style="padding:12px"><table class="m-tbl"><tr><th>Type</th><th>Subject</th><th>Submitted</th><th>Handled by</th><th>Status</th></tr>
+  <tr><td>${badge('Complaint','b')}</td><td><b>Ceiling fan not working</b></td><td>16 Dec</td><td>Imran Shah</td><td>${badge('In progress','a')}</td></tr>
+  <tr><td>${badge('Visitor','v')}</td><td><b>Mr. Raza Khan · Family visit</b></td><td>15 Dec</td><td>Imran Shah</td><td>${badge('Approved','g')}</td></tr>
+  <tr><td>${badge('Complaint','b')}</td><td><b>Wi-Fi drops in common room</b></td><td>09 Dec</td><td>IT office</td><td>${badge('Resolved','g')}</td></tr>
+  <tr><td>${badge('Visitor','v')}</td><td><b>Usman · Study group</b></td><td>02 Dec</td><td>Imran Shah</td><td>${badge('Rejected','r')}</td></tr></table></div>`) },
+
+/* ===== Warden ===== */
+{ id:'w-dash', role:'warden', title:'Warden Dashboard', url:'uniadmin.uetmardan.edu.pk/warden/',
+  desc:'Everything a warden handles today: occupancy, visitor requests, complaints and mess approvals.',
+  bullets:['Occupancy by block with progress bars','Pending visitor requests with approve and reject','Open complaints by priority','Mess applications waiting for approval'],
+  html:()=>shell('warden','dash','Warden Dashboard','Boys Hostel 1 · Block A',`
+  <div class="m-grid g4">${kpi('bed','87%','Occupancy · 146 / 169 beds','','+3 this week')}${kpi('visitor','4','Pending visitor requests','a')}${kpi('chat','6','Open complaints','r')}${kpi('utensils','3','Mess approvals','g')}</div>
+  <div class="m-grid g-3-2"><div class="m-card"><h3>${ic('visitor')} Visitor requests <span class="r">Open queue</span></h3><div class="m-list">
+  ${[['MR','Mr. Raza Khan','for Ayesha Khan · Sat 4:00 PM'],['SA','Sana Ali','for Zara Saeed · Sun 11:00 AM'],['HK','Hamid Khan','for Ali Raza · Sun 3:00 PM']].map(([i,n,s],k)=>`<div class="m-li">${av(i,g(k+2))}<div><b>${n}</b><span>${s}</span></div><span class="m-sp m-row" style="gap:6px"><span class="m-btn sm g">${ic('check')} Approve</span><span class="m-btn sm r">${ic('x')} Reject</span></span></div>`).join('')}</div></div>
+  <div class="m-card"><h3>${ic('grid')} Occupancy by block</h3>${[['Block A',94,''],['Block B',88,''],['Block C',76,'a'],['Block D',62,'a']].map(([b,p,t])=>`<div style="margin:9px 0"><div class="m-row" style="font-size:12.5px;font-weight:700">${b}<span class="m-sp m-muted">${p}%</span></div><div class="m-prog" style="margin-top:5px"><i class="${t}" style="width:${p}%"></i></div></div>`).join('')}</div></div>
+  <div class="m-grid g2"><div class="m-card"><h3>${ic('chat')} Latest complaints</h3><div class="m-list"><div class="m-li"><span class="ic" style="background:#fee2e2;color:#b91c1c">${ic('alert')}</span><div><b>Water leakage · Room 118</b><span>High · 2 h ago</span></div>${badge('New','r')}</div><div class="m-li"><span class="ic">${ic('chat')}</span><div><b>Ceiling fan · Room 204</b><span>Medium · yesterday</span></div>${badge('In progress','a')}</div></div></div>
+  <div class="m-card"><h3>${ic('utensils')} Mess applications</h3><div class="m-list"><div class="m-li">${av('ZS',g(2))}<div><b>Zara Saeed</b><span>Full board · from 1 Jan</span></div><span class="m-btn sm g m-sp">Approve</span></div><div class="m-li">${av('UA',g(4))}<div><b>Usman Ahmed</b><span>Lunch only · from 1 Jan</span></div><span class="m-btn sm g m-sp">Approve</span></div></div></div></div>`) },
+{ id:'w-rooms', role:'warden', title:'Room Allocation & Occupancy Grid', url:'uniadmin.uetmardan.edu.pk/rooms/',
+  desc:'Every room as a tile coloured by state, so a warden can see free beds and maintenance issues instantly.',
+  bullets:['Colour-coded tiles: full, partly free, vacant, maintenance','Bed bars show filled and free beds per room','Filter by hostel, block, floor and seater type','Click a room to allocate a student'],
+  html:()=>shell('warden','rooms','Room Occupancy','Boys Hostel 1 · 169 rooms',`
+  <div class="m-row"><div class="m-chips"><span class="m-chip on">All blocks</span><span class="m-chip">Block A</span><span class="m-chip">Block B</span><span class="m-chip">Block C</span><span class="m-chip">Block D</span></div><span class="m-sp m-row" style="gap:12px;font-size:12px;font-weight:700"><span class="m-room rm-full" style="padding:3px 8px">Full</span><span class="m-room rm-part" style="padding:3px 8px">Partly free</span><span class="m-room rm-free" style="padding:3px 8px">Vacant</span><span class="m-room rm-fix" style="padding:3px 8px">Maintenance</span></span></div>
+  <div class="m-grid" style="grid-template-columns:1fr 290px"><div class="m-card"><h3>Block A · Floors 1–3</h3><div style="display:grid;grid-template-columns:repeat(10,1fr);gap:8px">
+  ${Array.from({length:60},(_, i)=>{const n=(i<20?101:i<40?181:261)+i;const cap=[3,2,4,3,1][i%5];const r=(i*7)%11;const st=r===3?'fix':r===5||r===9?'free':r%3===0?'part':'full';const f=st==='full'?cap:st==='part'?cap-1:0;return `<div class="m-room rm-${st}">${n}<div class="beds">${Array.from({length:cap},(_, b)=>`<i class="${b<f?'f':''}"></i>`).join('')}</div></div>`}).join('')}</div></div>
+  <div class="m-card"><h3>${ic('bed')} Room 204</h3><div class="m-muted" style="font-size:12px">3-seater · Block A · Floor 2</div><div class="m-list" style="margin-top:8px">${[['AK','Ayesha Khan'],['MR','Maryam Rauf'],['ZS','Zara Saeed']].map(([i,n],k)=>`<div class="m-li">${av(i,g(k))}<div><b>${n}</b><span>Bed ${k+1}</span></div></div>`).join('')}</div>
+  <div class="m-f" style="margin-top:10px"><label>Allocate to bed</label><div class="m-in m-sel ph">Select a student…</div></div><span class="m-btn" style="width:100%;margin-top:10px">${ic('plus')} Allocate</span></div></div>`) },
+{ id:'w-visitors', role:'warden', title:'Visitor Approval Queue', url:'uniadmin.uetmardan.edu.pk/visitors/manage/',
+  desc:'A focused queue for visitor requests with CNIC details, time slots and one-click decisions.',
+  bullets:['Pending, approved and rejected tabs with counts','CNIC, relation, purpose and time slot','Green Approve and red Reject actions','Student gets an email for every decision'],
+  html:()=>shell('warden','vis','Visitor Approvals','Requests from your block',`
+  <div class="m-row"><div class="m-chips"><span class="m-chip on">Pending · 4</span><span class="m-chip">Approved · 18</span><span class="m-chip">Rejected · 3</span></div><div class="m-search m-sp" style="width:280px">${ic('search')}Search visitor or student…</div></div>
+  <div class="m-card" style="padding:12px"><table class="m-tbl"><tr><th>Visitor</th><th>Student</th><th>CNIC</th><th>Purpose</th><th>Slot</th><th>Status</th><th style="text-align:right">Decision</th></tr>
+  ${[['MR','Mr. Raza Khan','Father','Ayesha Khan · A-204','17301-1234567-1','Family visit','Sat 20 Dec · 4:00–5:30 PM'],['SA','Sana Ali','Sister','Zara Saeed · A-204','17301-7654321-2','Deliver books','Sun 21 Dec · 11:00–11:30 AM'],['HK','Hamid Khan','Uncle','Ali Raza · B-112','16101-1112223-3','Family visit','Sun 21 Dec · 3:00–4:00 PM'],['UF','Usman Farooq','Friend','Bilal Shah · C-019','17201-4445556-5','Study group','Mon 22 Dec · 6:00–7:00 PM']].map(([i,n,rel,s,c,p,t],k)=>`<tr><td><div class="nm">${av(i,g(k+1))}<div>${n}<div class="sub">${rel}</div></div></div></td><td>${s}</td><td style="font-family:var(--mono);font-size:11.5px">${c}</td><td>${p}</td><td>${t}</td><td>${badge('Pending','a')}</td><td style="text-align:right"><span class="m-btn sm g">${ic('check')} Approve</span> <span class="m-btn sm r">${ic('x')} Reject</span></td></tr>`).join('')}</table></div>
+  <div class="m-toast" style="max-width:420px"><div class="ic">${ic('check')}</div><div><b>Request approved</b><div class="m-muted">Ayesha Khan was notified by email.</div></div></div>`) },
+{ id:'w-comp', role:'warden', title:'Complaints Inbox', url:'uniadmin.uetmardan.edu.pk/complaints/manage/',
+  desc:'An inbox-style view of complaints with priority, category and a reply panel to update status.',
+  bullets:['Inbox list with priority colours','Category filters: electricity, water, internet, cleaning','Reply and status update in one panel','Resolved complaints archived with dates'],
+  html:()=>shell('warden','comp','Complaints Inbox','6 open · 41 resolved this term',`
+  <div class="m-grid" style="grid-template-columns:380px 1fr"><div class="m-card" style="padding:10px"><div class="m-chips" style="padding:4px 4px 10px"><span class="m-chip on">Open</span><span class="m-chip">Electricity</span><span class="m-chip">Water</span><span class="m-chip">Internet</span></div><div class="m-list">
+  ${[['Water leakage · Room 118','Ali Raza · 2 h ago','r','High'],['Ceiling fan · Room 204','Ayesha Khan · 1 d ago','a','Medium'],['Wi-Fi drops in common room','Bilal Shah · 1 d ago','a','Medium'],['Broken chair · Room 077','Hamza Iqbal · 2 d ago','b','Low'],['Washroom cleaning · Floor 2','Zara Saeed · 3 d ago','b','Low']].map(([t,s,tone,p],k)=>`<div class="m-li" style="padding:10px;border-radius:10px;${k===1?'background:#eff6ff':''}"><span class="ic" style="${tone==='r'?'background:#fee2e2;color:#b91c1c':tone==='a'?'background:#fef3c7;color:#b45309':''}">${ic('chat')}</span><div><b>${t}</b><span>${s}</span></div>${badge(p,tone)}</div>`).join('')}</div></div>
+  <div class="m-card"><div class="m-row"><div><div style="font-size:18px;font-weight:800">Ceiling fan not working in room 204</div><div class="m-muted" style="font-size:12.5px">Electricity · submitted by Ayesha Khan · 16 Dec, 9:12 PM</div></div><span class="m-sp">${badge('Medium','a')}</span></div>
+  <div style="margin:16px 0;padding:14px;border-radius:12px;background:#f4f8ff;font-size:13px">Fan stopped on Monday night, regulator is fine. Room gets very warm in the afternoon.</div>
+  <div class="m-tl"><div class="b"><span><b>Complaint received</b></span><time>16 Dec 21:12</time></div><div class="a"><span><b>Electrician assigned</b> · Shahid (maintenance)</span><time>17 Dec 10:05</time></div></div>
+  <div class="m-f" style="margin-top:12px"><label>Reply to student</label><div class="m-in focus" style="height:64px;align-items:flex-start;padding-top:10px">The electrician will replace the capacitor today before 5 PM.</div></div>
+  <div class="m-row" style="margin-top:12px"><div class="m-in m-sel" style="width:200px">In progress</div><span class="m-btn o m-sp">Save reply</span><span class="m-btn g">${ic('check')} Mark resolved</span></div></div></div>`) },
+{ id:'w-notices', role:'warden', title:'Notices & Disciplinary Notices', url:'uniadmin.uetmardan.edu.pk/notices/',
+  desc:'Publish hostel notices and issue formal disciplinary notices, each with read tracking.',
+  bullets:['Notice board with pinned and recent notices','Disciplinary notice form with severity and fine','Red accent for disciplinary items','Read and unread state per student'],
+  html:()=>shell('warden','disc','Notices & Discipline','Publish and track',`
+  <div class="m-grid g2"><div class="m-card"><h3>${ic('megaphone')} Notice board <span class="r">${ic('plus')} New notice</span></h3><div class="m-list">
+  ${[['Pinned','Hostel fee deadline extended to 15 Jan','b','128 / 146 read'],['Mess','New winter mess menu from 1 Jan','g','97 / 146 read'],['Maintenance','Water supply off Sunday 10 AM – 1 PM','a','140 / 146 read'],['Event','Inter-hostel cricket final on Friday','b','76 / 146 read']].map(([tg,t,tone,r])=>`<div class="m-li"><span class="ic">${ic('megaphone')}</span><div><b>${t}</b><span>${r}</span></div>${badge(tg,tone)}</div>`).join('')}</div></div>
+  <div class="m-card" style="border-top:4px solid #dc2626"><h3 style="color:#b91c1c">${ic('alert')} Issue disciplinary notice</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${field('Student','Bilal Shah · C-019',{cls:'m-sel'})}${field('Severity','Second warning',{cls:'m-sel'})}${field('Reason','Late entry after 11 PM curfew (3rd time)',{full:true})}${field('Fine','Rs 1,000')}${field('Hearing date','Mon 22 Dec',{icon:'calendar'})}</div>
+  <div class="m-row" style="margin-top:14px"><span class="m-btn o m-sp">Save draft</span><span class="m-btn r">${ic('alert')} Issue notice</span></div></div></div>
+  <div class="m-card" style="padding:12px"><table class="m-tbl"><tr><th>Student</th><th>Reason</th><th>Severity</th><th>Issued</th><th>Read</th><th>Fine</th></tr>
+  <tr><td><div class="nm">${av('BS',g(4))}Bilal Shah</div></td><td>Late entry after curfew</td><td>${badge('First warning','a')}</td><td>02 Dec</td><td>${badge('Read','g')}</td><td>Rs 500 · ${badge('Paid','g')}</td></tr>
+  <tr><td><div class="nm">${av('HI',g(3))}Hamza Iqbal</div></td><td>Damage to hostel property</td><td>${badge('Final warning','r')}</td><td>28 Nov</td><td>${badge('Unread','s')}</td><td>Rs 2,500 · ${badge('Unpaid','r')}</td></tr></table></div>`) },
+
+/* ===== University Admin ===== */
+{ id:'a-dash', role:'admin', title:'University Admin Dashboard', url:'uniadmin.uetmardan.edu.pk/admin-dashboard/',
+  desc:'A campus-wide view of students, rooms and fee collection, with exports one click away.',
+  bullets:['KPIs: students, rooms, hostels, fees collected','Fee collection chart by month','CSV and PDF exports','Recent registrations and pending approvals'],
+  html:()=>shell('admin','dash','University Dashboard','All hostels · Fall 2025',`
+  <div class="m-grid g4">${kpi('users','10+','Registered students','','+2 this month')}${kpi('bed','169','Rooms across 4 hostels','g')}${kpi('wallet','Rs 6.2L','Fees collected','v','74% of target')}${kpi('clock','Rs 2.1L','Outstanding','a')}</div>
+  <div class="m-grid g-3-2"><div class="m-card"><h3>${ic('chart')} Fee collection by month <span class="r">${ic('download')} Export</span></h3><div class="m-bars">${[['Jul',38],['Aug',62],['Sep',96],['Oct',70],['Nov',54],['Dec',82]].map(([m,h],k)=>`<div><i class="${k===5?'g':''}" style="height:${h*1.2}px"></i>${m}</div>`).join('')}</div></div>
+  <div class="m-card"><h3>${ic('download')} Quick exports</h3><div class="m-list">${[['csv','Students list','CSV · filtered'],['pdf','Fee status report','PDF · all hostels'],['csv','Room occupancy','CSV · by block']].map(([i,t,s])=>`<div class="m-li"><span class="ic">${ic(i)}</span><div><b>${t}</b><span>${s}</span></div><span class="m-btn sm o m-sp">${ic('download')} Download</span></div>`).join('')}</div></div></div>
+  <div class="m-card" style="padding:12px"><table class="m-tbl"><tr><th>Student</th><th>Reg. no.</th><th>Hostel</th><th>Fee status</th><th>Joined</th></tr>
+  ${[['Ayesha Khan','21-CS-042','BH1 · A-204','Partial','a'],['Ali Raza','21-EE-017','BH1 · B-112','Paid','g'],['Bilal Shah','22-ME-031','BH2 · C-019','Unpaid','r']].map(([n,r,h,s,t],k)=>`<tr><td><div class="nm">${av(n.split(' ').map(x=>x[0]).join(''),g(k))}${n}</div></td><td>${r}</td><td>${h}</td><td>${badge(s,t)}</td><td>Dec 2025</td></tr>`).join('')}</table></div>`) },
+{ id:'a-students', role:'admin', title:'Students List', url:'uniadmin.uetmardan.edu.pk/students/',
+  desc:'KPI cards, a search and filter row and a clean table with fee status and quick actions.',
+  bullets:['KPI cards for totals and fee states','Search, department and fee status filters','Clean table with avatars and status badges','Bulk fee reminder and CSV / PDF export'],
+  html:()=>shell('admin','students','Students','10 students · 4 hostels',`
+  <div class="m-grid g4">${kpi('users','10','Total students')}${kpi('check','4','Fully paid','g')}${kpi('clock','4','Partial','a')}${kpi('alert','2','Unpaid','r')}</div>
+  <div class="m-row"><div class="m-search" style="margin:0;width:320px;background:#fff">${ic('search')}Search name or registration no.</div><div class="m-in m-sel" style="width:180px">All departments</div><div class="m-in m-sel" style="width:160px">Fee: any</div><span class="m-btn a m-sp">${ic('bell')} Bulk reminder</span><span class="m-btn o">${ic('download')} Export</span><span class="m-btn">${ic('plus')} Add student</span></div>
+  <div class="m-card" style="padding:12px"><table class="m-tbl"><tr><th>Student</th><th>Department</th><th>Room</th><th>Paid</th><th>Remaining</th><th>Status</th><th>Actions</th></tr>
+  ${[['Ayesha Khan','21-CS-042','Computer Science','A-204','50,000','30,000','Partial','a'],['Ali Raza','21-EE-017','Electrical','B-112','80,000','0','Paid','g'],['Bilal Shah','22-ME-031','Mechanical','C-019','0','80,000','Unpaid','r'],['Zara Saeed','22-CS-008','Computer Science','A-204','80,000','0','Paid','g'],['Hamza Iqbal','23-CE-044','Civil','D-077','30,000','50,000','Partial','a'],['Maryam Rauf','21-CS-019','Computer Science','A-204','80,000','0','Paid','g']].map(([n,r,d,rm,p,rem,s,t],k)=>`<tr><td><div class="nm">${av(n.split(' ').map(x=>x[0]).join(''),g(k))}<div>${n}<div class="sub">${r}</div></div></div></td><td>${d}</td><td>${rm}</td><td>Rs ${p}</td><td>Rs ${rem}</td><td>${badge(s,t)}</td><td><span class="m-btn sm o">${ic('eye')}</span> <span class="m-btn sm o">${ic('edit')}</span> <span class="m-btn sm r">${ic('trash')}</span></td></tr>`).join('')}</table></div>`) },
+{ id:'a-addstudent', role:'admin', title:'Add Student form', url:'uniadmin.uetmardan.edu.pk/students/add/',
+  desc:'A centered, professional form card for enrolling a student and linking them to a hostel room.',
+  bullets:['Centered card with clear section header','Two-column fields with inline validation','Room picker shows only rooms with free beds','Blue primary submit, white cancel'],
+  html:()=>shell('admin','students','Add Student','Students · New enrolment',`<div class="m-center"><div class="m-formcard"><div class="hd"><span class="ic">${ic('user')}</span><div><b>Add a new student</b><span>The student receives a welcome email with sign-in details.</span></div></div>
+  <div class="bd">${field('Full name','Usman Ahmed',{cls:'ok'})}${field('Registration no.','24-CS-051',{cls:'ok',help:'Unique',helpCls:'ok'})}${field('Email','usman.ahmed@student.uetmardan.edu.pk',{icon:'mail'})}${field('Phone','0312 5558899')}${field('Department','Computer Science',{cls:'m-sel'})}${field('Semester','1st',{cls:'m-sel'})}${field('Hostel','Boys Hostel 1',{cls:'m-sel'})}${field('Room (free beds only)','A-118 · 1 bed free',{cls:'m-sel focus'})}${field('CNIC','17301-0000000-0',{cls:'err',help:'This CNIC is already registered',helpCls:'err',full:true})}</div>
+  <div class="ft"><span class="m-btn o">Cancel</span><span class="m-btn">${ic('plus')} Add student</span></div></div></div>`) },
+{ id:'a-hostel', role:'admin', title:'Add Hostel & Assign Hostel', url:'uniadmin.uetmardan.edu.pk/hostels/add/',
+  desc:'Create hostels with blocks and seater rates, then assign students to rooms with live capacity checks.',
+  bullets:['Add Hostel: name, type, blocks, floors, warden','Seater rates from 1-seater to 10-seater','Assign Hostel shows remaining capacity','Success toast once saved'],
+  html:()=>shell('admin','hostels','Hostels','Add and assign',`<div class="m-grid g2" style="align-items:start">
+  <div class="m-formcard" style="width:auto"><div class="hd"><span class="ic">${ic('building')}</span><div><b>Add hostel</b><span>Set up blocks, floors and rates</span></div></div><div class="bd">${field('Hostel name','Girls Hostel 2',{full:true})}${field('Type','Girls',{cls:'m-sel'})}${field('Warden','Nadia Hassan',{cls:'m-sel'})}${field('Blocks','A, B')}${field('Floors','3')}${field('1-seater rate','Rs 12,000')}${field('3-seater rate','Rs 8,000')}</div><div class="ft"><span class="m-btn o">Cancel</span><span class="m-btn">${ic('check')} Save hostel</span></div></div>
+  <div style="display:grid;gap:16px"><div class="m-formcard" style="width:auto"><div class="hd"><span class="ic" style="background:linear-gradient(135deg,#22c55e,#16a34a)">${ic('bed')}</span><div><b>Assign hostel</b><span>Place a student in a room</span></div></div><div class="bd">${field('Student','Usman Ahmed · 24-CS-051',{cls:'m-sel',full:true})}${field('Hostel','Boys Hostel 1',{cls:'m-sel'})}${field('Room','A-118',{cls:'m-sel'})}<div class="full"><div class="m-row" style="font-size:12px;font-weight:700">Room A-118 capacity<span class="m-sp m-muted">2 / 3 beds</span></div><div class="m-prog" style="margin-top:6px"><i class="a" style="width:67%"></i></div></div></div><div class="ft"><span class="m-btn g">${ic('check')} Assign room</span></div></div>
+  <div class="m-toast"><div class="ic">${ic('check')}</div><div><b>Hostel saved</b><div class="m-muted">Girls Hostel 2 created with 2 blocks and 48 rooms.</div></div></div></div></div>`) },
+{ id:'a-fees', role:'admin', title:'Fee Management', url:'uniadmin.uetmardan.edu.pk/fees/',
+  desc:'Total, paid and remaining fee for every student, with progress bars and one-click reminders.',
+  bullets:['Collection progress per student','Paid, Partial and Unpaid colour states','Bulk fee reminder by email','Opens each student’s account book'],
+  html:()=>shell('admin','fees','Fee Management','Collection · Fall 2025',`
+  <div class="m-grid g3">${kpi('wallet','Rs 8.3L','Expected this term')}${kpi('check','Rs 6.2L','Collected','g','74%')}${kpi('alert','Rs 2.1L','Outstanding','r')}</div>
+  <div class="m-card" style="padding:12px"><table class="m-tbl"><tr><th>Student</th><th>Total</th><th>Paid</th><th>Remaining</th><th style="width:220px">Progress</th><th>Status</th><th></th></tr>
+  ${[['Ayesha Khan',80,50,'a','Partial'],['Ali Raza',80,80,'g','Paid'],['Bilal Shah',80,0,'r','Unpaid'],['Zara Saeed',80,80,'g','Paid'],['Hamza Iqbal',80,30,'a','Partial'],['Usman Ahmed',80,10,'a','Partial']].map(([n,t,p,tone,s],k)=>`<tr><td><div class="nm">${av(n.split(' ').map(x=>x[0]).join(''),g(k))}${n}</div></td><td>Rs ${t},000</td><td>Rs ${p},000</td><td>Rs ${t-p},000</td><td><div class="m-prog"><i class="${tone}" style="width:${Math.max(p/t*100,3)}%"></i></div></td><td>${badge(s,tone)}</td><td><span class="m-btn sm o">Account book</span></td></tr>`).join('')}</table></div>
+  <div class="m-row"><span class="m-btn a">${ic('mail')} Send reminder to 4 students</span><span class="m-btn o">${ic('pdf')} Fee report PDF</span></div>`) },
+{ id:'a-mess', role:'admin', title:'Mess Management', url:'uniadmin.uetmardan.edu.pk/mess/manage/',
+  desc:'Weekly menu, meal rates, membership approvals and a monthly billing run for every hostel.',
+  bullets:['Weekly menu editor per meal','Per-meal rates feed monthly bills','Approve or reject mess applications','Generate and email monthly bills'],
+  html:()=>shell('admin','mess','Mess Management','Central dining · all hostels',`
+  <div class="m-grid g4">${kpi('users','124','Mess members')}${kpi('utensils','3,418','Meals this month','g')}${kpi('receipt','Rs 2.5L','Billed this month','v')}${kpi('clock','3','Pending applications','a')}</div>
+  <div class="m-grid g-3-2"><div class="m-card" style="padding:12px"><table class="m-tbl"><tr><th>Day</th><th>Breakfast</th><th>Lunch</th><th>Evening tea</th><th>Dinner</th></tr>
+  ${[['Mon','Omelette & paratha','Chicken karahi','Tea & samosa','Daal mash'],['Tue','Halwa puri','Biryani','Tea & biscuits','Mix sabzi'],['Wed','Egg & toast','Chicken pulao','Tea & pakora','Daal chana'],['Thu','Paratha & chai','Qorma','Tea & cake','Daal & roti']].map(r=>`<tr>${r.map((c,i)=>i?`<td>${c}</td>`:`<td><b>${c}</b></td>`).join('')}</tr>`).join('')}</table><div class="m-row" style="padding:10px 4px 2px"><span class="m-muted" style="font-size:12px">Rates: Breakfast Rs 60 · Lunch Rs 90 · Tea Rs 30 · Dinner Rs 90</span><span class="m-btn sm m-sp">${ic('edit')} Edit menu</span></div></div>
+  <div class="m-card"><h3>${ic('utensils')} Applications</h3><div class="m-list">${[['ZS','Zara Saeed','Full board'],['UA','Usman Ahmed','Lunch only'],['HI','Hamza Iqbal','Dinner only']].map(([i,n,p],k)=>`<div class="m-li">${av(i,g(k+2))}<div><b>${n}</b><span>${p}</span></div><span class="m-sp m-row" style="gap:5px"><span class="m-btn sm g">${ic('check')}</span><span class="m-btn sm r">${ic('x')}</span></span></div>`).join('')}</div><span class="m-btn" style="width:100%;margin-top:12px">${ic('receipt')} Generate December bills</span></div></div>`) },
+
+/* ===== Platform Owner ===== */
+{ id:'o-overview', role:'owner', title:'System Overview · 12 KPIs', url:'uniadmin.uetmardan.edu.pk/platform/',
+  desc:'The platform owner sees the whole system at once: twelve live counters across every module.',
+  bullets:['Hostels, rooms, students, wardens, admins, owners','Fees collected and Stripe payments','Mess members, complaints, visitors, emails','Links into every module from each tile'],
+  html:()=>shell('owner','dash','System Overview','Platform · all campuses',`
+  <div class="m-grid g4">${[['building','4','Hostels',''],['bed','169','Rooms','g'],['users','10+','Students',''],['shield','4','Wardens','g'],['key','2','University admins','v'],['crown','1','Platform owners','v'],['wallet','Rs 6.2L','Fees collected','g'],['card','37','Stripe payments','v'],['utensils','124','Mess members','a'],['chat','6','Open complaints','r'],['visitor','25','Visitor requests','a'],['mail','312','Emails sent','']].map(([i,v,l,t])=>kpi(i,v,l,t)).join('')}</div>
+  <div class="m-grid g-3-2"><div class="m-card"><h3>${ic('chart')} Activity, last 6 months</h3><div class="m-bars" style="height:120px">${[44,58,90,72,64,86].map((h,k)=>`<div><i class="${k%2?'g':''}" style="height:${h}px"></i>${['Jul','Aug','Sep','Oct','Nov','Dec'][k]}</div>`).join('')}</div></div>
+  <div class="m-card"><h3>${ic('shield')} System health</h3><div class="m-list"><div class="m-li"><span class="ic" style="background:#dcfce7;color:#15803d">${ic('check')}</span><div><b>Stripe webhooks</b><span>Last event 3 min ago</span></div>${badge('OK','g')}</div><div class="m-li"><span class="ic" style="background:#dcfce7;color:#15803d">${ic('mail')}</span><div><b>Email delivery</b><span>99.4% delivered</span></div>${badge('OK','g')}</div></div></div></div>`) },
+{ id:'o-users', role:'owner', title:'Users & Roles', url:'uniadmin.uetmardan.edu.pk/platform/users/',
+  desc:'Role-based access control for all four roles, with grant and revoke actions recorded in the audit log.',
+  bullets:['Every account with its current role','Change role with one dropdown','Activate, suspend or revoke access','Each change is written to the audit log'],
+  html:()=>shell('owner','users','Users & Roles','Role-based access control',`
+  <div class="m-row"><div class="m-chips"><span class="m-chip on">All · 17</span><span class="m-chip">Students · 10</span><span class="m-chip">Wardens · 4</span><span class="m-chip">Admins · 2</span><span class="m-chip">Owners · 1</span></div><span class="m-btn m-sp">${ic('plus')} Invite user</span></div>
+  <div class="m-card" style="padding:12px"><table class="m-tbl"><tr><th>User</th><th>Email</th><th>Role</th><th>Change role</th><th>Status</th><th>Last login</th><th></th></tr>
+  ${[['Saima Noor','saima.noor@uetmardan.edu.pk','University Admin','b','Active'],['Imran Shah','imran.shah@uetmardan.edu.pk','Warden','g','Active'],['Nadia Hassan','nadia.hassan@uetmardan.edu.pk','Warden','g','Pending'],['Ayesha Khan','ayesha.khan@student…','Student','s','Active'],['Bilal Shah','bilal.shah@student…','Student','s','Suspended'],['Platform Owner','owner@uniadmin.app','Platform Owner','v','Active']].map(([n,e,r,t,s],k)=>`<tr><td><div class="nm">${av(n.split(' ').map(x=>x[0]).join('').slice(0,2),g(k))}${n}</div></td><td class="m-muted">${e}</td><td>${badge(r,t)}</td><td><div class="m-in m-sel" style="height:30px;width:150px;font-size:12px">${r}</div></td><td>${badge(s,s==='Active'?'g':s==='Pending'?'a':'r')}</td><td>${['Today','Today','–','Yesterday','2 wk ago','Now'][k]}</td><td>${s==='Pending'?`<span class="m-btn sm g">Approve</span>`:s==='Suspended'?`<span class="m-btn sm o">Restore</span>`:`<span class="m-btn sm r">Revoke</span>`}</td></tr>`).join('')}</table></div>`) },
+{ id:'o-audit', role:'owner', title:'Audit & Email Log', url:'uniadmin.uetmardan.edu.pk/platform/audit/',
+  desc:'A timeline of every sensitive action next to the log of every email the platform sent.',
+  bullets:['Who did what, when, with IP and target','Role changes, payments, approvals, deletions','Email log with delivered and failed states','Filter and export both logs'],
+  html:()=>shell('owner','audit','Audit & Email Log','Security and delivery',`
+  <div class="m-grid g2"><div class="m-card"><h3>${ic('log')} Audit timeline <span class="r">${ic('download')} CSV</span></h3><div class="m-tl">
+  ${[['g','<b>Saima Noor</b> approved warden <b>Nadia Hassan</b>','18 Dec 10:02'],['b','<b>Stripe</b> payment Rs 10,000 · Ali Raza · inst. 8','18 Dec 09:47'],['a','<b>Imran Shah</b> rejected visitor request #V-214','18 Dec 09:15'],['r','<b>Platform Owner</b> suspended <b>Bilal Shah</b>','17 Dec 18:30'],['b','<b>Saima Noor</b> exported students.csv','17 Dec 16:04'],['g','<b>Imran Shah</b> resolved complaint #C-118','17 Dec 14:22']].map(([t,s,d])=>`<div class="${t}"><span>${s}</span><time>${d}</time></div>`).join('')}</div></div>
+  <div class="m-card" style="padding:12px"><h3 style="padding:4px 6px">${ic('mail')} Email log</h3><table class="m-tbl"><tr><th>To</th><th>Subject</th><th>Sent</th><th>Status</th></tr>
+  ${[['ayesha.khan@…','Visitor request approved','10:03','Delivered','g'],['nadia.hassan@…','Your warden account is active','10:02','Delivered','g'],['ali.raza@…','Payment receipt #R-0937','09:48','Delivered','g'],['bilal.shah@…','Account suspended','18:31','Failed','r'],['4 students','Fee reminder · Spring 2026','16:10','Queued','a']].map(([a,b,c,d,t])=>`<tr><td>${a}</td><td><b>${b}</b></td><td>${c}</td><td>${badge(d,t)}</td></tr>`).join('')}</table></div></div>`) },
+{ id:'o-exports', role:'owner', title:'Platform Exports', url:'uniadmin.uetmardan.edu.pk/platform/exports/',
+  desc:'Download any dataset across the platform as CSV or PDF, with a history of past exports.',
+  bullets:['Students, fees, rooms, mess, complaints, audit','CSV for spreadsheets, PDF for print','Date range and hostel filters','Export history with who exported what'],
+  html:()=>shell('owner','exp','Platform Exports','Data out, safely',`
+  <div class="m-grid g3">${[['users','Students','Profiles, rooms and fee status'],['wallet','Fees & payments','Installments, Stripe receipts'],['bed','Rooms & occupancy','By hostel, block and floor'],['utensils','Mess & attendance','Meals, bills and members'],['chat','Complaints & visitors','Requests with outcomes'],['log','Audit log','Every sensitive action']].map(([i,t,s])=>`<div class="m-exp"><span class="ic">${ic(i)}</span><div><b>${t}</b><br><span>${s}</span></div><div class="acts"><span class="m-btn sm">${ic('csv')} CSV</span><span class="m-btn sm o">${ic('pdf')} PDF</span></div></div>`).join('')}</div>
+  <div class="m-card" style="padding:12px"><table class="m-tbl"><tr><th>File</th><th>Exported by</th><th>Rows</th><th>When</th></tr><tr><td><b>students_2025-12-17.csv</b></td><td>Saima Noor</td><td>10</td><td>17 Dec 16:04</td></tr><tr><td><b>fee_status_fall25.pdf</b></td><td>Platform Owner</td><td>10</td><td>15 Dec 11:20</td></tr><tr><td><b>audit_log_nov.csv</b></td><td>Platform Owner</td><td>412</td><td>01 Dec 09:00</td></tr></table></div>`) },
+
+/* ===== Shared UI ===== */
+{ id:'x-sidebar', role:'shared', title:'Collapsible sidebar · 3 states', url:'uniadmin.uetmardan.edu.pk/ (any page)',
+  desc:'The light-blue sidebar used on every page: full on desktop, icon-only when collapsed, a drawer on mobile.',
+  bullets:['Desktop: full labels and counters','Collapsed: icons only, more room for tables','Mobile: slide-in drawer with a dim backdrop','Active page highlighted in white and blue'],
+  html:()=>`<div class="m" style="background:linear-gradient(160deg,#eaf2ff,#f4f8ff)"><div class="m-states">
+  <div class="m-state"><div class="lab">${badge('Desktop','b')} Expanded</div><div class="in">${side('warden','vis')}<div style="flex:1;padding:14px;display:grid;gap:10px;align-content:start"><i style="height:14px;width:60%;border-radius:6px;background:#dbe6f7"></i><i style="height:80px;border-radius:12px;background:#fff;border:1px solid #e2ebf8"></i><i style="height:80px;border-radius:12px;background:#fff;border:1px solid #e2ebf8"></i></div></div></div>
+  <div class="m-state"><div class="lab">${badge('Desktop','b')} Collapsed</div><div class="in">${side('admin','students',true)}<div style="flex:1;padding:14px;display:grid;gap:10px;align-content:start"><i style="height:14px;width:60%;border-radius:6px;background:#dbe6f7"></i><i style="height:120px;border-radius:12px;background:#fff;border:1px solid #e2ebf8"></i><i style="height:80px;border-radius:12px;background:#fff;border:1px solid #e2ebf8"></i></div></div></div>
+  <div class="m-state"><div class="lab">${badge('Mobile','a')} Drawer open</div><div class="in" style="padding:14px"><div class="m-mobile"><div class="bar">${ic('menu')} UniAdmin</div><div class="scr"></div>${side('student','dash').replace('m-side','m-side')}</div></div></div></div><span class="m-demo">Sample data</span></div>` },
+{ id:'x-kit', role:'shared', title:'Buttons, forms, toasts & validation', url:'uniadmin.uetmardan.edu.pk/ (design system)',
+  desc:'One semantic colour system across every page: blue for actions, green to approve, red to reject, amber for pending.',
+  bullets:['Blue primary, green approve, red reject or delete, amber pending','Centered submit forms with focus rings','Success, error, warning and info toasts','Valid and invalid field states with messages'],
+  html:()=>`<div class="m" style="padding:30px;display:grid;grid-template-columns:1fr 1fr;gap:22px;align-content:start;background:linear-gradient(160deg,#eaf2ff,#f4f8ff)">
+  <div class="m-card"><h3>Semantic buttons</h3><div class="m-row" style="flex-wrap:wrap;gap:10px"><span class="m-btn lg">${ic('check')} Save</span><span class="m-btn lg g">${ic('check')} Approve</span><span class="m-btn lg r">${ic('x')} Reject</span><span class="m-btn lg a">${ic('clock')} Pending</span><span class="m-btn lg o">Cancel</span></div>
+  <h3 style="margin-top:18px">Status badges</h3><div class="m-row" style="flex-wrap:wrap">${badge('PAID','g')}${badge('UNPAID','r')}${badge('PARTIAL','a')}${badge('ACTIVE','b')}${badge('ARCHIVED','s')}${badge('OWNER','v')}</div></div>
+  <div class="m-card" style="display:grid;gap:10px"><h3>Toast messages</h3><div class="m-toast"><div class="ic">${ic('check')}</div><b>Payment received.</b> Receipt #R-0937 emailed.</div><div class="m-toast r"><div class="ic">${ic('x')}</div><b>Could not save.</b> CNIC already exists.</div><div class="m-toast a"><div class="ic">${ic('clock')}</div><b>Awaiting approval</b> from your warden.</div><div class="m-toast b"><div class="ic">${ic('info')}</div><b>New notice</b> posted on the board.</div></div>
+  <div class="m-formcard" style="width:auto;grid-column:1/-1;max-width:720px;justify-self:center"><div class="hd"><span class="ic">${ic('edit')}</span><div><b>Centered submit form</b><span>Validation shown inline as the user types</span></div></div><div class="bd">${field('Full name','Ayesha Khan',{cls:'ok',help:'Looks good',helpCls:'ok'})}${field('Email','ayesha@',{icon:'mail',cls:'err',help:'Enter a valid email address',helpCls:'err'})}${field('Password','••••••••',{icon:'lock',cls:'focus',end:`<span class="end" style="color:#2563eb">${ic('eye')}</span>`})}${field('Role','Student',{cls:'m-sel'})}</div><div class="ft"><span class="m-btn o">Cancel</span><span class="m-btn">Submit</span></div></div></div>` },
+];
+
+/* Page used for the phone preview in the hero */
+const PHONE_DASH = () => `<div class="m phone"><div class="m-ptop">${ic('menu')} UniAdmin<span class="m-sp m-rolepill">Student</span></div>
+<div style="padding:14px;display:grid;gap:12px"><div class="m-banner" style="min-height:0;padding:16px"><div class="img" style="${bg('residence.svg')};width:60%"></div><h2 style="font-size:20px">Welcome home, Ayesha.</h2><p style="max-width:70%;font-size:11.5px">Installment 6 due 15 Jan</p></div>
+<div class="m-card m-row" style="gap:14px"><div class="m-ringbig" style="--p:62;width:84px;height:84px"><div style="width:66px;height:66px"><b style="font-size:17px">5/8</b></div></div><div><div class="m-muted" style="font-size:11px">Semester fee</div><b style="font-size:18px">Rs 50,000 paid</b><div>${badge('PARTIAL','a')}</div></div></div>
+<div class="m-qa" style="grid-template-columns:repeat(2,1fr)"><div><span class="ic">${ic('card')}</span>Pay fee</div><div><span class="ic g">${ic('fp')}</span>Attendance</div></div>
+<div class="m-toast" style="font-size:11.5px"><div class="ic">${ic('check')}</div>Lunch marked · 12:41 PM</div></div><span class="m-demo" style="font-size:8px">Sample</span></div>`;
+
+/* ==========================================================================
+   Showcase behaviour: theme, nav, frames, role tabs, lightbox, counters,
+   scroll reveal, toasts, live UI kit and gallery filters.
+   ========================================================================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const byId = Object.fromEntries(PAGES.map(p => [p.id, p]));
+
+/* ---------- Theme ---------- */
+(function theme() {
+  const root = document.documentElement;
+  let saved = null;
+  try { saved = localStorage.getItem('uniadmin-theme'); } catch (e) {}
+  if (saved) root.dataset.theme = saved;
+  const btn = $('#themeBtn');
+  const paint = () => { if (btn) btn.innerHTML = ic(root.dataset.theme === 'dark' ? 'sun' : 'moon'); };
+  paint();
+  btn && btn.addEventListener('click', () => {
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem('uniadmin-theme', root.dataset.theme); } catch (e) {}
+    paint();
+  });
+})();
+
+/* ---------- Mobile nav ---------- */
+(function nav() {
+  const b = $('#menuBtn'), l = $('#navLinks');
+  if (!b || !l) return;
+  b.innerHTML = ic('menu');
+  b.addEventListener('click', () => { const o = l.classList.toggle('open'); b.setAttribute('aria-expanded', o); });
+  $$('a', l).forEach(a => a.addEventListener('click', () => l.classList.remove('open')));
+})();
+
+/* ---------- Browser frame + scale-to-fit ---------- */
+function frame(p, extra = '') {
+  return `<div class="frame"><div class="frame-bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">${ic('lock')}${p.url}</span></div>
+  <div class="viewport ${extra}"><div class="screen">${p.html()}</div></div></div>`;
+}
+const ro = new ResizeObserver(entries => entries.forEach(e => fit(e.target)));
+function fit(vp) {
+  const s = vp.querySelector('.screen');
+  if (s) s.style.setProperty('--s', vp.clientWidth / s.offsetWidth);
+}
+function watch(root = document) { $$('.viewport', root).forEach(v => { fit(v); ro.observe(v); }); }
+
+function card(p) {
+  return `<button class="card reveal" data-page="${p.id}" aria-label="Open larger preview: ${p.title}">
+  ${frame(p)}<div class="card-body"><div class="row"><h4>${p.title}</h4><span class="role-badge" data-role="${p.role}">${ROLE_LABEL[p.role]}</span></div>
+  <p>${p.desc}</p><span class="open">${ic('max')} Open preview</span></div></button>`;
+}
+
+/* ---------- Lightbox ---------- */
+const LB = { list: [], i: 0 };
+function openLB(id, list) {
+  LB.list = list && list.length ? list : PAGES.map(p => p.id);
+  LB.i = Math.max(0, LB.list.indexOf(id));
+  renderLB();
+  const lb = $('#lb');
+  lb.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  LB.last = document.activeElement;
+  setTimeout(() => $('#lbClose').focus(), 30);
+}
+function renderLB() {
+  const p = byId[LB.list[LB.i]];
+  $('#lbStage').innerHTML = frame(p);
+  $('#lbSide').innerHTML = `<span class="role-badge" data-role="${p.role}">${ROLE_LABEL[p.role]}</span>
+   <h3 id="lbTitle">${p.title}</h3><p>${p.desc}</p><ul>${p.bullets.map(b => `<li>${b}</li>`).join('')}</ul>
+   <span class="demo-pill">${ic('info').replace('<svg', '<svg width="12" height="12"')} Sample / demo data</span>
+   <div class="lb-nav"><button class="icon-btn" id="lbPrev" aria-label="Previous page">${ic('left')}</button><button class="icon-btn" id="lbNext" aria-label="Next page">${ic('right')}</button><span class="count">${LB.i + 1} / ${LB.list.length}</span></div>`;
+  watch($('#lbStage'));
+  $('#lbPrev').onclick = () => step(-1);
+  $('#lbNext').onclick = () => step(1);
+}
+function step(d) { LB.i = (LB.i + d + LB.list.length) % LB.list.length; renderLB(); }
+function closeLB() {
+  $('#lb').classList.remove('open');
+  document.body.style.overflow = '';
+  $('#lbStage').innerHTML = '';
+  LB.last && LB.last.focus && LB.last.focus();
+}
+(function lbInit() {
+  const lb = $('#lb');
+  if (!lb) return;
+  $('#lbClose').innerHTML = ic('x');
+  $('#lbClose').addEventListener('click', closeLB);
+  lb.addEventListener('click', e => { if (e.target === lb) closeLB(); });
+  document.addEventListener('keydown', e => {
+    if (!lb.classList.contains('open')) return;
+    if (e.key === 'Escape') closeLB();
+    if (e.key === 'ArrowRight') step(1);
+    if (e.key === 'ArrowLeft') step(-1);
+  });
+  document.addEventListener('click', e => {
+    const c = e.target.closest('[data-page]');
+    if (!c) return;
+    const scope = c.closest('[data-scope]');
+    const list = scope ? $$('[data-page]', scope).map(x => x.dataset.page) : null;
+    openLB(c.dataset.page, list);
+  });
+})();
+
+/* ---------- Scroll reveal + counters ---------- */
+const io = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  e.target.classList.add('in');
+  io.unobserve(e.target);
+}), { threshold: .12 });
+function reveal(root = document) { $$('.reveal:not(.in)', root).forEach(el => io.observe(el)); }
+const cio = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  const el = e.target, to = +el.dataset.to, suf = el.dataset.suffix || '';
+  const t0 = performance.now(), dur = 1600;
+  const tick = t => { const k = Math.min(1, (t - t0) / dur); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))) + suf; if (k < 1) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+  cio.unobserve(el);
+}), { threshold: .5 });
+$$('[data-to]').forEach(el => cio.observe(el));
+
+/* ---------- Toasts ---------- */
+function toast(type, title, msg) {
+  const box = $('#toasts');
+  if (!box) return;
+  const icon = { success: 'check', error: 'x', warning: 'clock', info: 'info' }[type] || 'info';
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  t.setAttribute('role', 'status');
+  t.innerHTML = `<span class="ti">${ic(icon)}</span><div><b>${title}</b><span>${msg}</span></div>`;
+  box.appendChild(t);
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 350); }, 3200);
+}
+
+/* ---------- Index: hero mini preview + role switcher ---------- */
+const ROLES = {
+  student: { icon: 'cap', img: 'residence.svg', title: 'Student portal', lead: 'Room, fees, meals and requests in one calm place, built for phones as much as laptops.',
+    points: ['Dashboard with fee progress ring', 'Stripe checkout for 8 installments', 'Fingerprint mess attendance', 'Complaints and visitor requests', 'Profile with photo upload', 'Notices and email alerts'],
+    pages: ['s-dash', 's-profile', 's-pay', 's-mess', 's-comp'] },
+  warden: { icon: 'bed', img: 'dining.svg', title: 'Warden portal', lead: 'Run a residence block with a clear queue of what needs a decision today.',
+    points: ['Occupancy by block and room', 'Approve or reject visitors', 'Complaints inbox with replies', 'Notices with read tracking', 'Disciplinary notices and fines', 'Mess membership approvals'],
+    pages: ['w-dash', 'w-rooms', 'w-visitors', 'w-comp', 'w-notices'] },
+  admin: { icon: 'building', img: 'library.svg', title: 'University administration', lead: 'Campus-wide control of students, hostels, fees and dining, with exports ready for any meeting.',
+    points: ['Students list with filters', 'Add student, hostel and assignment', 'Fee management and reminders', 'Mess menu, rates and billing', 'CSV and PDF exports', 'Charts for fee collection'],
+    pages: ['a-dash', 'a-students', 'a-addstudent', 'a-hostel', 'a-fees', 'a-mess'] },
+  owner: { icon: 'crown', img: 'campus.svg', title: 'Platform owner', lead: 'The whole platform at a glance, with role control and a full audit trail.',
+    points: ['12 live system KPIs', 'Users and role management', 'Audit timeline of every action', 'Email delivery log', 'Platform-wide exports', 'Stripe and email health'],
+    pages: ['o-overview', 'o-users', 'o-audit', 'o-exports'] },
+};
+(function index() {
+  const tabs = $('#roleTabs');
+  if (!tabs) return;
+  const mini = $('#heroMini');
+  if (mini) { mini.innerHTML = `<div class="frame"><div class="frame-bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">${ic('lock')}m.uniadmin</span></div><div class="viewport phone"><div class="screen">${PHONE_DASH()}</div></div></div>`; }
+  const ind = $('.role-ind', tabs);
+  const btns = $$('.role-tab', tabs);
+  btns.forEach(b => { b.insertAdjacentHTML('afterbegin', ic(ROLES[b.dataset.role].icon)); });
+  function moveInd(b) { ind.style.width = b.offsetWidth + 'px'; ind.style.height = b.offsetHeight + 'px'; ind.style.transform = `translate(${b.offsetLeft}px, ${b.offsetTop}px)`; }
+  function select(role, focus) {
+    const r = ROLES[role];
+    btns.forEach(b => { const on = b.dataset.role === role; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; if (on) { moveInd(b); if (focus) b.focus(); } });
+    const intro = $('#roleIntro');
+    intro.innerHTML = `<div class="role-photo"><img src="${IMG}${r.img}" alt=""></div><div><span class="role-badge" data-role="${role}">${ic(r.icon).replace('<svg', '<svg width="14" height="14"')} ${ROLE_LABEL[role]}</span><h3>${r.title}</h3><p class="lead">${r.lead}</p><ul>${r.points.map(x => `<li>${x}</li>`).join('')}</ul></div>`;
+    intro.classList.remove('fade-swap'); void intro.offsetWidth; intro.classList.add('fade-swap');
+    const grid = $('#roleCards');
+    grid.innerHTML = r.pages.map(id => card(byId[id])).join('');
+    grid.classList.remove('fade-swap'); void grid.offsetWidth; grid.classList.add('fade-swap');
+    watch(grid); reveal(grid);
+  }
+  btns.forEach((b, i) => {
+    b.addEventListener('click', () => select(b.dataset.role));
+    b.addEventListener('keydown', e => {
+      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (d) { e.preventDefault(); select(btns[(i + d + btns.length) % btns.length].dataset.role, true); }
+    });
+  });
+  addEventListener('resize', () => { const on = btns.find(b => b.getAttribute('aria-selected') === 'true'); on && moveInd(on); });
+  select('student');
+  $('#publicCards').innerHTML = ['landing', 'login', 'register'].map(id => card(byId[id])).join('');
+  $('#sharedCards').innerHTML = ['x-sidebar', 'x-kit'].map(id => card(byId[id])).join('');
+  $('#ctaThumbs').innerHTML = ['a-students', 'o-overview', 's-pay', 'w-rooms'].map(id => frame(byId[id])).join('');
+})();
+
+/* ---------- Live UI kit ---------- */
+(function kit() {
+  const demo = $('#sbDemo');
+  if (!demo) return;
+  $$('[data-ic]').forEach(el => el.insertAdjacentHTML('afterbegin', ic(el.dataset.ic)));
+  $$('#sbSeg button').forEach(b => b.addEventListener('click', () => {
+    $$('#sbSeg button').forEach(x => x.classList.toggle('on', x === b));
+    demo.className = 'sb-demo ' + b.dataset.mode;
+  }));
+  $('#sbMenu').addEventListener('click', () => {
+    if (demo.classList.contains('mobile')) demo.classList.toggle('drawer');
+    else demo.classList.toggle('collapsed');
+  });
+  $('.scrim', demo).addEventListener('click', () => demo.classList.remove('drawer'));
+  $$('[data-toast]').forEach(b => b.addEventListener('click', () => {
+    const [type, title, msg] = b.dataset.toast.split('|');
+    toast(type, title, msg);
+  }));
+  const pwBtn = $('#pwToggle'), pw = $('#kitPw');
+  pwBtn.innerHTML = ic('eye');
+  pwBtn.addEventListener('click', () => {
+    const show = pw.type === 'password';
+    pw.type = show ? 'text' : 'password';
+    pwBtn.innerHTML = ic(show ? 'eyeoff' : 'eye');
+    pwBtn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  });
+  const email = $('#kitEmail'), name = $('#kitName');
+  const check = (inp, ok, okMsg, errMsg) => {
+    const f = inp.closest('.field'), h = $('.hint', f);
+    if (!inp.value) { f.className = 'field'; h.textContent = h.dataset.base; return false; }
+    f.className = 'field ' + (ok ? 'ok' : 'err'); h.textContent = ok ? okMsg : errMsg; return ok;
+  };
+  [email, name].forEach(i => { const h = $('.hint', i.closest('.field')); h.dataset.base = h.textContent; });
+  email.addEventListener('input', () => check(email, /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value), 'Looks good', 'Enter a full email, e.g. name@uetmardan.edu.pk'));
+  name.addEventListener('input', () => check(name, name.value.trim().length >= 3, 'Looks good', 'Name needs at least 3 letters'));
+  $('#kitForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const a = check(name, name.value.trim().length >= 3, 'Looks good', 'Name needs at least 3 letters');
+    const b = check(email, /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value), 'Looks good', 'Enter a full email, e.g. name@uetmardan.edu.pk');
+    if (!name.value) { name.closest('.field').className = 'field err'; $('.hint', name.closest('.field')).textContent = 'Full name is required'; }
+    if (!email.value) { email.closest('.field').className = 'field err'; $('.hint', email.closest('.field')).textContent = 'Email is required'; }
+    if (a && b) toast('success', 'Saved (demo only)', 'Nothing was sent anywhere. This form is a preview.');
+    else toast('error', 'Please fix the highlighted fields', 'Errors are shown under each field.');
+  });
+})();
+
+/* ---------- Gallery page ---------- */
+(function gallery() {
+  const g = $('#gallery');
+  if (!g) return;
+  const order = ['public', 'student', 'warden', 'admin', 'owner', 'shared'];
+  const chips = $('#filters');
+  const count = r => PAGES.filter(p => r === 'all' || p.role === r).length;
+  chips.innerHTML = ['all', ...order].map(r => `<button class="chip ${r === 'all' ? 'on' : ''}" data-f="${r}" aria-pressed="${r === 'all'}">${r === 'all' ? 'All pages' : ROLE_LABEL[r]}<span class="c">${count(r)}</span></button>`).join('');
+  function render(f) {
+    g.innerHTML = order.filter(r => f === 'all' || r === f).map(r =>
+      `<h2 class="group-title">${ROLE_LABEL[r]}</h2><div class="cards">${PAGES.filter(p => p.role === r).map(card).join('')}</div>`).join('');
+    watch(g); reveal(g);
+  }
+  chips.addEventListener('click', e => {
+    const b = e.target.closest('[data-f]');
+    if (!b) return;
+    $$('.chip', chips).forEach(c => { const on = c === b; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
+    render(b.dataset.f);
+  });
+  const want = (location.hash || '').slice(1);
+  render('all');
+  if (want && byId[want]) openLB(want);
+})();
+
+/* ---------- Static icons + first reveal ---------- */
+$$('[data-icon]').forEach(el => el.insertAdjacentHTML('afterbegin', ic(el.dataset.icon)));
+watch();
+reveal();
+
+</script>
+</body>
+</html>

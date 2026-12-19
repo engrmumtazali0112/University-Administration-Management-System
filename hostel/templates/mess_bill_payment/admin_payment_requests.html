@@ -1,115 +1,79 @@
 {% extends 'base.html' %}
-{% load static %}
+
+{% block title %}Mess Payment Requests | UniAdmin{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-    <div class="card shadow mb-4">
-        <div class="card-body p-4">
-            <!-- Filters -->
-            <div class="row mb-4">
-                <div class="col-lg-8">
-                    <form method="get" class="form-inline">
-                        <div class="input-group mb-3 mr-2">
-                            <input type="text" class="form-control" name="search" placeholder="Search by student name or ID" value="{{ search_query }}">
-                            <div class="input-group-append">
-                                <button class="btn btn-outline-secondary" type="submit">
-                                    <i class="fas fa-search"></i>
-                                </button>
-                            </div>
-                        </div>
-                        
-                        <select name="status" class="form-control mb-3 mr-2" onchange="this.form.submit()">
-                            <option value="">All Statuses</option>
-                            <option value="PENDING" {% if status_filter == 'PENDING' %}selected{% endif %}>Pending</option>
-                            <option value="APPROVED" {% if status_filter == 'APPROVED' %}selected{% endif %}>Approved</option>
-                            <option value="REJECTED" {% if status_filter == 'REJECTED' %}selected{% endif %}>Rejected</option>
-                        </select>
-                        
-                        {% if search_query or status_filter %}
-                            <a href="{% url 'admin_payment_requests' %}" class="btn btn-outline-secondary mb-3">
-                                <i class="fas fa-times"></i> Clear Filters
-                            </a>
-                        {% endif %}
-                    </form>
-                </div>
-                <div class="col-lg-4 text-right">
-                    <div class="mb-3">
-                        <span class="badge badge-pill p-2 mr-1" style="background-color: #FF5050; color: white;">
-                            <i class="fas fa-hourglass-half"></i> Pending: 
-                            {{ grouped_requests.PENDING|length|default:"0" }}
-                        </span>
-                        <span class="badge badge-pill p-2" style="background-color: #FF5050; color: white;">
-                            <i class="fas fa-check-circle"></i> Today: 
-                            {{ grouped_requests.APPROVED|length|default:"0" }}
-                        </span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Payment Requests Table -->
-            {% if grouped_requests %}
-            <div class="table-responsive">
-                <table class="table table-hover">
-                    <thead>
-                        <tr>
-                            <th>Student</th>
-                            <th>Registration</th>
-                            <th>Date</th>
-                            <th>Amount</th>
-                            <th>Method</th>
-                            <th>Status</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for status, requests in grouped_requests.items %}
-                        {% for request in requests %}
-                        <tr>
-                            <td>{{ request.student.F_Name }} {{ request.student.L_Name }}</td>
-                            <td>{{ request.student.Registration_Number }}</td>
-                            <td>{{ request.request_date|date:"M d, Y H:i" }}</td>
-                            <td>Rs{{ request.amount }}</td>
-                            <td>{{ request.payment_method }}</td>
-                            <td>
-                                {% if request.status == 'PENDING' %}
-                                    <span class="badge rounded-pill" style="background-color: #FF5050; color: white;">
-                                        <i class="fas fa-hourglass-half"></i> Pending
-                                    </span>
-                                {% elif request.status == 'APPROVED' %}
-                                    <span class="badge rounded-pill" style="background-color: #5ACD84; color: white;">
-                                        <i class="fas fa-check-circle"></i> Approved
-                                    </span>
-                                {% elif request.status == 'REJECTED' %}
-                                    <span class="badge rounded-pill" style="background-color: #FF0000; color: white;">
-                                        <i class="fas fa-times-circle"></i> Rejected
-                                    </span>
-                                {% endif %}
-                            </td>
-                            <td>
-                                {% if request.status == 'PENDING' %}
-                                    <a href="{% url 'process_payment_request' request.id %}" class="btn btn-sm" style="background-color: #5ACD84; color: white;">
-                                        <i class="fas fa-edit"></i> Process
-                                    </a>
-                                {% else %}
-                                    <a href="{% url 'payment_request_details' request.id %}" class="btn btn-sm" style="background-color: #17A2B8; color: white;">
-                                        <i class="fas fa-eye"></i> View
-                                    </a>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        {% endfor %}
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% else %}
-            <div class="alert alert-info text-center">
-                <i class="fas fa-info-circle fa-2x mb-3"></i>
-                <h5>No payment requests found</h5>
-                <p>There are no payment requests matching your filter criteria.</p>
-            </div>
-            {% endif %}
+<div class="ul-page">
+    <header class="ul-header">
+        <div>
+            <div class="ul-eyebrow"><i class="fas fa-receipt"></i> Mess Management</div>
+            <h1 class="ul-title">Mess Payment Requests</h1>
+            <p class="ul-sub">Review the mess bill payments students have submitted.</p>
         </div>
-    </div>
+    </header>
+
+    <section class="ul-kpis is-3" aria-label="Request summary">
+        <div class="ul-kpi is-amber"><span class="ul-kpi-icon"><i class="fas fa-hourglass-half"></i></span><div><div class="ul-kpi-label">Pending</div><div class="ul-kpi-value">{{ grouped_requests.PENDING|length|default:"0" }}</div></div></div>
+        <div class="ul-kpi is-green"><span class="ul-kpi-icon"><i class="fas fa-circle-check"></i></span><div><div class="ul-kpi-label">Approved</div><div class="ul-kpi-value">{{ grouped_requests.APPROVED|length|default:"0" }}</div></div></div>
+        <div class="ul-kpi is-red"><span class="ul-kpi-icon"><i class="fas fa-circle-xmark"></i></span><div><div class="ul-kpi-label">Rejected</div><div class="ul-kpi-value">{{ grouped_requests.REJECTED|length|default:"0" }}</div></div></div>
+    </section>
+
+    <section class="ul-card">
+        <form method="get" class="ul-filters is-compact" data-novalidate-ui style="grid-template-columns: minmax(200px, 2fr) minmax(160px, 1fr) auto;">
+            <div>
+                <label for="pr-search">Search</label>
+                <div class="ul-search">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="pr-search" name="search" value="{{ search_query }}" placeholder="Student name or ID">
+                </div>
+            </div>
+            <div>
+                <label for="pr-status">Status</label>
+                <select id="pr-status" name="status" onchange="this.form.submit()">
+                    <option value="">All statuses</option>
+                    <option value="PENDING" {% if status_filter == 'PENDING' %}selected{% endif %}>Pending</option>
+                    <option value="APPROVED" {% if status_filter == 'APPROVED' %}selected{% endif %}>Approved</option>
+                    <option value="REJECTED" {% if status_filter == 'REJECTED' %}selected{% endif %}>Rejected</option>
+                </select>
+            </div>
+            <div class="ul-filter-actions">
+                <button type="submit" class="uf-btn uf-btn-primary"><i class="fas fa-filter"></i> Apply</button>
+                {% if search_query or status_filter %}<a href="{% url 'admin_payment_requests' %}" class="uf-btn uf-btn-neutral" data-no-semantic>Clear</a>{% endif %}
+            </div>
+        </form>
+        <div class="ul-table-wrap">
+            <table class="ul-table">
+                <thead>
+                    <tr><th>Student</th><th>Requested</th><th class="is-right">Amount</th><th>Method</th><th>Status</th><th class="is-right">Actions</th></tr>
+                </thead>
+                <tbody>
+                    {% for status, requests in grouped_requests.items %}
+                    {% for request in requests %}
+                    <tr>
+                        <td><div class="ul-person"><span class="ua-avatar"><span>{{ request.student.F_Name|slice:':1'|upper }}</span></span><div><strong>{{ request.student.F_Name }} {{ request.student.L_Name }}</strong><small>{{ request.student.Registration_Number|default:"" }}</small></div></div></td>
+                        <td class="ui-nowrap">{{ request.request_date|date:"M d, Y" }}<br><span class="is-muted">{{ request.request_date|date:"H:i" }}</span></td>
+                        <td class="is-right ui-nowrap"><strong>Rs {{ request.amount }}</strong></td>
+                        <td>{{ request.payment_method|default:"—" }}</td>
+                        <td>
+                            {% if request.status == 'APPROVED' %}<span class="ul-pill is-green"><i class="fas fa-circle-check"></i> Approved</span>
+                            {% elif request.status == 'REJECTED' %}<span class="ul-pill is-red"><i class="fas fa-circle-xmark"></i> Rejected</span>
+                            {% else %}<span class="ul-pill is-amber"><i class="fas fa-hourglass-half"></i> Pending</span>{% endif %}
+                        </td>
+                        <td class="is-right">
+                            {% if request.status == 'PENDING' %}
+                            <a href="{% url 'process_payment_request' request.id %}" class="uf-btn uf-btn-primary ul-btn-sm"><i class="fas fa-clipboard-check"></i> Process</a>
+                            {% else %}
+                            <a href="{% url 'payment_request_details' request.id %}" class="uf-btn uf-btn-neutral ul-btn-sm" data-no-semantic><i class="fas fa-eye"></i> View</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% empty %}
+                    <tr><td colspan="6"><div class="ul-empty"><i class="fas fa-receipt"></i><p>No payment requests match your filters.</p></div></td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
 </div>
 {% endblock %}

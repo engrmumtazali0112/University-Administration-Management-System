@@ -16,7 +16,7 @@
     }
 
     .card-header {
-        background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
+        background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
         border-radius: 15px 15px 0 0;
         font-size: 1.5rem;
         padding: 20px;
@@ -72,18 +72,18 @@
     }
 
     .btn-primary {
-        background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
+        background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
         box-shadow: 0 4px 12px rgba(0, 123, 255, 0.3);
     }
 
     .btn-primary:hover {
-        background: linear-gradient(135deg, #0056b3 0%, #004085 100%);
+        background: linear-gradient(135deg, #1d4ed8 0%, #004085 100%);
         transform: translateY(-2px);
         box-shadow: 0 6px 16px rgba(0, 123, 255, 0.4);
     }
 
     .btn-success {
-        background: linear-gradient(135deg, #28a745 0%, #1e7e34 100%);
+        background: linear-gradient(135deg, #16a34a 0%, #1e7e34 100%);
         box-shadow: 0 4px 12px rgba(40, 167, 69, 0.3);
     }
 
@@ -97,7 +97,7 @@
     }
 
     .btn-warning {
-        background: linear-gradient(135deg, #ffc107 0%, #e0a800 100%);
+        background: linear-gradient(135deg, #d97706 0%, #e0a800 100%);
         color: #212529;
     }
 
@@ -122,7 +122,7 @@
     }
 
     .form-control:focus {
-        border-color: #007bff;
+        border-color: #2563eb;
         box-shadow: 0 0 15px rgba(0, 123, 255, 0.25);
         background-color: #fff;
     }
@@ -175,12 +175,12 @@
     }
 
     .step.active .step-number {
-        background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
+        background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
         box-shadow: 0 4px 12px rgba(0, 123, 255, 0.3);
     }
 
     .step.completed .step-number {
-        background: linear-gradient(135deg, #28a745 0%, #1e7e34 100%);
+        background: linear-gradient(135deg, #16a34a 0%, #1e7e34 100%);
     }
 
     .step-title {
@@ -190,11 +190,11 @@
     }
 
     .step.active .step-title {
-        color: #007bff;
+        color: #2563eb;
     }
 
     .step.completed .step-title {
-        color: #28a745;
+        color: #16a34a;
     }
 
     /* Fingerprint Section */
@@ -231,21 +231,21 @@
 
     #fingerprint-display.scanned {
         background: radial-gradient(circle, #d4edda 0%, #c3e6cb 100%);
-        border-color: #28a745;
+        border-color: #16a34a;
         color: #155724;
         transform: scale(1.05);
     }
 
     #fingerprint-display.scanning {
         background: radial-gradient(circle, #fff3cd 0%, #ffeeba 100%);
-        border-color: #ffc107;
+        border-color: #d97706;
         color: #856404;
         animation: pulse 2s infinite;
     }
 
     #fingerprint-display.error {
         background: radial-gradient(circle, #f8d7da 0%, #f5c6cb 100%);
-        border-color: #dc3545;
+        border-color: #dc2626;
         color: #721c24;
     }
 
@@ -277,13 +277,13 @@
     .service-status.online {
         background: linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%);
         color: #155724;
-        border: 2px solid #28a745;
+        border: 2px solid #16a34a;
     }
 
     .service-status.offline {
         background: linear-gradient(135deg, #f8d7da 0%, #f5c6cb 100%);
         color: #721c24;
-        border: 2px solid #dc3545;
+        border: 2px solid #dc2626;
     }
 
     .status-indicator {
@@ -294,12 +294,12 @@
     }
 
     .status-indicator.online {
-        background-color: #28a745;
+        background-color: #16a34a;
         animation: blink 2s infinite;
     }
 
     .status-indicator.offline {
-        background-color: #dc3545;
+        background-color: #dc2626;
     }
 
     @keyframes blink {
@@ -311,7 +311,7 @@
     /* Loading Spinner */
     .spinner {
         border: 4px solid #f3f3f3;
-        border-top: 4px solid #007bff;
+        border-top: 4px solid #2563eb;
         border-radius: 50%;
         width: 40px;
         height: 40px;
@@ -872,7 +872,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (fingerprintStatus) {
             fingerprintStatus.textContent = 'Fingerprint captured successfully!';
-            fingerprintStatus.style.color = '#28a745';
+            fingerprintStatus.style.color = '#16a34a';
         }
 
         if (proceedToSubmitBtn) {
@@ -897,7 +897,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (fingerprintStatus) {
             fingerprintStatus.textContent = message;
-            fingerprintStatus.style.color = '#dc3545';
+            fingerprintStatus.style.color = '#dc2626';
         }
 
         if (retryScanBtn) {

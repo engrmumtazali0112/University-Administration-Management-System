@@ -1,8 +1,10 @@
 {% extends 'base.html' %}
 {% load static %}
 
+{% block title %}Mess Account Book | UniAdmin{% endblock %}
+
 {% block content %}
-<div class="container-fluid">
+<div class="container-fluid ul-page">
     <div class="card shadow-sm mb-4">
         <div class="card-header bg-primary text-white rounded-top">
             <h3><i class="fas fa-file-invoice"></i> Mess Account Book for {{ student.F_Name }} {{ student.L_Name }}</h3>
@@ -68,7 +70,7 @@
                                                     <i class="fas fa-hourglass-half mr-1"></i> Pending
                                                 </span>
                                             {% elif request.status == 'APPROVED' %}
-                                                <span class="badge badge-success" style="background-color: green;">
+                                                <span class="badge badge-success">
                                                     <i class="fas fa-check-circle mr-1"></i> Approved
                                                 </span>
                                             {% else %}
@@ -81,7 +83,7 @@
                                         <td data-label="Processed Date">{{ request.processed_date|date:"M d, Y H:i"|default:"-" }}</td>
                                         <td data-label="Admin Note">{{ request.admin_note|default:"-" }}</td>
                                         <td data-label="View Details">
-                                            {% if is_management_role %}<a href="{% url 'student_mess_payment_details' student_id=student.Student_ID %}" class="btn btn-sm btn-info">
+                                            {% if is_management_role %}<a href="{% url 'student_mess_payment_details' student_id=student.Student_ID %}" class="uf-btn uf-btn-neutral ul-btn-sm" data-no-semantic>
                                                 <i class="fas fa-eye"></i> View
                                             </a>{% else %}<span class="text-muted">-</span>{% endif %}
                                             

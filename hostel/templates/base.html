@@ -336,8 +336,15 @@
         }
         .sb-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
         .sb-profile-main { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: .7rem; border-radius: 10px; padding: .1rem; margin: -.1rem; transition: background .2s ease; }
-        .sb-profile-main:hover { background: var(--sb-hover); }
-        .sb-profile-main:hover .sb-name { color: var(--sb-accent); }
+        .sb-profile-main { cursor: pointer; text-decoration: none; position: relative; outline: none; }
+        .sb-profile-main:hover, .sb-profile-main:focus-visible { background: var(--sb-hover); text-decoration: none; }
+        .sb-profile-main:focus-visible { box-shadow: 0 0 0 2px var(--sb-accent); }
+        .sb-profile-main:hover .sb-name, .sb-profile-main:focus-visible .sb-name { color: var(--sb-accent); }
+        .sb-profile-main:hover .sb-avatar { box-shadow: 0 0 0 2px var(--sb-accent); }
+        .sb-profile:hover { border-color: #bfd4f6; box-shadow: 0 4px 14px rgba(37, 99, 235, .12); }
+        .sb-profile { transition: border-color .2s ease, box-shadow .2s ease; }
+        .sb-profile-go { flex-shrink: 0; font-size: .78rem; color: #94a3b8; opacity: 0; transform: translateX(-3px); transition: opacity .2s ease, transform .2s ease, color .2s ease; }
+        .sb-profile-main:hover .sb-profile-go, .sb-profile-main:focus-visible .sb-profile-go { opacity: 1; transform: none; color: var(--sb-accent); }
         .sb-avatar-initial { line-height: 1; }
         .sb-avatar.has-photo .sb-avatar-initial { display: none; }
         .sb-who { flex: 1 1 auto; min-width: 0; line-height: 1.2; display: block; }
@@ -409,6 +416,7 @@
         html.sb-collapsed .sb-text,
         html.sb-collapsed .sb-chev,
         html.sb-collapsed .sb-who,
+        html.sb-collapsed .sb-profile-go,
         html.sb-collapsed .sb-sub { display: none; }
         html.sb-collapsed .sb-head { justify-content: center; padding-left: 0; padding-right: 0; }
         html.sb-collapsed .sb-scroll { padding-left: .6rem; padding-right: .6rem; }
@@ -511,6 +519,7 @@
             html.sb-collapsed .sb-text,
             html.sb-collapsed .sb-chev,
             html.sb-collapsed .sb-who { display: block; }
+            html.sb-collapsed .sb-profile-go { display: inline-block; }
             html.sb-collapsed .sb-sub { display: grid; }
             html.sb-collapsed .sb-head { justify-content: flex-start; padding: 1.35rem 1.1rem 1.2rem; }
             html.sb-collapsed .sb-section { height: auto; margin: 1.15rem .65rem .45rem; background: none; color: var(--sb-muted); }
@@ -605,9 +614,6 @@
                 <a href="{% url 'student_dashboard' %}" class="sb-link">
                     <i class="sb-ico fas fa-th-large"></i><span class="sb-text">Dashboard</span>
                 </a>
-                <a href="{% url 'std_profile' %}" class="sb-link">
-                    <i class="sb-ico fas fa-user-circle"></i><span class="sb-text">My Profile</span>
-                </a>
 
                 <div class="sb-section">Fees &amp; Payments</div>
                 <div class="sb-group">
@@ -666,11 +672,6 @@
                 <a href="{% url role_dashboard_url_name %}" class="sb-link">
                     <i class="sb-ico fas fa-th-large"></i><span class="sb-text">{% if is_platform_owner %}System Overview{% else %}Dashboard{% endif %}</span>
                 </a>
-                {% if user_profile_url_name %}
-                <a href="{% url user_profile_url_name %}" class="sb-link">
-                    <i class="sb-ico fas fa-user-circle"></i><span class="sb-text">My Profile</span>
-                </a>
-                {% endif %}
 
                 {% if is_platform_owner %}
                 <div class="sb-section">Platform Owner</div>
@@ -804,12 +805,13 @@
         {% if user.is_authenticated %}
         <div class="sb-foot">
             <div class="sb-profile">
-                <a class="sb-profile-main" href="{% if user_profile_url_name %}{% url user_profile_url_name %}{% else %}#{% endif %}" data-tip="My Profile" aria-label="Open my profile">
+                <a class="sb-profile-main" href="{% if user_profile_url_name %}{% url user_profile_url_name %}{% else %}#{% endif %}" data-tip="View / Edit Profile" aria-label="View / Edit Profile">
                     <span class="sb-avatar{% if user_avatar_url %} has-photo{% endif %}">{% if user_avatar_url %}<img src="{{ user_avatar_url }}" alt="" onerror="this.parentNode.classList.remove('has-photo');this.remove();">{% endif %}<span class="sb-avatar-initial">{{ user.get_full_name|default:user.username|first|upper }}</span></span>
                     <span class="sb-who">
                         <span class="sb-name">{{ user.get_full_name|default:user.username }}</span>
                         <span class="sb-role">{{ user_role_label|default:"No role" }}</span>
                     </span>
+                    <i class="sb-profile-go fas fa-user-edit" aria-hidden="true"></i>
                 </a>
                 {% if is_student_role %}
                 <a href="{% url 'student_showcase_notices' %}" class="sb-bell" aria-label="Notices" data-tip="Notices">
@@ -925,7 +927,7 @@
             body.appendChild(tip);
             function hideTip() { tip.classList.remove('is-visible'); }
             function showTip(el) {
-                if (!isCollapsed()) { return; }
+                if (!isCollapsed() && !el.classList.contains('sb-profile-main')) { return; }
                 var textEl = el.querySelector('.sb-text');
                 var text = el.getAttribute('data-tip') || (textEl ? textEl.textContent.trim() : '');
                 if (!text) { return; }

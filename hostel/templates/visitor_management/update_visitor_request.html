@@ -1,46 +1,46 @@
-!-- update_visitor_request.html -->
 {% extends 'base.html' %}
 
-{% block title %}Update Visitor Request{% endblock %}
+{% block title %}Update Visitor Request | UniAdmin{% endblock %}
 
 {% block content %}
-<div class="max-w-2xl mx-auto px-4 py-8">
-    <div class="mb-8">
-        <h1 class="text-3xl font-bold text-gray-900">Update Visitor Request</h1>
-        <p class="mt-2 text-gray-600">Review and update the visitor request status</p>
-    </div>
-
-    <div class="bg-white rounded-lg shadow-lg p-6">
-        <div class="space-y-4">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                    <label class="block text-sm font-medium text-gray-700">Visitor Name</label>
-                    <p class="mt-1 text-lg text-gray-900">{{ visitor.Visitor_Name }}</p>
-                </div>
-
-                <div>
-                    <label class="block text-sm font-medium text-gray-700">Contact Info</label>
-                    <p class="mt-1 text-lg text-gray-900">{{ visitor.Contact_Info }}</p>
-                </div>
-
-                <div>
-                    <label class="block text-sm font-medium text-gray-700">Time In</label>
-                    <p class="mt-1 text-lg text-gray-900">{{ visitor.Time_in|date:"M d, Y H:i" }}</p>
-                </div>
-
-                <div>
-                    <label class="block text-sm font-medium text-gray-700">Time Out</label>
-                    <p class="mt-1 text-lg text-gray-900">{{ visitor.Time_out|date:"M d, Y H:i" }}</p>
-                </div>
+<div class="uf-page is-narrow">
+    <nav class="uf-crumbs" aria-label="Breadcrumb">
+        <a href="{% url 'admin_manage_visitor_requests' %}">Visitor Approvals</a> <i class="fas fa-chevron-right"></i> <span>Request</span>
+    </nav>
+    <form method="POST" class="uf-card" data-once>
+        {% csrf_token %}
+        <div class="uf-head">
+            <span class="uf-head-icon"><i class="fas fa-user-check"></i></span>
+            <div>
+                <h1 class="uf-title">Update Visitor Request</h1>
+                <p class="uf-sub">Review the visit and approve or reject it.</p>
             </div>
-
-            <form method="POST">
-                {% csrf_token %}
-                <button type="submit" name="action" value="accept">Accept</button>
-                <button type="submit" name="action" value="reject">Reject</button>
-            </form>
-            
+            <div class="uf-head-aside">
+                {% if visitor_request.status == 'APPROVED' %}<span class="ul-pill is-green">Approved</span>
+                {% elif visitor_request.status == 'REJECTED' %}<span class="ul-pill is-red">Rejected</span>
+                {% else %}<span class="ul-pill is-amber">Pending</span>{% endif %}
+            </div>
         </div>
-    </div>
+        <div class="uf-body">
+            <div class="uf-summary">
+                <div><span>Visitor</span><strong>{{ visitor_request.visitor.name }}</strong></div>
+                <div><span>Contact</span><strong>{{ visitor_request.visitor.contact_info }}</strong></div>
+                <div><span>Student</span><strong>{{ visitor_request.student.F_Name }} {{ visitor_request.student.L_Name }}</strong></div>
+                <div><span>Time in</span><strong>{{ visitor_request.time_in|date:"M d, Y H:i"|default:"—" }}</strong></div>
+                <div><span>Time out</span><strong>{{ visitor_request.time_out|date:"M d, Y H:i"|default:"—" }}</strong></div>
+            </div>
+            {% if visitor_request.visitor.purpose_of_visit %}
+            <section class="uf-section">
+                <h2 class="uf-section-title"><i class="fas fa-align-left"></i> Purpose of visit</h2>
+                <p style="margin:0">{{ visitor_request.visitor.purpose_of_visit }}</p>
+            </section>
+            {% endif %}
+        </div>
+        <div class="uf-actions" data-no-semantic>
+            <a href="{% url 'admin_manage_visitor_requests' %}" class="uf-btn uf-btn-neutral uf-actions-start"><i class="fas fa-arrow-left"></i> Back</a>
+            <button type="submit" name="status" value="REJECTED" class="uf-btn uf-btn-danger"><i class="fas fa-times"></i> Reject</button>
+            <button type="submit" name="status" value="APPROVED" class="uf-btn uf-btn-success"><i class="fas fa-check"></i> Approve</button>
+        </div>
+    </form>
 </div>
 {% endblock %}

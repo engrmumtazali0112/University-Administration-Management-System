@@ -1,177 +1,43 @@
 {% extends 'base.html' %}
 
+{% block title %}My Disciplinary Notices | UniAdmin{% endblock %}
+
 {% block content %}
-<div class="container mt-4">
-    <div class="card shadow">
-        <div class="card-header bg-primary text-white">
-            <h5 class="mb-0">My Disciplinary Notices</h5>
+<div class="ul-page">
+    <header class="ul-header">
+        <div>
+            <div class="ul-eyebrow"><i class="fas fa-gavel"></i> Notices &amp; Support</div>
+            <h1 class="ul-title">My Disciplinary Notices</h1>
+            <p class="ul-sub">Notices and fines issued to you by the hostel office.</p>
         </div>
-        <div class="card-body">
-            {% if student_notices %}
-                <div class="table-responsive">
-                    <table class="table table-hover">
-                        <thead>
-                            <tr>
-                                <th>Title</th>
-                                <th>Type</th>
-                                <th>Date</th>
-                                <th>Status</th>
-                                <th>Paid Status</th>
-                                <th>Action</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for student_notice in student_notices %}
-                                <tr {% if not student_notice.read %}class="table-warning"{% endif %}>
-                                    <td>{{ student_notice.notice.title }}</td>
-                                    <td>
-                                        <span class="badge {% if student_notice.notice.notice_type == 'fine' %}bg-danger{% elif student_notice.notice.notice_type == 'noise' %}bg-warning{% else %}bg-secondary{% endif %}">
-                                            {{ student_notice.notice.get_notice_type_display }}
-                                        </span>
-                                    </td>
-                                    <td>{{ student_notice.notice.created_date|date:"M d, Y" }}</td>
-                                    <td>
-                                        {% if student_notice.read %}
-                                            <span class="text-success"><i class="fas fa-check-circle"></i> Read</span>
-                                        {% else %}
-                                            <span class="text-warning"><i class="fas fa-exclamation-circle"></i> Unread</span>
-                                        {% endif %}
-                                    </td>
-                                    <td>
-                                        {% if student_notice.paid %}
-                                            <span class="text-success"><i class="fas fa-check-circle"></i> Paid</span>
-                                        {% else %}
-                                            <span class="text-danger"><i class="fas fa-times-circle"></i> Unpaid</span>
-                                        {% endif %}
-                                    </td>
-                                    <td>
-                                        <a href="{% url 'view_student_showcase_notice' student_notice.notice.id %}" class="btn btn-sm btn-info">
-                                            <i class="fas fa-eye"></i> View
-                                        </a>
-                                        {% if is_staff_role %}
-                                            <!-- Admin Option to Mark as Paid -->
-                                            {% if not student_notice.paid %}
-                                                <form method="post" action="{% url 'mark_showcase_fine_paid' student_notice.id %}" class="d-inline" data-once>
-                                                    {% csrf_token %}
-                                                    <button type="submit" class="btn btn-sm btn-success"><i class="fas fa-money-check-alt"></i> Mark as Paid</button>
-                                                </form>
-                                            {% endif %}
-                                        {% endif %}
-                                    </td>
-                                </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            {% else %}
-                <div class="alert alert-info">
-                    You have no disciplinary notices.
-                </div>
-            {% endif %}
+    </header>
+    <section class="ul-card">
+        <div class="ul-table-wrap">
+            <table class="ul-table">
+                <thead>
+                    <tr><th>Notice</th><th>Type</th><th>Date</th><th>Status</th><th>Fine</th><th class="is-right">Actions</th></tr>
+                </thead>
+                <tbody>
+                    {% for sn in student_notices %}
+                    <tr>
+                        <td><strong>{{ sn.notice.title }}</strong>{% if not sn.read %} <span class="ul-pill is-blue">New</span>{% endif %}</td>
+                        <td><span class="ul-pill {% if sn.notice.notice_type == 'fine' or sn.notice.notice_type == 'damage' %}is-red{% elif sn.notice.notice_type == 'noise' or sn.notice.notice_type == 'conduct' %}is-amber{% else %}is-gray{% endif %}">{{ sn.notice.get_notice_type_display }}</span></td>
+                        <td class="ui-nowrap">{{ sn.notice.created_date|date:"M d, Y" }}</td>
+                        <td>{% if sn.read %}<span class="ul-pill is-green">Read</span>{% else %}<span class="ul-pill is-amber">Unread</span>{% endif %}</td>
+                        <td class="ui-nowrap">
+                            {% if sn.notice.fine_amount %}Rs {{ sn.notice.fine_amount }} {% if sn.paid %}<span class="ul-pill is-green">Paid</span>{% else %}<span class="ul-pill is-red">Unpaid</span>{% endif %}
+                            {% else %}<span class="is-muted">No fine</span>{% endif %}
+                        </td>
+                        <td class="is-right">
+                            <a href="{% url 'view_student_showcase_notice' sn.notice.id %}" class="uf-btn uf-btn-neutral ul-btn-sm" data-no-semantic><i class="fas fa-eye"></i> View</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6"><div class="ul-empty"><i class="fas fa-circle-check"></i><p>You have no disciplinary notices.</p></div></td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
-    </div>
+    </section>
 </div>
-
-<style>
-    /* Disciplinary Notices Styling */
-    .container {
-        max-width: 1200px;
-        margin: 0 auto;
-        padding: 2rem 1rem;
-    }
-
-    .card {
-        border-radius: 10px;
-        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-    }
-
-    .card-header {
-        background-color: #007bff;
-        color: white;
-        font-size: 1.25rem;
-        font-weight: 600;
-        padding: 1rem 1.5rem;
-        border-radius: 8px 8px 0 0;
-    }
-
-    .card-body {
-        padding: 1.5rem;
-    }
-
-    .table {
-        margin-bottom: 0;
-        width: 100%;
-    }
-
-    .table thead th {
-        background-color: #f8f9fa;
-        border-bottom: 1px solid #dee2e6;
-        color: #495057;
-        font-weight: 600;
-    }
-
-    .table tbody tr {
-        border-bottom: 1px solid #f2f2f2;
-    }
-
-    .table tbody tr:hover {
-        background-color: #f1f1f1;
-    }
-
-    .table td {
-        vertical-align: middle;
-        padding: 1rem 0.75rem;
-    }
-
-    .badge {
-        font-size: 0.875rem;
-        padding: 0.25rem 0.75rem;
-        border-radius: 20px;
-    }
-
-    .btn-info {
-        color: #ffffff;
-        background-color: #17a2b8;
-        border-color: #17a2b8;
-    }
-
-    .btn-info:hover {
-        background-color: #138496;
-        border-color: #138496;
-    }
-
-    .btn-sm {
-        padding: 0.25rem 0.5rem;
-        font-size: 0.875rem;
-    }
-
-    .table-warning {
-        background-color: #fff8e1;
-    }
-
-    .alert-info {
-        background-color: #e7f3fe;
-        color: #31708f;
-        border-color: #b8daff;
-        padding: 1rem;
-        border-radius: 8px;
-    }
-
-    /* Responsive Design */
-    @media (max-width: 768px) {
-        .card-header {
-            text-align: center;
-            font-size: 1.1rem;
-        }
-
-        .table td {
-            padding: 0.75rem 0.5rem;
-        }
-
-        .table thead th {
-            font-size: 0.875rem;
-        }
-    }
-</style>
-
 {% endblock %}

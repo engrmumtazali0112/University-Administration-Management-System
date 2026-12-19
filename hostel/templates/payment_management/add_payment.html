@@ -1,258 +1,51 @@
 {% extends 'base.html' %}
 
-{% block title %}Add Payment - Stripe{% endblock %}
+{% block title %}Pay Hostel Fee | UniAdmin{% endblock %}
 
 {% block content %}
-<style>
-    /* Container and General Styles */
-    .container {
-        max-width: 1200px;
-        margin: 0 auto;
-        padding: 20px;
-    }
-
-    /* Card Styling */
-    .card {
-        border: 1px solid #ddd;
-        border-radius: 8px;
-        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-        overflow: hidden;
-        margin-bottom: 20px;
-    }
-
-    .card-header {
-        background-color: #f8f9fa;
-        padding: 15px;
-        border-bottom: 1px solid #ddd;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-    }
-
-    .card-header h2 {
-        margin: 0;
-        font-size: 24px;
-        color: #333;
-    }
-
-    .card-body {
-        padding: 20px;
-    }
-
-    /* Form Styling */
-    .form-group {
-        margin-bottom: 20px;
-    }
-
-    .form-label {
-        display: block;
-        margin-bottom: 8px;
-        font-weight: bold;
-        color: #555;
-    }
-
-    .form-control {
-        width: 100%;
-        padding: 10px;
-        border: 1px solid #ddd;
-        border-radius: 4px;
-        font-size: 16px;
-    }
-
-    /* Button Styling */
-    .btn {
-        display: inline-block;
-        font-weight: 400;
-        text-align: center;
-        white-space: nowrap;
-        vertical-align: middle;
-        user-select: none;
-        border: 1px solid transparent;
-        padding: 0.375rem 0.75rem;
-        font-size: 1rem;
-        line-height: 1.5;
-        border-radius: 0.25rem;
-        transition: color 0.15s ease-in-out, background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
-        text-decoration: none;
-    }
-
-    .btn-primary {
-        color: #fff;
-        background-color: #007bff;
-        border-color: #007bff;
-    }
-
-    .btn-primary:hover {
-        color: #fff;
-        background-color: #0069d9;
-        border-color: #0062cc;
-    }
-
-    .btn-secondary {
-        color: #fff;
-        background-color: #6c757d;
-        border-color: #6c757d;
-    }
-
-    .btn-secondary:hover {
-        color: #fff;
-        background-color: #5a6268;
-        border-color: #545b62;
-    }
-
-    /* Payment Summary */
-    .payment-summary {
-        background-color: #f9f9f9;
-        padding: 15px;
-        border-radius: 8px;
-        margin-bottom: 20px;
-    }
-
-    .summary-item {
-        display: flex;
-        justify-content: space-between;
-        padding: 8px 0;
-        border-bottom: 1px solid #eee;
-    }
-
-    .summary-item:last-child {
-        border-bottom: none;
-    }
-
-    .summary-label {
-        font-weight: bold;
-    }
-
-    /* Back Button */
-    .btn-back {
-        background-color: #6c757d;
-        color: white;
-        border: none;
-        padding: 10px 15px;
-        border-radius: 4px;
-        text-decoration: none;
-        transition: background-color 0.3s ease;
-        display: inline-block;
-        margin-bottom: 15px;
-    }
-
-    .btn-back:hover {
-        background-color: #5a6268;
-    }
-
-    /* Payment Method Section */
-    .payment-methods {
-        margin-top: 20px;
-    }
-
-    .payment-method-option {
-        border: 1px solid #ddd;
-        border-radius: 4px;
-        padding: 15px;
-        margin-bottom: 10px;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-    }
-
-    .payment-method-option:hover {
-        background-color: #f5f5f5;
-    }
-
-    .payment-method-option img {
-        height: 24px;
-        margin-right: 10px;
-    }
-
-    .payment-method-option.selected {
-        border-color: #007bff;
-        background-color: #f0f7ff;
-    }
-
-    /* Alerts */
-    .alert {
-        padding: 15px;
-        margin-bottom: 20px;
-        border: 1px solid transparent;
-        border-radius: 4px;
-    }
-
-    .alert-success {
-        color: #155724;
-        background-color: #d4edda;
-        border-color: #c3e6cb;
-    }
-
-    .alert-danger {
-        color: #721c24;
-        background-color: #f8d7da;
-        border-color: #f5c6cb;
-    }
-
-    .alert-info {
-        color: #0c5460;
-        background-color: #73b4c0;
-        border-color: #bee5eb;
-    }
-</style>
-
-<div class="container">
-    <div class="card">
-        <div class="card-header">
-            <h2>Add Payment</h2>
-        </div>
-        
-        <div class="card-body">
-            <!-- Back Button -->
-            <a href="{% url 'account_book' %}" class="btn-back">
-                <i class="fas fa-arrow-left"></i> Back to Account Book
-            </a>
-            
-            <!-- Display messages -->
-            {% if messages %}
-                {% for message in messages %}
-                    <div class="alert alert-{{ message.tags }}">
-                        {{ message }}
-                    </div>
-                {% endfor %}
-            {% endif %}
-            
-            <!-- Payment Summary -->
-            <div class="payment-summary">
-                <h3>Payment Summary</h3>
-                <div class="summary-item">
-                    <span class="summary-label">Remaining Fee:</span>
-                    <span>Rs{{ remaining_fee }}.00</span>
-                </div>
-                <div class="summary-item">
-                    <span class="summary-label">Installment Amount:</span>
-                    <span>Rs{{ per_installment }}.00</span>
-                </div>
+<div class="uf-page is-narrow">
+    <nav class="uf-crumbs" aria-label="Breadcrumb">
+        <a href="{% url 'account_book' %}">Account Book</a> <i class="fas fa-chevron-right"></i> <span>Pay Hostel Fee</span>
+    </nav>
+    <form method="POST" action="{% url 'add_payment' %}" class="uf-card" data-once>
+        {% csrf_token %}
+        <div class="uf-head">
+            <span class="uf-head-icon is-green"><i class="fas fa-credit-card"></i></span>
+            <div>
+                <h1 class="uf-title">Pay Hostel Fee</h1>
+                <p class="uf-sub">Pay an installment securely by card. Your account book updates once the payment clears.</p>
             </div>
-            
-            <!-- Payment Form -->
-            <form method="POST" action="{% url 'add_payment' %}">
-                {% csrf_token %}
-                
-                <div class="form-group">
-                    <label for="amount" class="form-label">Amount to Pay (Rs)</label>
-                    <input type="number" class="form-control" id="amount" name="amount" value="{{ per_installment|floatformat:0 }}" min="100" max="{{ remaining_fee }}" required>
-                    <small>Enter an amount between Rs100 and Rs{{ remaining_fee }}</small>
+        </div>
+        <div class="uf-body">
+            <section class="uf-section">
+                <h2 class="uf-section-title"><i class="fas fa-receipt"></i> Summary</h2>
+                <div class="uf-summary">
+                    <div><span>Remaining fee</span><strong>Rs {{ remaining_fee }}</strong></div>
+                    <div><span>Per installment</span><strong>Rs {{ per_installment }}</strong></div>
                 </div>
-                
-                <div class="payment-methods">
-                    <h3>Payment Method</h3>
-                    <div class="payment-method-option selected">
-                        <img src="https://www.vectorlogo.zone/logos/stripe/stripe-ar21.svg" alt="Stripe">
-                        <span>Credit/Debit Card (Stripe)</span>
+            </section>
+            <section class="uf-section">
+                <h2 class="uf-section-title"><i class="fas fa-money-bill-wave"></i> Payment</h2>
+                <div class="uf-grid">
+                    <div class="uf-field">
+                        <label for="amount">Amount to pay <span class="req">*</span></label>
+                        <div class="uf-input-group">
+                            <span>Rs</span>
+                            <input type="number" class="form-control" id="amount" name="amount" value="{{ per_installment|floatformat:0 }}" min="100" max="{{ remaining_fee }}" required>
+                        </div>
+                        <div class="uf-help">Between Rs 100 and Rs {{ remaining_fee }}.</div>
+                    </div>
+                    <div class="uf-field">
+                        <span class="uf-label">Payment method</span>
+                        <div class="uf-readonly"><i class="fab fa-stripe" style="font-size:1.5rem;color:#635bff;margin-right:.5rem"></i> Credit / debit card <small>via Stripe</small></div>
                     </div>
                 </div>
-                
-                <div style="margin-top: 20px;">
-                    <button type="submit" class="btn btn-primary">Proceed to Payment</button>
-                </div>
-            </form>
+            </section>
         </div>
-    </div>
+        <div class="uf-actions" data-no-semantic>
+            <a href="{% url 'account_book' %}" class="uf-btn uf-btn-neutral"><i class="fas fa-arrow-left"></i> Cancel</a>
+            <button type="submit" class="uf-btn uf-btn-primary"><i class="fas fa-lock"></i> Proceed to Payment</button>
+        </div>
+    </form>
 </div>
 {% endblock %}

@@ -1,48 +1,47 @@
 {% extends 'base.html' %}
 
-{% block title %}My Visitor Requests{% endblock %}
+{% block title %}My Visitor Requests | UniAdmin{% endblock %}
 
 {% block content %}
-<div class="container mx-auto px-4 py-6">
-    <h2 class="text-3xl font-semibold text-gray-900 mb-6">My Visitor Requests</h2>
-
-    {% if requests %}
-        <div class="overflow-x-auto">
-            <table class="min-w-full bg-white border border-gray-300 shadow-md rounded-lg">
-                <thead class="bg-blue-600 text-white">
-                    <tr>
-                        <th class="px-6 py-3 text-left uppercase tracking-wider">Visitor Name</th>
-                        <th class="px-6 py-3 text-left uppercase tracking-wider">Contact Info</th>
-                        <th class="px-6 py-3 text-left uppercase tracking-wider">ID Proof</th>
-                        <th class="px-6 py-3 text-left uppercase tracking-wider">Purpose of Visit</th>
-                        <th class="px-6 py-3 text-left uppercase tracking-wider">Request Date</th>
-                        <th class="px-6 py-3 text-left uppercase tracking-wider">Status</th>
-                    </tr>
+<div class="ul-page">
+    <header class="ul-header">
+        <div>
+            <div class="ul-eyebrow"><i class="fas fa-history"></i> Visitor Requests</div>
+            <h1 class="ul-title">Request History</h1>
+            <p class="ul-sub">Every visitor request you have submitted and its decision.</p>
+        </div>
+        <div class="ul-header-actions">
+            <a href="{% url 'request_visitor' %}" class="uf-btn uf-btn-primary"><i class="fas fa-user-plus"></i> New Request</a>
+        </div>
+    </header>
+    <section class="ul-card">
+        <div class="ul-toolbar">
+            <span class="ul-count"><strong>{{ requests|length }}</strong> request{{ requests|length|pluralize }}</span>
+        </div>
+        <div class="ul-table-wrap">
+            <table class="ul-table">
+                <thead>
+                    <tr><th>Visitor</th><th>ID proof</th><th>Purpose</th><th>Requested</th><th>Status</th></tr>
                 </thead>
-                <tbody class="divide-y divide-gray-200">
-                    {% for request in requests %}
-                    <tr class="hover:bg-gray-100">
-                        <td class="px-6 py-4 whitespace-nowrap">{{ request.visitor.name }}</td>
-                        <td class="px-6 py-4 whitespace-nowrap">{{ request.visitor.contact_info }}</td>
-                        <td class="px-6 py-4 whitespace-nowrap">{{ request.visitor.Visitor_ID_Proof }}</td>
-                        <td class="px-6 py-4 whitespace-nowrap">{{ request.visitor.purpose_of_visit }}</td>
-                        <td class="px-6 py-4 whitespace-nowrap">{{ request.request_date|date:"Y-m-d H:i" }}</td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            {% if request.status == 'PENDING' %}
-                                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Pending</span>
-                            {% elif request.status == 'APPROVED' %}
-                                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Approved</span>
-                            {% elif request.status == 'REJECTED' %}
-                                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Rejected</span>
-                            {% endif %}
+                <tbody>
+                    {% for vr in requests %}
+                    <tr>
+                        <td><div class="ul-person"><span class="ua-avatar"><span>{{ vr.visitor.name|slice:':1'|upper }}</span></span><div><strong>{{ vr.visitor.name }}</strong><small>{{ vr.visitor.contact_info }}</small></div></div></td>
+                        <td>{{ vr.visitor.Visitor_ID_Proof|default:"—" }}</td>
+                        <td><div class="ui-clamp" title="{{ vr.visitor.purpose_of_visit }}">{{ vr.visitor.purpose_of_visit|default:"—" }}</div></td>
+                        <td class="ui-nowrap">{{ vr.request_date|date:"M d, Y" }}<br><span class="is-muted">{{ vr.request_date|date:"H:i" }}</span></td>
+                        <td>
+                            {% if vr.status == 'APPROVED' %}<span class="ul-pill is-green"><i class="fas fa-circle-check"></i> Approved</span>
+                            {% elif vr.status == 'REJECTED' %}<span class="ul-pill is-red"><i class="fas fa-circle-xmark"></i> Rejected</span>
+                            {% else %}<span class="ul-pill is-amber"><i class="fas fa-hourglass-half"></i> Pending</span>{% endif %}
                         </td>
                     </tr>
+                    {% empty %}
+                    <tr><td colspan="5"><div class="ul-empty"><i class="fas fa-user-friends"></i><p>You have no visitor requests yet.</p><a href="{% url 'request_visitor' %}" class="uf-btn uf-btn-primary"><i class="fas fa-user-plus"></i> Request a visitor</a></div></td></tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
-    {% else %}
-        <p class="text-gray-600">You have no visitor requests yet.</p>
-    {% endif %}
+    </section>
 </div>
 {% endblock %}

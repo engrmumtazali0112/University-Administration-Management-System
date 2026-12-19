@@ -1,0 +1,41 @@
+{% comment %}Shared notice detail card. Pass back_url; staff controls show when show_admin is true.{% endcomment %}
+<div class="uf-page">
+    <nav class="uf-crumbs" aria-label="Breadcrumb">
+        <a href="{{ back_url }}">Notice Board</a> <i class="fas fa-chevron-right"></i> <span>Notice</span>
+    </nav>
+    <article class="uf-card">
+        <div class="uf-head">
+            <span class="uf-head-icon"><i class="fas fa-bullhorn"></i></span>
+            <div>
+                <h1 class="uf-title">{{ notice.Title }}</h1>
+                <p class="uf-sub">Posted {{ notice.Created_At|date:"M d, Y" }}{% if notice.Admin_ID %} by {{ notice.Admin_ID.Name }}{% endif %}</p>
+            </div>
+            <div class="uf-head-aside">
+                {% if notice.Is_Active %}<span class="ul-pill is-green">Active</span>{% else %}<span class="ul-pill is-gray">Inactive</span>{% endif %}
+            </div>
+        </div>
+        <div class="uf-body">
+            <div class="uf-summary">
+                <div><span>Posted on</span><strong>{{ notice.Created_At|date:"M d, Y" }}</strong></div>
+                <div><span>Expires</span><strong>{% if notice.Expiry_Date %}{{ notice.Expiry_Date|date:"M d, Y" }}{% else %}No expiry{% endif %}</strong></div>
+                <div><span>Posted by</span><strong>{{ notice.Admin_ID.Name|default:"Hostel office" }}</strong></div>
+            </div>
+            <section class="uf-section">
+                <h2 class="uf-section-title"><i class="fas fa-align-left"></i> Notice</h2>
+                <div class="nd-text">{{ notice.Content|linebreaks }}</div>
+            </section>
+        </div>
+        <div class="uf-actions" data-no-semantic>
+            <a href="{{ back_url }}" class="uf-btn uf-btn-neutral uf-actions-start"><i class="fas fa-arrow-left"></i> Back</a>
+            {% if show_admin %}
+            <a href="{% url 'delete_notice' notice.Notice_ID %}" class="uf-btn uf-btn-danger"><i class="fas fa-trash"></i> Delete</a>
+            <a href="{% url 'edit_notice' notice.Notice_ID %}" class="uf-btn uf-btn-primary"><i class="fas fa-pen"></i> Edit Notice</a>
+            {% endif %}
+        </div>
+    </article>
+</div>
+<style>
+    .content .nd-text { margin-top: .25rem; padding: 1.1rem 1.25rem; border-radius: 12px; background: #f8fbff; border: 1px solid var(--ui-line); color: var(--ui-ink); line-height: 1.7; overflow-wrap: anywhere; }
+    .content .nd-text p { margin: 0 0 .75rem; }
+    .content .nd-text p:last-child { margin-bottom: 0; }
+</style>
