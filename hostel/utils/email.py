@@ -209,7 +209,7 @@ def notify_student_admission(student, actor=None):
     portal.student_admission(student, actor=actor)
 
 
-def notify_room_allocation(student, actor=None):
+def notify_room_allocation(student, actor=None, previous_room=None):
     room = student.Room_ID
     if room is None:
         return
@@ -223,7 +223,25 @@ def notify_room_allocation(student, actor=None):
                       f"Hello {_student_name(student)},\n\nYou have been allocated room {room.Room_No} "
                       f"({room.Room_Type}) in {_hostel_name(student)}.",
                       _student_email(student), related_user=student.user if student.user_id else None)
-    portal.room_allocation(student, actor=actor)
+    portal.room_allocation(student, actor=actor, previous_room=previous_room)
+
+
+def notify_room_unassigned(student, room, actor=None):
+    """Email the student and the admins that a room allocation was removed, plus bell alerts."""
+    if room is None:
+        return
+    hostel = room.Hostel_ID.Hostel_Name if room.Hostel_ID_id else 'no hostel'
+    send_notification('room_unassigned', f"Room allocation removed: {_student_name(student)}",
+                      (f"Room allocation removed.\n\nStudent: {_student_name(student)} ({student.Registration_Number})\n"
+                       f"Hostel: {hostel}\nRoom: {room.Room_No} ({room.Room_Type})\n"
+                       f"Changed by: {actor.username if actor else 'system'}"),
+                      role_recipients(roles.UNIVERSITY_ADMIN),
+                      related_user=student.user if student.user_id else None)
+    send_notification('room_unassigned_student', "Your room allocation was removed",
+                      f"Hello {_student_name(student)},\n\nYour allocation to room {room.Room_No} in {hostel} "
+                      "has been removed. Please contact your warden if you have questions.",
+                      _student_email(student), related_user=student.user if student.user_id else None)
+    portal.room_unassigned(student, room, actor=actor)
 
 
 # ---------------------------------------------------------------- fees and Stripe

@@ -132,7 +132,11 @@
                         <div><dt>Hostel</dt><dd>{{ hostel.Hostel_Name|default:"Not assigned" }}</dd></div>
                         <div><dt>Room</dt><dd>{{ room.Room_No|default:"Not assigned" }}</dd></div>
                         <div><dt>Type</dt><dd>{{ room.Room_Type|default:"—" }}</dd></div>
+                        <div><dt>Floor</dt><dd>{% if room %}{{ room.Floor_No }}{% else %}—{% endif %}</dd></div>
+                        <div><dt>Occupancy</dt><dd>{% if room %}{{ room.Students_Alloted }} of {{ room.Capacity }} beds taken{% else %}—{% endif %}</dd></div>
+                        {% if room_mates %}<div><dt>Roommates</dt><dd>{% for m in room_mates %}{{ m.F_Name }} {{ m.L_Name }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
                     </dl>
+                    {% if not room %}<p class="ud-row-meta" style="margin-top:.5rem">Your warden will assign you a room. You'll get a notification when it's done.</p>{% endif %}
                 </div>
             </section>
 

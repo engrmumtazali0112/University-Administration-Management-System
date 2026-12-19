@@ -235,19 +235,75 @@ def student_admission(student, actor=None):
                   url=_url('student_dashboard'), actor=actor)
 
 
-def room_allocation(student, actor=None):
+def _room_label(room):
+    return f"Room {room.Room_No} ({room.Room_Type})"
+
+
+def _occupancy(room):
+    return f"occupancy {room.Students_Alloted}/{room.Capacity}"
+
+
+def _allocation_staff(text, title, hostel_ids, student, actor, level):
+    """Allocation audit for the hostel's Wardens, University Admins and the Platform Owner."""
+    P = _m()
+    url = _url('assign_hostel')
+    url = f"{url}?student={student.pk}&show=all" if url else ''
+    # Only the Wardens assigned to these hostels: no fallback to every Warden here, because
+    # a student's allocation is private to the residences involved.
+    wardens = User.objects.filter(is_active=True, is_superuser=False, profile__role=roles.WARDEN,
+                                  profile__assigned_hostels__in=[h for h in hostel_ids if h]).distinct()
+    if wardens:
+        notify_portal(recipients=list(wardens), module=P.MODULE_HOSTELS, level=level,
+                      title=title, message=text, url=url, actor=actor)
+    for role in (roles.UNIVERSITY_ADMIN, roles.PLATFORM_OWNER):
+        notify_portal(role=role, module=P.MODULE_HOSTELS, level=level, title=title,
+                      message=text, url=url, actor=actor)
+
+
+def room_allocation(student, actor=None, previous_room=None):
+    """A student was assigned a room, or moved from previous_room to a new one."""
     P = _m()
     room = student.Room_ID
     if room is None:
         return
-    notify_portal(recipients=_student_user(student), module=P.MODULE_HOSTELS, level=P.LEVEL_INFO,
-                  title="Room allocated",
-                  message=f"You have been allocated room {room.Room_No} in {_hostel_name(student)}.",
+    hostel = _hostel_name(student)
+    name = _student_name(student)
+    moved = previous_room is not None and previous_room.pk != room.pk
+    if moved:
+        old_hostel = previous_room.Hostel_ID.Hostel_Name if previous_room.Hostel_ID_id else 'no hostel'
+        notify_portal(recipients=_student_user(student), module=P.MODULE_HOSTELS, level=P.LEVEL_INFO,
+                      title="Room changed",
+                      message=(f"You have been moved to {_room_label(room)} in {hostel}. "
+                               f"Your previous room {previous_room.Room_No} in {old_hostel} has been freed."),
+                      url=_url('student_dashboard'), actor=actor)
+        _allocation_staff(
+            f"Student {name} moved from Room {previous_room.Room_No} to Room {room.Room_No} in {hostel} "
+            f"({_occupancy(room)}).",
+            "Student moved to another room", [room.Hostel_ID_id, previous_room.Hostel_ID_id],
+            student, actor, P.LEVEL_INFO)
+        return
+    notify_portal(recipients=_student_user(student), module=P.MODULE_HOSTELS, level=P.LEVEL_SUCCESS,
+                  title="Room assigned",
+                  message=f"You have been assigned to {_room_label(room)} in {hostel}.",
                   url=_url('student_dashboard'), actor=actor)
-    notify_portal(role=roles.WARDEN, hostel_id=student.Hostel_ID_id, module=P.MODULE_HOSTELS, level=P.LEVEL_INFO,
-                  title="Room occupancy changed",
-                  message=f"{_student_name(student)} moved into room {room.Room_No} in {_hostel_name(student)}.",
-                  url=_url('list_rooms'), actor=actor)
+    _allocation_staff(f"Student {name} assigned to Room {room.Room_No} in {hostel} ({_occupancy(room)}).",
+                      "Student assigned to room", [room.Hostel_ID_id], student, actor, P.LEVEL_SUCCESS)
+
+
+def room_unassigned(student, room, actor=None):
+    """A student's room allocation was removed. `room` is the room they left."""
+    P = _m()
+    if room is None:
+        return
+    hostel = room.Hostel_ID.Hostel_Name if room.Hostel_ID_id else 'no hostel'
+    notify_portal(recipients=_student_user(student), module=P.MODULE_HOSTELS, level=P.LEVEL_WARNING,
+                  title="Room allocation removed",
+                  message=(f"Your room allocation (Room {room.Room_No} in {hostel}) has been removed. "
+                           "Contact your warden if you think this is a mistake."),
+                  url=_url('student_dashboard'), actor=actor)
+    _allocation_staff(f"Student {_student_name(student)} removed from Room {room.Room_No} in {hostel} "
+                      f"({_occupancy(room)}).",
+                      "Student removed from room", [room.Hostel_ID_id], student, actor, P.LEVEL_WARNING)
 
 
 def hostel_changed(hostel, verb, actor=None):

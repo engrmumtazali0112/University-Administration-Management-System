@@ -87,9 +87,9 @@ class AssignHostelTests(FlowTestBase):
         self.student.refresh_from_db()
         self.assertIsNone(self.student.Room_ID)
 
-    def test_warden_is_forbidden(self):
+    def test_warden_can_open_room_allocation(self):
         self.client.force_login(self.warden)
-        self.assertEqual(self.client.get(reverse('assign_hostel')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('assign_hostel')).status_code, 200)
 
 
 class HostelAndRoomTests(FlowTestBase):

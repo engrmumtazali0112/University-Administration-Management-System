@@ -7,12 +7,16 @@
     <header class="ul-header">
         <div>
             <div class="ul-eyebrow"><i class="fas fa-building"></i> Hostels &amp; Rooms</div>
-            <h1 class="ul-title">Hostels</h1>
+            <h1 class="ul-title">{% if is_warden %}My assigned hostels{% else %}Hostels{% endif %}</h1>
             <p class="ul-sub">Every residence, its rooms, residents and the per-bed price for each room type.</p>
         </div>
         {% if is_management_role %}
         <div class="ul-header-actions">
             <a href="{% url 'add_hostel' %}" class="uf-btn uf-btn-primary"><i class="fas fa-plus"></i> Add Hostel</a>
+        </div>
+        {% elif is_warden %}
+        <div class="ul-header-actions">
+            <a href="{% url 'warden_assign_student' %}" class="uf-btn uf-btn-primary"><i class="fas fa-door-open"></i> Room Allocation</a>
         </div>
         {% endif %}
     </header>
@@ -63,7 +67,7 @@
                             <div class="ul-row-actions">
                                 <a href="{% url 'view_hostel_rooms' hostel.Hostel_ID %}" class="uf-btn uf-btn-neutral ul-btn-sm" data-no-semantic><i class="fas fa-door-open"></i> Rooms</a>
                                 {% if is_management_role %}<a href="{% url 'edit_hostel' hostel.Hostel_ID %}" class="ul-icon-btn is-green" title="Edit" aria-label="Edit {{ hostel.Hostel_Name }}"><i class="fas fa-pen"></i></a>{% endif %}
-                                {% if is_platform_owner %}<a href="{% url 'delete_hostel' hostel.Hostel_ID %}" class="ul-icon-btn is-red" title="Delete" aria-label="Delete {{ hostel.Hostel_Name }}" onclick="return confirm('Delete this hostel? All of its rooms are deleted too.')"><i class="fas fa-trash"></i></a>{% endif %}
+                                {% if is_management_role %}<form action="{% url 'delete_hostel' hostel.Hostel_ID %}" method="post" onsubmit="return confirm('Delete {{ hostel.Hostel_Name|escapejs }}? All of its rooms are deleted too.');">{% csrf_token %}<button type="submit" class="ul-icon-btn is-red" title="Delete" aria-label="Delete {{ hostel.Hostel_Name }}" data-no-semantic><i class="fas fa-trash"></i></button></form>{% endif %}
                             </div>
                         </td>
                     </tr>

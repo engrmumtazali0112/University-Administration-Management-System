@@ -745,8 +745,13 @@
                         <i class="sb-chev fas fa-chevron-down"></i>
                     </button>
                     <div class="sb-sub"><div class="sb-sub-inner"><div class="sb-sub-list">
-                        <a href="{% url 'list_hostels' %}" class="sb-sublink"><i class="fas fa-building"></i>Hostels</a>
+                        <a href="{% url 'list_hostels' %}" class="sb-sublink"><i class="fas fa-building"></i>{% if is_warden %}Assigned Hostels{% else %}Hostels{% endif %}</a>
                         <a href="{% url 'list_rooms' %}" class="sb-sublink"><i class="fas fa-bed"></i>Rooms &amp; Occupancy</a>
+                        {% if is_warden %}
+                        <a href="{% url 'warden_assign_student' %}" class="sb-sublink"><i class="fas fa-door-open"></i>Assign Student</a>
+                        {% else %}
+                        <a href="{% url 'assign_hostel' %}" class="sb-sublink"><i class="fas fa-door-open"></i>Room Allocation</a>
+                        {% endif %}
                         {% if is_management_role %}
                         <a href="{% url 'add_hostel' %}" class="sb-sublink"><i class="fas fa-plus"></i>Add Hostel</a>
                         <a href="{% url 'add_room' %}" class="sb-sublink"><i class="fas fa-plus"></i>Add Room</a>

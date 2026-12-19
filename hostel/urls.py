@@ -78,8 +78,11 @@ urlpatterns = [
     path('hostels/add/', management_only(views.add_hostel), name='add_hostel'),
     path('bulk_fee_reminder/', management_only(views.bulk_fee_reminder), name='bulk_fee_reminder'),
     path('hostels/edit/<int:hostel_id>/', management_only(views.edit_hostel), name='edit_hostel'),
-    path('hostels/delete/<int:hostel_id>/', owner_only(views.delete_hostel), name='delete_hostel'),
-    path('assign_hostel/', management_only(views.assign_hostel), name='assign_hostel'),
+    path('hostels/delete/<int:hostel_id>/', management_only(views.delete_hostel), name='delete_hostel'),
+    # Room Allocation: Owner, University Admin and Wardens (Wardens only inside their hostels).
+    path('assign_hostel/', staff_only(views.assign_hostel), name='assign_hostel'),
+    path('warden/assign-student/', staff_only(views.assign_hostel), name='warden_assign_student'),
+    path('assign_hostel/unassign/<int:student_id>/', staff_only(views.unassign_student_room), name='unassign_student_room'),
     path('hostels/<int:hostel_id>/rooms/', staff_only(views.view_hostel_rooms), name='view_hostel_rooms'),
     path('hostels/', staff_only(views.list_hostels), name='list_hostels'),
 

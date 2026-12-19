@@ -83,13 +83,18 @@ class Room(models.Model):
     Room_Type = models.CharField(max_length=20)
     Capacity = models.IntegerField()
     Location = models.CharField(max_length=100)
-    Room_No = models.CharField(max_length=10, unique=True)
+    Room_No = models.CharField(max_length=10)  # unique within its hostel (see Meta)
     Floor_No = models.IntegerField()
     Students_Alloted = models.IntegerField(default=0)
     Hostel_ID = models.ForeignKey('Hostel', on_delete=models.CASCADE)
     room_type_info = models.ForeignKey('RoomType', on_delete=models.SET_NULL, null=True)
     Price = models.DecimalField(max_digits=10, decimal_places=2, default=0)  # Add price field with default value 0
     is_available = models.BooleanField(default=True)  # Room availability status
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['Hostel_ID', 'Room_No'], name='room_no_unique_per_hostel'),
+        ]
 
     def __str__(self):
         return f"{self.Room_No} - {self.Room_Type}"
