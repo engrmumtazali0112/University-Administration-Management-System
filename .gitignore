@@ -16,3 +16,8 @@ db.sqlite3.bak-*
 media/
 .env
 .venv/
+
+db.sqlite3.bak-*
+.venv/
+hostel_env/
+media/
