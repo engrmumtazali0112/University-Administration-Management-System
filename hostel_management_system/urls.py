@@ -18,11 +18,11 @@ urlpatterns = [
 # unless Cloudinary is configured. Django's static() helper only serves them when
 # DEBUG=True, which made every uploaded photo show as a broken image whenever the
 # server ran with DEBUG off (the default when .env is missing). Serve them here whenever
-# local file storage is in use; on Vercel with CLOUDINARY_URL set, Cloudinary serves them.
+# local file storage is in use (on Railway: the Volume at MEDIA_ROOT); with CLOUDINARY_URL set, Cloudinary serves them.
 # Set SERVE_MEDIA=False to switch this off (e.g. behind nginx in production).
 _serve_media_locally = (
     not getattr(settings, "USE_CLOUDINARY", False)
-    and os.environ.get("SERVE_MEDIA", "True").lower() == "true"
+    and getattr(settings, "SERVE_MEDIA", True)
 )
 if _serve_media_locally:
     urlpatterns += [

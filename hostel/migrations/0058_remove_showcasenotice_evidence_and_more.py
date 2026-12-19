@@ -76,13 +76,13 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='showcasenotice',
             name='id',
-            field=models.BigAutoField(auto_created=True, default=124, primary_key=True, serialize=False, verbose_name='ID'),
+            field=models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID'),
             preserve_default=False,
         ),
         migrations.AddField(
             model_name='showcasenotice',
             name='notice_type',
-            field=models.CharField(choices=[('noise', 'Noise Complaint'), ('fine', 'Fine'), ('damage', 'Property Damage'), ('conduct', 'Misconduct'), ('other', 'Other')], default=0.0006584362139917695, max_length=20),
+            field=models.CharField(choices=[('noise', 'Noise Complaint'), ('fine', 'Fine'), ('damage', 'Property Damage'), ('conduct', 'Misconduct'), ('other', 'Other')], default='other', max_length=20),
             preserve_default=False,
         ),
         migrations.AddField(

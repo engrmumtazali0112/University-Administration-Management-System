@@ -1,26 +1,57 @@
-﻿"""
-Django settings for hostel_management_system (Vercel + Neon ready).
+"""
+Django settings for hostel_management_system (Railway + PostgreSQL ready; SQLite locally).
 All secrets come from environment variables - never hard-code them.
 """
 import os
+import sys
 from pathlib import Path
 
 import dj_database_url
 
-try:  # local development only; Vercel injects env vars itself
+try:  # local development only; Railway injects env vars itself
     from dotenv import load_dotenv
     load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=True)
 except ImportError:
     pass
 
+
+def _csv(name, default=""):
+    """A comma-separated environment variable as a clean list."""
+    return [item.strip() for item in os.environ.get(name, default).split(",") if item.strip()]
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # ---------------------------------------------------------------- Core
-SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-insecure-key-change-me")
 DEBUG = os.environ.get("DEBUG", "False").lower() == "true"
+TESTING = len(sys.argv) > 1 and sys.argv[1] == "test"
+# True on Railway (it sets RAILWAY_ENVIRONMENT_NAME / RAILWAY_PROJECT_ID in every service).
+ON_RAILWAY = bool(os.environ.get("RAILWAY_ENVIRONMENT_NAME") or os.environ.get("RAILWAY_PROJECT_ID"))
 
-ALLOWED_HOSTS = [".vercel.app", "localhost", "127.0.0.1"]
-CSRF_TRUSTED_ORIGINS = ["https://*.vercel.app"]
+SECRET_KEY = os.environ.get("SECRET_KEY", "")
+if not SECRET_KEY:
+    if ON_RAILWAY and not DEBUG:
+        from django.core.exceptions import ImproperlyConfigured
+        raise ImproperlyConfigured("Set the SECRET_KEY variable on Railway (see docs/DEPLOY_RAILWAY.md).")
+    SECRET_KEY = "dev-only-insecure-key-change-me"
+
+# Hosts and CSRF origins: whatever the env lists, plus safe defaults. ".railway.app" also
+# matches every *.up.railway.app subdomain; healthcheck.railway.app is the Host header
+# Railway's health check sends. Railway's own domain variables are added automatically.
+RAILWAY_APP_DOMAIN = "university-administration-management-system-production.up.railway.app"
+_railway_domains = [d for d in (os.environ.get("RAILWAY_PUBLIC_DOMAIN"),
+                                os.environ.get("RAILWAY_PRIVATE_DOMAIN")) if d]
+
+ALLOWED_HOSTS = list(dict.fromkeys(
+    [h.removeprefix("https://").removeprefix("http://").rstrip("/") for h in _csv("ALLOWED_HOSTS")]
+    + [RAILWAY_APP_DOMAIN, ".railway.app", ".up.railway.app", "healthcheck.railway.app",
+       "localhost", "127.0.0.1", "[::1]"]
+    + _railway_domains
+))
+CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(
+    [o.rstrip("/") if "://" in o else f"https://{o.rstrip('/')}" for o in _csv("CSRF_TRUSTED_ORIGINS")]
+    + [f"https://{RAILWAY_APP_DOMAIN}", "https://*.railway.app", "https://*.up.railway.app"]
+    + [f"https://{d}" for d in _railway_domains[:1] if os.environ.get("RAILWAY_PUBLIC_DOMAIN")]
+))
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -73,14 +104,30 @@ TEMPLATES = [
 WSGI_APPLICATION = "hostel_management_system.wsgi.application"
 
 # ---------------------------------------------------------------- Database
-# Uses Neon Postgres when DATABASE_URL is set, otherwise local SQLite.
-DATABASES = {
-    "default": dj_database_url.config(
-        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
-        conn_max_age=0,  # serverless + Neon pooler: don't keep connections open
-        ssl_require=bool(os.environ.get("DATABASE_URL")),
-    )
-}
+# PostgreSQL when DATABASE_URL is set (Railway: reference ${{Postgres.DATABASE_URL}}),
+# otherwise the local SQLite file so development needs no database server.
+# TLS is required for public hosts; Railway's private network (*.railway.internal) and
+# localhost don't use it. Force either way with DATABASE_SSL_REQUIRE=True/False.
+if os.environ.get("DATABASE_URL"):
+    from urllib.parse import urlsplit
+
+    _db_host = (urlsplit(os.environ["DATABASE_URL"]).hostname or "").lower()
+    _ssl_default = not (_db_host.endswith(".railway.internal") or _db_host in ("localhost", "127.0.0.1", "::1"))
+    DATABASES = {
+        "default": dj_database_url.config(
+            default=os.environ["DATABASE_URL"],
+            conn_max_age=int(os.environ.get("DB_CONN_MAX_AGE", "600")),
+            conn_health_checks=True,
+            ssl_require=os.environ.get("DATABASE_SSL_REQUIRE", str(_ssl_default)).lower() == "true",
+        )
+    }
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
+    }
 
 # ---------------------------------------------------------------- Auth
 AUTH_PASSWORD_VALIDATORS = [
@@ -101,8 +148,22 @@ STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "static"] if (BASE_DIR / "static").exists() else []
 
+# Uploaded photos. On Railway mount a Volume at /data and set MEDIA_ROOT=/data/media so
+# uploads survive redeploys (the container filesystem is wiped on every deploy).
 MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", str(BASE_DIR / "media")))
+# Serve MEDIA_URL from Django itself when DEBUG is off (no separate web server on Railway).
+SERVE_MEDIA = os.environ.get("SERVE_MEDIA", "True").lower() == "true"
+
+# Hashed, compressed static files in production. Tests and DEBUG use the plain storage so
+# they don't need collectstatic first.
+_manifest = not DEBUG and not TESTING and os.environ.get("WHITENOISE_MANIFEST", "True").lower() == "true"
+STATICFILES_BACKEND = (
+    "whitenoise.storage.CompressedManifestStaticFilesStorage" if _manifest
+    else "whitenoise.storage.CompressedStaticFilesStorage"
+)
+# A template that names a missing static file falls back to the plain URL instead of a 500.
+WHITENOISE_MANIFEST_STRICT = False
 
 STORAGES = {
     "default": {
@@ -113,7 +174,7 @@ STORAGES = {
         ),
     },
     "staticfiles": {
-        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+        "BACKEND": STATICFILES_BACKEND,
     },
 }
 
@@ -179,6 +240,25 @@ SITE_NAME = 'University Administration Management System'
 SITE_SHORT_NAME = 'UniAdmin'
 # ---------------------------------------------------------------- Security (production)
 if not DEBUG:
+    # Railway terminates HTTPS at its proxy and forwards X-Forwarded-Proto.
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    # Off by default: Railway already redirects to HTTPS; turn on if you serve plain HTTP too.
+    SECURE_SSL_REDIRECT = os.environ.get("SECURE_SSL_REDIRECT", "False").lower() == "true"
+    SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", "0"))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = SECURE_HSTS_SECONDS > 0
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = "same-origin"
+    X_FRAME_OPTIONS = "DENY"
+
+# ---------------------------------------------------------------- Logging
+# Errors go to stdout so they show in Railway's deploy logs.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": os.environ.get("LOG_LEVEL", "INFO")},
+    "loggers": {"django": {"handlers": ["console"], "level": os.environ.get("DJANGO_LOG_LEVEL", "INFO"),
+                           "propagate": False}},
+}

@@ -88,7 +88,7 @@ def allocate_student(student, room):
     * creates the 8 installments if the student has none, or re-prices the unpaid ones
     Returns True when the room changed.
     """
-    room = Room.objects.select_for_update().select_related('Hostel_ID', 'room_type_info').get(pk=room.pk)
+    room = Room.objects.select_for_update(of=('self',)).select_related('Hostel_ID', 'room_type_info').get(pk=room.pk)
     previous = student.Room_ID
     changed = previous is None or previous.pk != room.pk
 
@@ -137,7 +137,7 @@ def unassign_student(student):
             student.Hostel_ID = None
             student.save(update_fields=['Hostel_ID'])
         return None
-    room = Room.objects.select_for_update().select_related('Hostel_ID').get(pk=student.Room_ID_id)
+    room = Room.objects.select_for_update(of=('self',)).select_related('Hostel_ID').get(pk=student.Room_ID_id)
     room.Students_Alloted = max(0, room.Students_Alloted - 1)
     refresh_room_availability(room)
     student.Room_ID = None

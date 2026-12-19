@@ -16,3 +16,6 @@ db.sqlite3.bak-*
 media/
 .env
 .venv/
+
+# Built by "collectstatic" during the Railway build
+staticfiles/

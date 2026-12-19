@@ -1,12 +1,21 @@
-Django>=4.2,<5.0
-stripe>=7.0
-reportlab>=4.0
-Pillow>=10.0
-whitenoise>=6.6
-dj-database-url>=2.1
-psycopg2-binary>=2.9
-gunicorn
-cloudinary>=1.40
-django-cloudinary-storage>=0.3.0
-python-dotenv>=1.0
-django-select2>=8.1
+# Runtime dependencies (pinned so Railway builds are reproducible).
+# Django 4.2 LTS supports Python 3.8-3.12; Railway uses .python-version (3.12).
+Django==4.2.30
+django-select2==8.4.8
+
+# Production server, static files, database
+gunicorn==27.0.1
+whitenoise==6.12.0
+dj-database-url==3.1.2
+psycopg[binary]==3.3.10
+python-dotenv==1.2.4
+
+# Features
+stripe==17.1.0
+reportlab==5.1.3
+Pillow==13.0.0
+requests==2.34.2
+
+# Optional media storage on Cloudinary (used only when CLOUDINARY_URL is set)
+cloudinary==1.48.0
+django-cloudinary-storage==0.3.0
