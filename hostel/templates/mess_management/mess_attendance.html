@@ -3,52 +3,25 @@
 {% block content %}
 <!-- Add your custom CSS styles -->
 <style>
-    /* Status indicators with white text and colored backgrounds */
-    .status-badge {
-        color: white !important;
-        font-weight: bold;
-        transition: all 0.3s ease;
-    }
-    
-    .status-badge.marked {
-        background-color: #28a745 !important;
-    }
-    
-    .status-badge.not-marked {
-        background-color: #dc3545 !important;
-    }
-    
-    /* Added styles for toggling color */
-    .meal-card {
-        background-color: #ffeeee; /* Light red background for unmarked */
-        border-left: 4px solid #dc3545;
-        transition: all 0.3s ease;
-    }
-    
-    .meal-card.marked {
-        background-color: #eeffee; /* Light green background when marked */
-        border-left: 4px solid #28a745;
-    }
-    
-    .meal-status {
-        transition: all 0.3s ease;
-    }
+    /* Semantic soft pills, matching the UniAdmin status colours */
+    .content .status-badge { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .65rem !important; border-radius: 999px !important; font-size: .74rem; font-weight: 800; border: 1px solid transparent; }
+    .content .status-badge.marked { background: var(--ui-green-soft) !important; color: var(--ui-green-dark) !important; border-color: #bbf7d0 !important; }
+    .content .status-badge.not-marked { background: var(--ui-red-soft) !important; color: var(--ui-red-dark) !important; border-color: #fecaca !important; }
+    .content .meal-card { background: #fff; border: 1px solid var(--ui-line); border-left: 4px solid #fca5a5; border-radius: 12px; transition: background .2s ease, border-color .2s ease; }
+    .content .meal-card.marked { background: #f0fdf4; border-color: #bbf7d0; border-left-color: var(--ui-green); }
+    .content .meal-status { transition: all .2s ease; }
 </style>
 
-<div class="container mt-5">
+<div class="container ul-page">
     <div class="row">
         <div class="col-lg-10 mx-auto">
-            <h1 class="display-5 fw-bold mb-4 text-primary">
-                <i class="fas fa-utensils me-2"></i>Mess Attendance System
-            </h1>
-
-            {% if messages %}
-                {% for message in messages %}
-                    <div class="alert alert-{{ message.tags }}">
-                        {{ message }}
-                    </div>
-                {% endfor %}
-            {% endif %}
+            <header class="ul-header">
+                <div>
+                    <div class="ul-eyebrow"><i class="fas fa-utensils"></i> Mess</div>
+                    <h1 class="ul-title">Mess Attendance</h1>
+                    <p class="ul-sub">Mark today's meals and review the last 30 days.</p>
+                </div>
+            </header>
 
             <!-- Check if student is a mess member -->
             {% if not mess_membership %}

@@ -1,314 +1,101 @@
 {% extends 'base.html' %}
 
-{% block title %}Room Management{% endblock %}
+{% block title %}Rooms | UniAdmin{% endblock %}
 
 {% block content %}
-{% load static %}
+<div class="ul-page">
+    <header class="ul-header">
+        <div>
+            <div class="ul-eyebrow"><i class="fas fa-door-open"></i> Hostels &amp; Rooms</div>
+            <h1 class="ul-title">Rooms</h1>
+            <p class="ul-sub">All rooms across your residences, with beds left and current residents.</p>
+        </div>
+        {% if is_management_role %}
+        <div class="ul-header-actions">
+            <a href="{% url 'add_room' %}" class="uf-btn uf-btn-primary"><i class="fas fa-plus"></i> Add Room</a>
+        </div>
+        {% endif %}
+    </header>
 
-<style>
-    .container-fluid {
-        padding: 2rem;
-    }
-
-    .header-section {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 1rem;
-    }
-
-    .header-section h1 {
-        color: #1e293b;
-        font-size: 2rem;
-        font-weight: 600;
-    }
-
-    .search-container {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-    }
-
-    .search-input {
-        width: 300px;
-        padding: 0.5rem;
-        border: 1px solid #ddd;
-        border-radius: 5px;
-        font-size: 0.9rem;
-    }
-
-    .search-btn {
-        background-color: #2563eb;
-        color: white;
-        padding: 0.5rem 1rem;
-        border: none;
-        border-radius: 5px;
-        cursor: pointer;
-        transition: background 0.2s;
-    }
-
-    .search-btn:hover {
-        background-color: #1d4ed8;
-    }
-
-    .add-room-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        background: #2563eb;
-        color: white;
-        padding: 0.75rem 1.5rem;
-        border-radius: 0.5rem;
-        font-weight: 500;
-        text-decoration: none;
-        transition: all 0.2s;
-    }
-
-    .add-room-btn:hover {
-        background: #1d4ed8;
-    }
-
-    .table-container {
-        background: white;
-        border-radius: 1rem;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-        overflow-x: auto;
-        margin-top: 1rem;
-    }
-
-    .room-table {
-        width: 100%;
-        border-collapse: collapse;
-    }
-
-    .room-table thead {
-        position: sticky;
-        top: 0;
-        background: white;
-        z-index: 10;
-    }
-
-    .room-table thead th {
-        background: #f8fafc;
-        color: #475569;
-        font-weight: 600;
-        font-size: 0.875rem;
-        padding: 1rem;
-        text-align: left;
-        border-bottom: 2px solid #e2e8f0;
-    }
-
-    .room-table tbody td {
-        padding: 1rem;
-        border-bottom: 1px solid #e2e8f0;
-        font-size: 0.875rem;
-        color: #1e293b;
-    }
-
-    .room-table tbody tr:hover {
-        background: #f8fafc;
-    }
-
-    /* Add a highlight style for matching rooms */
-    tr.highlight {
-        background-color: #f0f8ff;  /* Light blue highlight; adjust as needed */
-    }
-
-    .room-id {
-        font-weight: 500;
-        color: #2563eb;
-    }
-
-    .room-no {
-        font-weight: 500;
-    }
-
-    .room-type {
-        display: inline-block;
-        padding: 0.25rem 0.75rem;
-        background: #f1f5f9;
-        border-radius: 0.375rem;
-        font-size: 0.75rem;
-        color: #475569;
-    }
-
-    .capacity-badge {
-        display: inline-flex;
-        align-items: center;
-        padding: 0.25rem 0.75rem;
-        border-radius: 0.375rem;
-        font-size: 0.75rem;
-        font-weight: 500;
-    }
-
-    .capacity-full {
-        background: #fee2e2;
-        color: #dc2626;
-    }
-
-    .capacity-available {
-        background: #dcfce7;
-        color: #16a34a;
-    }
-
-    .location-badge {
-        display: inline-block;
-        padding: 0.25rem 0.75rem;
-        background: #e0e7ff;
-        color: #4f46e5;
-        border-radius: 0.375rem;
-        font-size: 0.75rem;
-    }
-
-    .student-list {
-        list-style: none;
-        padding: 0;
-        margin: 0;
-    }
-
-    .student-item {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        padding: 0.25rem 0;
-        font-size: 0.875rem;
-    }
-
-    .student-name {
-        color: #4b5563;
-    }
-
-    .student-id {
-        color: #6b7280;
-        font-size: 0.75rem;
-    }
-
-    .action-buttons {
-        display: flex;
-        gap: 0.5rem;
-    }
-
-    .action-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 2rem;
-        height: 2rem;
-        border-radius: 0.375rem;
-        border: none;
-        background: transparent;
-        color: #64748b;
-        cursor: pointer;
-        transition: all 0.2s;
-    }
-
-    .action-btn:hover {
-        background: #f1f5f9;
-    }
-
-    .edit-btn:hover {
-        color: #2563eb;
-    }
-
-    .delete-btn:hover {
-        color: #dc2626;
-    }
-
-    @media (max-width: 1024px) {
-        .table-container {
-            overflow-x: auto;
-        }
-        .room-table {
-            min-width: 1000px;
-        }
-    }
-</style>
-
-<div class="container-fluid">
-    <div class="header-section">
-        <h1 class="page-title">List of Rooms</h1>
-        {% if is_management_role %}<a href="{% url 'add_room' %}" class="add-room-btn">
-            <i class="fas fa-plus"></i>
-            Add Room
-        </a>{% endif %}
-    </div>
-
-    <form method="GET" action="{% url 'list_rooms' %}" class="search-container">
-        <input type="text" name="search" class="search-input" placeholder="Search by Room No, Type, or Location" value="{{ search_query }}">
-        <button type="submit" class="search-btn">Search</button>
-    </form>
-
-    <div class="table-container">
-        <table class="room-table">
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Room No</th>
-                    <th>Type</th>
-                    <th>Capacity</th>
-                    <th>Remaining Capacity</th>
-                    <th>Location</th>
-                    <th>Allocated Students</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for room in rooms %}
-                    {% if search_query %}
-                        {% if search_query in room.Room_No or search_query in room.Room_Type or search_query in room.Location %}
-                            <tr class="highlight">
-                        {% else %}
-                            <tr>
-                        {% endif %}
-                    {% else %}
-                        <tr>
-                    {% endif %}
-                        <td class="room-id">{{ room.Room_ID }}</td>
-                        <td class="room-no">{{ room.Room_No }}</td>
+    <section class="ul-card">
+        <form method="GET" action="{% url 'list_rooms' %}" class="ul-filters is-compact" data-novalidate-ui style="grid-template-columns: minmax(220px, 1fr) auto;">
+            <div>
+                <label for="lr-search">Search</label>
+                <div class="ul-search">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="lr-search" name="search" value="{{ search_query }}" placeholder="Room number, type or location">
+                </div>
+            </div>
+            <div class="ul-filter-actions">
+                <button type="submit" class="uf-btn uf-btn-primary"><i class="fas fa-search"></i> Search</button>
+                {% if search_query %}<a href="{% url 'list_rooms' %}" class="uf-btn uf-btn-neutral" data-no-semantic>Clear</a>{% endif %}
+            </div>
+        </form>
+        <div class="ul-toolbar">
+            <span class="ul-count"><strong>{{ rooms|length }}</strong> room{{ rooms|length|pluralize }}{% if search_query %} match "{{ search_query }}"{% endif %}</span>
+        </div>
+        <div class="ul-table-wrap">
+            <table class="ul-table">
+                <thead>
+                    <tr>
+                        <th>Room</th>
+                        <th>Hostel</th>
+                        <th>Type</th>
+                        <th class="is-right">Capacity</th>
+                        <th class="is-center">Beds left</th>
+                        <th>Location</th>
+                        <th>Students</th>
+                        {% if is_management_role %}<th class="is-right">Actions</th>{% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for room in rooms %}
+                    <tr>
+                        <td><strong>{{ room.Room_No }}</strong><br><span class="is-muted">ID {{ room.Room_ID }}</span></td>
+                        <td>{{ room.Hostel_ID.Hostel_Name|default:"—" }}</td>
+                        <td><span class="ul-pill is-blue">{{ room.Room_Type }}</span></td>
+                        <td class="is-right">{{ room.Capacity }}</td>
+                        <td class="is-center"><span class="ul-pill {% if room.remaining_capacity == 0 %}is-red{% elif room.remaining_capacity <= 2 %}is-amber{% else %}is-green{% endif %}">{% if room.remaining_capacity == 0 %}Full{% else %}{{ room.remaining_capacity }} left{% endif %}</span></td>
+                        <td>{{ room.Location|default:"—" }}</td>
                         <td>
-                            <span class="room-type">{{ room.Room_Type }}</span>
-                        </td>
-                        <td>{{ room.Capacity }}</td>
-                        <td>
-                            <span class="capacity-badge {% if room.remaining_capacity == 0 %}capacity-full{% else %}capacity-available{% endif %}">
-                                {{ room.remaining_capacity }}
-                            </span>
-                        </td>
-                        <td>
-                            <span class="location-badge">{{ room.Location }}</span>
-                        </td>
-                        <td>
-                            <ul class="student-list">
+                            <div class="vr-students">
                                 {% for student in room.allocated_students %}
-                                    <div class="student-info">
-                                        {{ student.F_Name }} {{ student.L_Name }} ({{ student.Department }})
-                                    </div>
+                                <div><strong>{{ student.F_Name }} {{ student.L_Name }}</strong>{% if student.Department %}<small>{{ student.Department }}</small>{% endif %}</div>
                                 {% empty %}
-                                    No students allocated
+                                <span class="is-muted">No students yet</span>
                                 {% endfor %}
-                            </ul>
+                            </div>
                         </td>
-                        <td>
-                            <div class="action-buttons">
-                                {% if is_management_role %}<a href="{% url 'edit_room' room.Room_ID %}" class="action-btn edit-btn">
-                                    <i class="fas fa-edit"></i>
-                                </a>{% endif %}
-                                <form action="{% url 'delete_room' room.Room_ID %}" method="post" class="d-inline">
+                        {% if is_management_role %}
+                        <td class="is-right">
+                            <div class="ul-row-actions">
+                                <a href="{% url 'edit_room' room.Room_ID %}" class="ul-icon-btn is-green" title="Edit" aria-label="Edit room {{ room.Room_No }}"><i class="fas fa-pen"></i></a>
+                                <form action="{% url 'delete_room' room.Room_ID %}" method="post" onsubmit="return confirm('Delete room {{ room.Room_No|escapejs }}?');">
                                     {% csrf_token %}
-                                    <button type="submit" class="action-btn delete-btn">
-                                        <i class="fas fa-trash"></i>
-                                    </button>
+                                    <button type="submit" class="ul-icon-btn is-red" title="Delete" aria-label="Delete room {{ room.Room_No }}" data-no-semantic><i class="fas fa-trash"></i></button>
                                 </form>
                             </div>
                         </td>
+                        {% endif %}
                     </tr>
-                {% empty %}
-                    <tr>
-                        <td colspan="8" class="text-center">No rooms found.</td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
+                    {% empty %}
+                    <tr><td colspan="8">
+                        <div class="ul-empty">
+                            <i class="fas fa-door-closed"></i>
+                            <p>{% if search_query %}No rooms match your search.{% else %}No rooms yet.{% endif %}</p>
+                        </div>
+                    </td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
 </div>
+<style>
+    .content .vr-students { display: grid; gap: .35rem; max-height: 120px; overflow-y: auto; }
+    .content .vr-students > div { padding-left: .55rem; border-left: 2px solid #93c5fd; line-height: 1.3; }
+    .content .vr-students strong { display: block; font-size: .86rem; font-weight: 600; }
+    .content .vr-students small { display: block; font-size: .74rem; color: var(--ui-muted); }
+    @media (max-width: 640px) { .content .ul-filters.is-compact { grid-template-columns: 1fr !important; } }
+</style>
 {% endblock %}

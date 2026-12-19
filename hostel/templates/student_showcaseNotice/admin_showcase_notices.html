@@ -1,87 +1,86 @@
 {% extends 'base.html' %}
 
-{% block content %}
-<div class="showcase-notices-container">
-    <div class="notices-header">
-        <h1>Disciplinary Notices Management</h1>
-        <div class="notices-stats">
-            <div class="stat-box">
-                <span class="stat-value">{{ notices|length }}</span>
-                <span class="stat-label">Total Notices</span>
-            </div>
-            {% if unread_showcase_notices %}
-            <div class="stat-box warning">
-                <span class="stat-value">{{ unread_showcase_notices }}</span>
-                <span class="stat-label">Unread</span>
-            </div>
-            {% endif %}
-        </div>
-    </div>
+{% block title %}Disciplinary Notices | UniAdmin{% endblock %}
 
-    <div class="card shadow mb-4">
-        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-            <h5 class="mb-0">Manage Notices</h5>
-            <a href="{% url 'create_showcase_notice' %}" class="btn btn-light btn-sm">
-                <i class="fas fa-plus"></i> Create Notice
-            </a>
+{% block content %}
+<div class="ul-page">
+    <header class="ul-header">
+        <div>
+            <div class="ul-eyebrow"><i class="fas fa-gavel"></i> Student Affairs</div>
+            <h1 class="ul-title">Disciplinary Notices</h1>
+            <p class="ul-sub">Notices and fines issued to students, with read and payment status.</p>
         </div>
-        <div class="card-body">
-            {% if notices %}
-                <div class="table-responsive">
-                    <table class="table table-hover">
-                        <thead>
-                            <tr>
-                                <th>Type</th>
-                                <th>Student</th>
-                                <th>Created</th>
-                                <th>Students</th>
-                                <th>Unread</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for notice in notices %}
-                                <tr>
-                                    <td>{{ notice.get_notice_type_display }}</td>
-                                    <td>
-                                        {% for student_notice in notice.studentshowcasenotice_set.all|slice:":3" %}
-                                            {{ student_notice.student.user.get_full_name }}{% if not forloop.last %}, {% endif %}
-                                        {% endfor %}
-                                        {% if notice.studentshowcasenotice_set.count > 3 %}
-                                            and {{ notice.studentshowcasenotice_set.count|add:"-3" }} more
-                                        {% endif %}
-                                    </td>
-                                    <td>{{ notice.created_date|date:"M d, Y" }}</td>
-                                    <td>{{ notice.students.count }}</td>
-                                    <td>
-                                        {{ notice.studentshowcasenotice_set.filter.read|yesno:",True"|length }}
-                                    </td>
-                                    <td>
-                                        <a href="{% url 'view_showcase_notice' notice.id %}" class="btn btn-sm btn-info">
-                                            <i class="fas fa-eye"></i>
-                                        </a>
-                                        <a href="{% url 'edit_showcase_notice' notice.id %}" class="btn btn-sm btn-warning">
-                                            <i class="fas fa-edit"></i>
-                                        </a>
-                                        <a href="{% url 'delete_showcase_notice' notice.id %}" class="btn btn-sm btn-danger">
-                                            <i class="fas fa-trash"></i>
-                                        </a>
-                                    </td>
-                                </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            {% else %}
-                <div class="empty-notices">
-                    <div class="empty-illustration">
-                        <i class="fas fa-clipboard-list"></i>
-                    </div>
-                    <h2>No Notices Created</h2>
-                    <p>There are no disciplinary notices in the system. Click the 'Create Notice' button to add one.</p>
-                </div>
-            {% endif %}
+        <div class="ul-header-actions">
+            <a href="{% url 'create_showcase_notice' %}" class="uf-btn uf-btn-primary"><i class="fas fa-plus"></i> Create Notice</a>
         </div>
-    </div>
+    </header>
+
+    <section class="ul-card">
+        <div class="ul-toolbar">
+            <span class="ul-count"><strong>{{ notices|length }}</strong> notice{{ notices|length|pluralize }}</span>
+        </div>
+        <div class="ul-table-wrap">
+            <table class="ul-table">
+                <thead>
+                    <tr>
+                        <th>Notice</th>
+                        <th>Type</th>
+                        <th>Students</th>
+                        <th>Created</th>
+                        <th>Read</th>
+                        <th>Fine</th>
+                        <th class="is-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for notice in notices %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'view_showcase_notice' notice.id %}" class="sn-title">{{ notice.title }}</a>
+                            <div class="ui-clamp is-muted">{{ notice.description|truncatechars:120 }}</div>
+                        </td>
+                        <td><span class="ul-pill {% if notice.notice_type == 'fine' or notice.notice_type == 'damage' %}is-red{% elif notice.notice_type == 'noise' or notice.notice_type == 'conduct' %}is-amber{% else %}is-gray{% endif %}">{{ notice.get_notice_type_display }}</span></td>
+                        <td>
+                            {% for sn in notice.studentshowcasenotice_set.all|slice:":2" %}{{ sn.student.F_Name }} {{ sn.student.L_Name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                            {% if notice.student_total > 2 %}<span class="is-muted"> +{{ notice.student_total|add:"-2" }} more</span>{% endif %}
+                            {% if not notice.student_total %}<span class="is-muted">—</span>{% endif %}
+                        </td>
+                        <td class="ui-nowrap">{{ notice.created_date|date:"M d, Y" }}</td>
+                        <td>
+                            {% if notice.unread_total %}<span class="ul-pill is-amber">{{ notice.unread_total }} unread</span>
+                            {% elif notice.student_total %}<span class="ul-pill is-green">All read</span>
+                            {% else %}<span class="is-muted">—</span>{% endif %}
+                        </td>
+                        <td class="ui-nowrap">
+                            {% if notice.fine_amount %}
+                            Rs {{ notice.fine_amount }}<br>
+                            {% if notice.unpaid_total %}<span class="ul-pill is-red">{{ notice.unpaid_total }} unpaid</span>{% else %}<span class="ul-pill is-green">Paid</span>{% endif %}
+                            {% else %}<span class="is-muted">No fine</span>{% endif %}
+                        </td>
+                        <td class="is-right">
+                            <div class="ul-row-actions">
+                                <a href="{% url 'view_showcase_notice' notice.id %}" class="ul-icon-btn" title="View" aria-label="View notice"><i class="fas fa-eye"></i></a>
+                                <a href="{% url 'edit_showcase_notice' notice.id %}" class="ul-icon-btn is-green" title="Edit" aria-label="Edit notice"><i class="fas fa-pen"></i></a>
+                                <a href="{% url 'delete_showcase_notice' notice.id %}" class="ul-icon-btn is-red" title="Delete" aria-label="Delete notice"><i class="fas fa-trash"></i></a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="7">
+                        <div class="ul-empty">
+                            <i class="fas fa-clipboard-list"></i>
+                            <p>No disciplinary notices yet.</p>
+                            <a href="{% url 'create_showcase_notice' %}" class="uf-btn uf-btn-primary"><i class="fas fa-plus"></i> Create Notice</a>
+                        </div>
+                    </td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
 </div>
+<style>
+    .content .sn-title { display: inline-block; font-weight: 700; color: var(--ui-ink); text-decoration: none; margin-bottom: .15rem; }
+    .content .sn-title:hover { color: var(--ui-blue); text-decoration: underline; }
+</style>
 {% endblock %}

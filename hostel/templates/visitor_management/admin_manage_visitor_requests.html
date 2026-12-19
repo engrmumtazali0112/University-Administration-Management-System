@@ -1,143 +1,78 @@
 {% extends 'base.html' %}
 
-{% block title %}Visitor Management{% endblock %}
+{% block title %}Visitor Approvals | UniAdmin{% endblock %}
 
 {% block content %}
-<div class="container mx-auto px-4 py-6">
-    <h2 class="text-3xl font-semibold text-gray-900 mb-6">Manage Visitor Requests</h2>
+<div class="ul-page">
+    <header class="ul-header">
+        <div>
+            <div class="ul-eyebrow"><i class="fas fa-user-check"></i> Student Affairs</div>
+            <h1 class="ul-title">Visitor Approvals</h1>
+            <p class="ul-sub">Approve or reject visitor requests from students in your residences.</p>
+        </div>
+    </header>
 
-    <table class="min-w-full bg-white border border-gray-300 shadow-md rounded-lg overflow-hidden">
-        <thead class="bg-blue-600 text-white">
-            <tr>
-                <th class="px-6 py-3 text-left uppercase tracking-wider">Visitor</th>
-                <th class="px-6 py-3 text-left uppercase tracking-wider">Student</th>
-                <th class="px-6 py-3 text-left uppercase tracking-wider">Request Date</th>
-                <th class="px-6 py-3 text-left uppercase tracking-wider">Purpose of Visit</th> <!-- Added Purpose of Visit Column -->
-                <th class="px-6 py-3 text-left uppercase tracking-wider">Status</th>
-                <th class="px-6 py-3 text-left uppercase tracking-wider">Actions</th>
-            </tr>
-        </thead>
-        <tbody class="divide-y divide-gray-200">
-            {% for request in visitor_requests %}
-            <tr>
-                <td class="px-6 py-4 whitespace-nowrap">{{ request.visitor.name }}</td>
-                <td class="px-6 py-4 whitespace-nowrap">{{ request.student.F_Name }} {{ request.student.L_Name }}</td>
-                <td class="px-6 py-4 whitespace-nowrap">{{ request.request_date|date:"Y-m-d H:i" }}</td>
-                <td class="px-6 py-4 whitespace-nowrap">{{ request.visitor.purpose_of_visit }}</td> <!-- Display Purpose of Visit -->
-                <td class="px-6 py-4 whitespace-nowrap">
-                    {% if request.status == 'PENDING' %}
-                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Pending</span>
-                    {% elif request.status == 'APPROVED' %}
-                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Approved</span>
-                    {% elif request.status == 'REJECTED' %}
-                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Rejected</span>
-                    {% endif %}
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                    <form method="POST" class="flex items-center space-x-3">
-                        {% csrf_token %}
-                        <input type="hidden" name="request_id" value="{{ request.id }}">
-                        <select name="status" class="px-3 py-2 border rounded-md text-sm">
-                            <option value="PENDING" {% if request.status == 'PENDING' %}selected{% endif %}>Pending</option>
-                            <option value="APPROVED" {% if request.status == 'APPROVED' %}selected{% endif %}>Approved</option>
-                            <option value="REJECTED" {% if request.status == 'REJECTED' %}selected{% endif %}>Rejected</option>
-                        </select>
-                        <button type="submit" class="ml-2 px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600">Update</button>
-                    </form>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    <section class="ul-card">
+        <div class="ul-toolbar">
+            <span class="ul-count"><strong>{{ visitor_requests|length }}</strong> request{{ visitor_requests|length|pluralize }}</span>
+        </div>
+        <div class="ul-table-wrap">
+            <table class="ul-table">
+                <thead>
+                    <tr>
+                        <th>Visitor</th>
+                        <th>Student</th>
+                        <th>Purpose</th>
+                        <th>Requested</th>
+                        <th>Status</th>
+                        <th class="is-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for vr in visitor_requests %}
+                    <tr>
+                        <td>
+                            <div class="ul-person">
+                                <span class="ua-avatar"><span>{{ vr.visitor.name|slice:':1'|upper }}</span></span>
+                                <div>
+                                    <strong>{{ vr.visitor.name }}</strong>
+                                    <small>{{ vr.visitor.contact_info }}</small>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="ui-nowrap">{{ vr.student.F_Name }} {{ vr.student.L_Name }}<br><span class="is-muted ui-nowrap">{{ vr.student.Registration_Number|default:"" }}</span></td>
+                        <td><div class="ui-clamp" title="{{ vr.visitor.purpose_of_visit }}">{{ vr.visitor.purpose_of_visit|default:"—" }}</div></td>
+                        <td class="ui-nowrap">{{ vr.request_date|date:"M d, Y" }}<br><span class="is-muted">{{ vr.request_date|date:"H:i" }}</span></td>
+                        <td>
+                            {% if vr.status == 'APPROVED' %}<span class="ul-pill is-green"><i class="fas fa-circle-check"></i> Approved</span>
+                            {% elif vr.status == 'REJECTED' %}<span class="ul-pill is-red"><i class="fas fa-circle-xmark"></i> Rejected</span>
+                            {% else %}<span class="ul-pill is-amber"><i class="fas fa-hourglass-half"></i> Pending</span>{% endif %}
+                        </td>
+                        <td class="is-right">
+                            <form method="POST" class="va-actions" data-no-semantic>
+                                {% csrf_token %}
+                                <input type="hidden" name="request_id" value="{{ vr.id }}">
+                                {% if vr.status != 'APPROVED' %}
+                                <button type="submit" name="status" value="APPROVED" class="uf-btn uf-btn-success ul-btn-sm"><i class="fas fa-check"></i> Approve</button>
+                                {% endif %}
+                                {% if vr.status != 'REJECTED' %}
+                                <button type="submit" name="status" value="REJECTED" class="uf-btn uf-btn-danger ul-btn-sm"><i class="fas fa-times"></i> Reject</button>
+                                {% endif %}
+                                {% if vr.status != 'PENDING' %}
+                                <button type="submit" name="status" value="PENDING" class="uf-btn uf-btn-neutral ul-btn-sm" title="Move back to pending"><i class="fas fa-undo"></i> Reopen</button>
+                                {% endif %}
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6"><div class="ul-empty"><i class="fas fa-user-friends"></i><p>No visitor requests yet.</p></div></td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
 </div>
-
 <style>
-    /* Table Styling */
-    table {
-        width: 100%;
-        border-collapse: collapse;
-    }
-
-    thead {
-        background-color: #1e40af;
-    }
-
-    th {
-        color: white;
-        font-size: 1rem;
-        padding: 0.75rem;
-        text-align: left;
-    }
-
-    td {
-        font-size: 0.875rem;
-        padding: 0.75rem;
-        text-align: left;
-    }
-
-    tr:nth-child(even) {
-        background-color: #f9fafb;
-    }
-
-    tr:hover {
-        background-color: #f1f5f9;
-    }
-
-    .badge {
-        font-size: 0.875rem;
-        padding: 0.25rem 0.75rem;
-        border-radius: 16px;
-    }
-
-    /* Action Button Styling */
-    .btn-info {
-        background-color: #17a2b8;
-        color: white;
-        padding: 0.5rem 1rem;
-        border-radius: 6px;
-        text-decoration: none;
-    }
-
-    .btn-info:hover {
-        background-color: #138496;
-    }
-
-    /* Select Styling */
-    select {
-        padding: 0.25rem 0.75rem;
-        border: 1px solid #ddd;
-        border-radius: 6px;
-        font-size: 0.875rem;
-    }
-
-    .btn-info {
-        padding: 0.5rem 1rem;
-    }
-
-    .table-responsive {
-        overflow-x: auto;
-    }
-
-    /* Table Button Styling */
-    .ml-2 {
-        margin-left: 0.5rem;
-    }
-
-    /* Responsive Design */
-    @media (max-width: 768px) {
-        th, td {
-            font-size: 0.75rem;
-            padding: 0.5rem;
-        }
-
-        .btn-info {
-            padding: 0.25rem 0.75rem;
-        }
-
-        .table td {
-            font-size: 0.75rem;
-        }
-    }
+    .content .va-actions { display: inline-flex; gap: .4rem; flex-wrap: wrap; justify-content: flex-end; margin: 0; }
 </style>
-
 {% endblock %}

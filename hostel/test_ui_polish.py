@@ -49,6 +49,27 @@ class UiPolishTests(TestCase):
             self.client.force_login(user)
             self.assertEqual(self.client.get(reverse('add_student')).status_code, 200)
 
+    def test_sidebar_has_no_duplicate_profile_link(self):
+        """The profile lives in the sidebar footer card only, linked to each role's own profile page."""
+        expected = {
+            self.owner: ('platform_owner_dashboard', 'platform_owner_profile'),
+            self.admin: ('university_admin_dashboard', 'university_admin_profile'),
+            self.warden: ('warden_dashboard', 'warden_profile'),
+            self.student.user: ('student_dashboard', 'std_profile'),
+        }
+        for user, (dashboard, profile) in expected.items():
+            self.client.force_login(user)
+            page = self.client.get(reverse(dashboard)).content.decode()
+            self.assertNotIn('<span class="sb-text">My Profile</span>', page, user.username)
+            self.assertIn(f'class="sb-profile-main" href="{reverse(profile)}"', page, user.username)
+            self.assertIn('data-tip="View / Edit Profile"', page, user.username)
+
+    def test_complaints_list_uses_new_table(self):
+        self.client.force_login(self.warden)
+        page = self.client.get(reverse('list_complaints')).content.decode()
+        self.assertIn('class="ul-table"', page)
+        self.assertNotIn('complaints-table', page)
+
     def test_my_profile_redirects_to_role_page(self):
         expected = {
             self.warden: 'warden_profile',

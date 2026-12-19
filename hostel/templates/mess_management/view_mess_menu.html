@@ -1,170 +1,50 @@
 {% extends 'base.html' %}
-{% load static %}
-{% load custom_filters %}  <!-- Load custom filter -->
+{% load custom_filters %}
 
-{% block title %}Mess Menu{% endblock %}
-
-{% block extra_css %}
-<style>
-    /* Enhanced Card Styling */
-    .menu-card {
-        border: none;
-        border-radius: 12px;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-        overflow: hidden;
-        transition: transform 0.3s ease;
-    }
-
-    .menu-card:hover {
-        transform: translateY(-5px);
-    }
-
-    /* Gradient Header */
-    .menu-header {
-        background: linear-gradient(135deg, #1e5799 0%, #2989d8 50%, #207cca 100%);
-        padding: 1.5rem;
-        position: relative;
-    }
-
-    .menu-header h3 {
-        margin: 0;
-        color: white;
-        font-weight: 600;
-        text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.3);
-    }
-
-    .menu-header i {
-        font-size: 1.2em;
-        margin-right: 10px;
-    }
-
-    /* Table Styling */
-    .menu-table {
-        border-radius: 8px;
-        overflow: hidden;
-        border-collapse: separate;
-        border-spacing: 0;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-    }
-
-    .menu-table thead th {
-        background: linear-gradient(to right, #3949ab, #5c6bc0);
-        color: white;
-        padding: 1rem;
-        font-weight: 500;
-        border: none;
-        text-transform: uppercase;
-        font-size: 0.9rem;
-        letter-spacing: 0.5px;
-    }
-
-    .menu-table tbody tr:nth-child(odd) {
-        background-color: #f8f9fa;
-    }
-
-    .menu-table tbody tr:nth-child(even) {
-        background-color: #ffffff;
-    }
-
-    .menu-table td {
-        padding: 1rem;
-        border: 1px solid #e9ecef;
-        transition: background-color 0.2s ease;
-    }
-
-    .menu-table tr:hover td {
-        background-color: #f1f8ff;
-    }
-
-    .meal-price {
-        font-size: 0.9rem;
-        color: #555;
-        font-weight: 500;
-    }
-
-    .day-cell {
-        font-weight: 600;
-        color: #343a40;
-        background-color: #e9ecef !important;
-        vertical-align: middle;
-    }
-
-    /* Meal Item Styling */
-    .meal-item {
-        padding: 0.5rem;
-        border-radius: 6px;
-        transition: all 0.2s ease;
-    }
-
-    .meal-item.breakfast {
-        background-color: #fff8e1;
-        border-left: 4px solid #ffb300;
-    }
-
-    .meal-item.milk-break {
-        background-color: #e8f5e9;
-        border-left: 4px solid #66bb6a;
-    }
-
-    .meal-item.lunch {
-        background-color: #e3f2fd;
-        border-left: 4px solid #42a5f5;
-    }
-
-    .meal-item.evening-tea {
-        background-color: #e8eaf6;
-        border-left: 4px solid #7986cb;
-    }
-
-    .meal-item.dinner {
-        background-color: #fce4ec;
-        border-left: 4px solid #ec407a;
-    }
-
-    .not-specified {
-        color: #adb5bd;
-        font-style: italic;
-    }
-
-</style>
-{% endblock %}
+{% block title %}Mess Menu | UniAdmin{% endblock %}
 
 {% block content %}
-<div class="container mt-4 mb-5">
-    <div class="card menu-card">
-        <div class="card-header menu-header">
-            <h3 class="card-title text-center">
-                <i class="fas fa-utensils"></i>{{ title }}
-            </h3>
+<div class="ul-page">
+    <header class="ul-header">
+        <div>
+            <div class="ul-eyebrow"><i class="fas fa-utensils"></i> Mess</div>
+            <h1 class="ul-title">{{ title|default:"Weekly Mess Menu" }}</h1>
+            <p class="ul-sub">What is served at each meal this week, with the price per meal.</p>
         </div>
+        {% if is_staff_role %}
+        <div class="ul-header-actions">
+            <a href="{% url 'add_mess_menu' %}" class="uf-btn uf-btn-primary"><i class="fas fa-plus"></i> Add Menu Item</a>
+        </div>
+        {% endif %}
+    </header>
 
-        <div class="table-responsive">
-            <table class="table menu-table">
+    <section class="ul-card">
+        <div class="ul-table-wrap">
+            <table class="ul-table mm-table">
                 <thead>
                     <tr>
                         <th style="width: 12%">Day</th>
-                        <th style="width: 18%">Breakfast</th>
-                        <th style="width: 20%">Lunch</th>
-                        <th style="width: 15%">Evening Tea</th>
-                        <th style="width: 20%">Dinner</th>
+                        <th><i class="fas fa-mug-hot mm-ic is-bf"></i> Breakfast</th>
+                        <th><i class="fas fa-bowl-food mm-ic is-ln"></i> Lunch</th>
+                        <th><i class="fas fa-coffee mm-ic is-et"></i> Evening Tea</th>
+                        <th><i class="fas fa-moon mm-ic is-dn"></i> Dinner</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for day in days_of_week %}
                     <tr>
-                        <td class="day-cell">{{ day_names|get_item:day }}</td>
-
+                        <td><strong>{{ day_names|get_item:day }}</strong></td>
                         {% for meal in meal_times %}
                         <td>
                             {% with menu_item=structured_menu|get_item:day|get_item:meal %}
-                                {% if menu_item %}
-                                    <div class="meal-item {% if meal == 'BF' %}breakfast{% elif meal == 'LN' %}lunch{% elif meal == 'ET' %}evening-tea{% elif meal == 'DN' %}dinner{% endif %}">
-                                        {{ menu_item.dish_name|safe }}
-                                        <div class="meal-price">Price: Pkr{{ menu_item.price }}</div>
-                                    </div>
-                                {% else %}
-                                    <span class="not-specified">Not specified</span>
-                                {% endif %}
+                            {% if menu_item %}
+                            <div class="mm-item">
+                                <span class="mm-dishes">{{ menu_item.dish_name }}</span>
+                                <span class="mm-price">Rs {{ menu_item.price }}</span>
+                            </div>
+                            {% else %}
+                            <span class="is-muted">Not set</span>
+                            {% endif %}
                             {% endwith %}
                         </td>
                         {% endfor %}
@@ -173,25 +53,26 @@
                 </tbody>
             </table>
         </div>
-    </div>
+    </section>
 </div>
+<style>
+    .content .mm-table td { vertical-align: top !important; }
+    .content .mm-item { display: grid; gap: .4rem; }
+    .content .mm-dishes { color: var(--ui-ink); line-height: 1.5; }
+    .content .mm-dishes span { display: block; }
+    .content .mm-price { justify-self: start; padding: .12rem .55rem; border-radius: 999px; background: var(--ui-blue-soft); border: 1px solid #bfdbfe; color: var(--ui-blue-dark); font-size: .74rem; font-weight: 800; }
+    .content .mm-ic { margin-right: .3rem; }
+    .content .mm-ic.is-bf { color: #d97706; } .content .mm-ic.is-ln { color: #16a34a; } .content .mm-ic.is-et { color: #b45309; } .content .mm-ic.is-dn { color: #2563eb; }
+</style>
 {% endblock %}
 
 {% block extra_js %}
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const dishCells = document.querySelectorAll('.meal-item');
-        dishCells.forEach(cell => {
-            const text = cell.textContent.trim();
-            const formattedText = text.split(',').map(item => item.trim()).join('<br>');
-            cell.innerHTML = formattedText;
-        });
-        
-        const headers = document.querySelectorAll('thead th');
-        headers.forEach(header => {
-            header.setAttribute('title', 'Click to sort');
-            header.style.cursor = 'pointer';
-        });
+    /* Show comma-separated dishes one per line (text only, no HTML injection). */
+    document.querySelectorAll('.mm-dishes').forEach(function (el) {
+        var parts = el.textContent.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+        el.textContent = '';
+        parts.forEach(function (p) { var s = document.createElement('span'); s.textContent = p; el.appendChild(s); });
     });
 </script>
 {% endblock %}

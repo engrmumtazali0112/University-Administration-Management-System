@@ -119,9 +119,7 @@
                                                         {% elif payment_request.status == 'APPROVED' %}badge-success
                                                         {% elif payment_request.status == 'REJECTED' %}badge-danger
                                                         {% else %}badge-secondary{% endif %}
-                                                        {% if payment_request.status == 'APPROVED' %} text-white{% endif %}
-                                                        " 
-                                                        style="{% if payment_request.status == 'APPROVED' %}background-color: #5ACD84;{% endif %}">
+                                                        ">
                                                         {{ payment_request.get_status_display }}
                                                     </span>
                                                 </td>

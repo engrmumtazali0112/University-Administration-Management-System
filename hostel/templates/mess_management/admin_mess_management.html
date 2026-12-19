@@ -1,90 +1,53 @@
 {% extends 'base.html' %}
 
+{% block title %}Active Mess Memberships | UniAdmin{% endblock %}
+
 {% block content %}
-<div class="container mt-4">
-    <div class="card shadow">
-        <div class="card-header bg-primary text-white">
-            <h4 class="mb-0"><i class="fas fa-utensils mr-2"></i>Mess Membership Management</h4>
+<div class="ul-page">
+    <header class="ul-header">
+        <div>
+            <div class="ul-eyebrow"><i class="fas fa-utensils"></i> Mess Management</div>
+            <h1 class="ul-title">Mess Memberships</h1>
+            <p class="ul-sub">Review applications and manage who is enrolled in the mess.</p>
         </div>
-        <div class="card-body">
-            {% if messages %}
-                <div class="mb-6">
-                    {% for message in messages %}
-                        <div class="p-4 mb-4 {% if message.tags == 'success' %}bg-green-100 text-green-800{% else %}bg-red-100 text-red-800{% endif %} rounded">
-                            {{ message }}
-                        </div>
+        <div class="ul-header-actions">
+            <a href="{% url 'mess_menu' %}" class="uf-btn uf-btn-neutral" data-no-semantic><i class="fas fa-book-open"></i> Mess Menu</a>
+        </div>
+    </header>
+    <section class="ul-card">
+        {% include 'partials/_mess_tabs.html' with active='active' %}
+        <div class="ul-toolbar">
+            <span class="ul-count"><strong>{{ active_memberships|length }}</strong> active member{{ active_memberships|length|pluralize }}</span>
+        </div>
+        <div class="ul-table-wrap">
+            <table class="ul-table">
+                <thead><tr><th>Student</th><th>Department</th><th>Start</th><th>End</th><th>Applied</th><th>Status</th><th class="is-right">Actions</th></tr></thead>
+                <tbody>
+                    {% for membership in active_memberships %}
+                    <tr>
+                        <td><div class="ul-person"><span class="ua-avatar"><span>{{ membership.student.F_Name|slice:':1'|upper }}</span></span><div><strong>{{ membership.student.F_Name }} {{ membership.student.L_Name }}</strong><small>{{ membership.student.Registration_Number|default:"" }}</small></div></div></td>
+                        <td>{{ membership.department|default:"—" }}</td>
+                        <td class="ui-nowrap">{{ membership.start_date|date:"M d, Y"|default:"—" }}</td>
+                        <td class="ui-nowrap">{{ membership.end_date|date:"M d, Y"|default:"—" }}</td>
+                        <td class="ui-nowrap">{{ membership.date_applied|date:"M d, Y" }}</td>
+                        <td><span class="ul-pill is-green"><i class="fas fa-circle-check"></i> Active</span></td>
+                        <td class="is-right">
+                            <form method="POST" class="mm-actions" data-no-semantic>
+                                {% csrf_token %}
+                                <input type="hidden" name="request_id" value="{{ membership.id }}">
+                                <button type="submit" name="action" value="deactivate" class="uf-btn uf-btn-danger ul-btn-sm" onclick="return confirm('Deactivate this membership?');"><i class="fas fa-ban"></i> Deactivate</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="7"><div class="ul-empty"><i class="fas fa-utensils"></i><p>No active mess memberships.</p></div></td></tr>
                     {% endfor %}
-                </div>
-            {% endif %}
-
-            <!-- Navigation Tabs -->
-            <ul class="flex border-b">
-                <li class="-mb-px mr-1">
-                    <a class="bg-white inline-block border-l border-t border-r rounded-t py-2 px-4 text-blue-700 font-semibold" href="{% url 'admin_mess_management' %}">Active Memberships</a>
-                </li>
-                <li class="mr-1">
-                    <a class="bg-white inline-block py-2 px-4 text-blue-500 hover:text-blue-800 font-semibold" href="{% url 'inactive_memberships' %}">Inactive Memberships</a>
-                </li>
-                <li class="mr-1">
-                    <a class="bg-white inline-block py-2 px-4 text-blue-500 hover:text-blue-800 font-semibold" href="{% url 'rejected_applications' %}">Rejected Applications</a>
-                </li>
-                <li class="mr-1">
-                    <a class="bg-white inline-block py-2 px-4 text-blue-500 hover:text-blue-800 font-semibold" href="{% url 'mess_request' %}">Pending Requests</a>
-                </li>
-            </ul>
-
-            <!-- Active Memberships -->
-            <div class="py-4">
-                <div class="bg-white rounded-lg shadow-md overflow-hidden">
-                    <div class="flex items-center justify-between px-6 py-4 border-b">
-                        <h2 class="text-lg font-semibold">Active Mess Memberships</h2>
-                    </div>
-
-                    {% if active_memberships %}
-                        <div class="overflow-x-auto">
-                            <table class="min-w-full divide-y divide-gray-200">
-                                <thead class="bg-gray-50">
-                                    <tr>
-                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Student</th>
-                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Registration</th>
-                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Department</th>
-                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Start Date</th>
-                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">End Date</th>
-                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Applied On</th>
-                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="bg-white divide-y divide-gray-200">
-                                    {% for membership in active_memberships %}
-                                        <tr>
-                                            <td class="px-6 py-4 whitespace-nowrap">
-                                                <div class="text-sm font-medium text-gray-900">{{ membership.student.F_Name }} {{ membership.student.L_Name }}</div>
-                                            </td>
-                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ membership.student.Registration_Number }}</td>
-                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ membership.department }}</td>
-                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ membership.start_date }}</td>
-                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ membership.end_date }}</td>
-                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ membership.date_applied|date:"F d, Y" }}</td>
-                                            <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                                <form method="POST" class="inline">
-                                                    {% csrf_token %}
-                                                    <input type="hidden" name="request_id" value="{{ membership.id }}">
-                                                    <button type="submit" name="action" value="deactivate" class="text-red-600 hover:text-red-900" onclick="return confirm('Are you sure you want to deactivate this membership?');">Deactivate</button>
-                                                </form>
-                                            </td>
-                                        </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-                    {% else %}
-                        <div class="text-center py-8">
-                            <p class="text-gray-600">No active mess memberships found.</p>
-                        </div>
-                    {% endif %}
-                </div>
-            </div>
+                </tbody>
+            </table>
         </div>
-    </div>
+    </section>
 </div>
+<style>
+    .content .mm-actions { display: inline-flex; gap: .4rem; flex-wrap: wrap; justify-content: flex-end; margin: 0; }
+</style>
 {% endblock %}

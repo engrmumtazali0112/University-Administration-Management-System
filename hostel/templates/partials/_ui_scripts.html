@@ -118,6 +118,9 @@
             if (!p || t.closest('.table-responsive, .ui-table-wrap, .ud-table-wrap, .overflow-x-auto, .overflow-auto')) { return; }
             var w = document.createElement('div');
             w.className = 'ui-table-wrap';
+            if (!t.closest('.card, .ul-card, .uf-card, .ud-card, .modal, .bg-white, .shadow, .shadow-md, .shadow-lg, .shadow-sm, .rounded-lg, .rounded-xl')) {
+                w.className += ' is-card';
+            }
             p.insertBefore(w, t);
             w.appendChild(t);
         });

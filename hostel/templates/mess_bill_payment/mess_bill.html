@@ -6,79 +6,18 @@
 {% block extra_css %}
 <style>
     /* Custom styling */
-    body {
-        font-family: 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-        background-color: #f8f9fa;
-    }
 
     .progress {
         height: 10px;
         border-radius: 10px;
     }
-    
-    .progress-bar {
-        background-color: #1f6ab4;
-    }
-    
+
     .progress-bar.progress-complete {
-        background-color: #28a745;
-    }
-    
-    .card {
-        border-radius: 8px;
-        overflow: hidden;
-        box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
-        margin-bottom: 20px;
-        transition: all 0.3s;
-    }
-    
-    .card:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 8px 15px rgba(0,0,0,0.1);
-    }
-    
-    .card-header {
-        font-weight: 600;
-        background-color: #1f6ab4;
-        border-bottom: 1px solid rgba(0, 0, 0, 0.125);
-        color: white;
+        background-color: #16a34a;
     }
 
-    .card-header.bg-light {
-        background-color: #f8f9fa !important;
-        color: #212529;
-    }
-    
-    .badge {
-        padding: 8px 12px;
-        border-radius: 30px;
-        font-weight: 500;
-    }
-    
-    .table-hover tbody tr:hover {
-        background-color: rgba(0,123,255,0.05);
-    }
-    
-    .btn-primary {
-        background-color: #1f6ab4;
-        border-color: #1f6ab4;
-        border-radius: 30px;
-        padding: 10px 25px;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 1px;
-        transition: all 0.3s;
-    }
-    
-    .btn-primary:hover {
-        background-color: #155a9c;
-        border-color: #155a9c;
-        transform: translateY(-2px);
-        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
-    }
-    
     .section-title {
-        border-left: 5px solid #1f6ab4;
+        border-left: 5px solid #2563eb;
         padding-left: 15px;
         margin-bottom: 20px;
     }
@@ -86,27 +25,22 @@
     .stats-counter {
         font-size: 1.2rem;
         font-weight: 700;
-        color: #1f6ab4;
+        color: #2563eb;
     }
     
     .info-icon {
-        color: #17a2b8;
+        color: #2563eb;
         margin-right: 5px;
     }
     
     .success-icon {
-        color: #28a745;
+        color: #16a34a;
         margin-right: 5px;
     }
     
     .warning-icon {
-        color: #ffc107;
+        color: #d97706;
         margin-right: 5px;
-    }
-
-    .alert-primary {
-        background-color: #007bff;
-        color: white;
     }
 
     /* Mobile responsive tables */
@@ -216,7 +150,6 @@
                 </div>
             </div>
 
-            
             <!-- Payment Requests -->
             <div class="card mb-4">
                 <div class="card-header bg-light">
@@ -248,7 +181,7 @@
                                                 <i class="fas fa-hourglass-half mr-1"></i> Pending
                                             </span>
                                         {% elif request.status == 'APPROVED' %}
-                                            <span class="badge badge-success" style="background-color: green;">
+                                            <span class="badge badge-success">
                                                 <i class="fas fa-check-circle mr-1"></i> Approved
                                             </span>
                                         {% else %}

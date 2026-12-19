@@ -1,15 +1,28 @@
 {% extends 'base.html' %}
 
-{% block title %}Delete Student{% endblock %}
+{% block title %}Delete Student | UniAdmin{% endblock %}
 
 {% block content %}
-    <div class="container">
-        <h2>Are you sure you want to delete this student?</h2>
-        <p>Student: {{ student.F_Name }} {{ student.L_Name }}</p>
-        <form method="POST">
-            {% csrf_token %}
-            <button type="submit" class="btn btn-danger">Delete</button>
-            <a href="{% url 'list_students' %}" class="btn btn-secondary">Cancel</a>
-        </form>
-    </div>
+<div class="uf-page is-narrow">
+    <form method="POST" class="uf-card" data-once>
+        {% csrf_token %}
+        <div class="uf-head">
+            <span class="uf-head-icon is-red"><i class="fas fa-user-times"></i></span>
+            <div>
+                <h1 class="uf-title">Delete this student?</h1>
+                <p class="uf-sub">Their record and room assignment are removed. This cannot be undone.</p>
+            </div>
+        </div>
+        <div class="uf-body">
+            <div class="uf-summary">
+                <div><span>Student</span><strong>{{ student.F_Name }} {{ student.L_Name }}</strong></div>
+                <div><span>Registration no.</span><strong>{{ student.Registration_Number|default:"—" }}</strong></div>
+            </div>
+        </div>
+        <div class="uf-actions" data-no-semantic>
+            <a href="{% url 'list_students' %}" class="uf-btn uf-btn-neutral"><i class="fas fa-arrow-left"></i> Cancel</a>
+            <button type="submit" class="uf-btn uf-btn-danger"><i class="fas fa-trash"></i> Delete Student</button>
+        </div>
+    </form>
+</div>
 {% endblock %}

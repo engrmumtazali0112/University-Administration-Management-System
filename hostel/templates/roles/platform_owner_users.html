@@ -1,96 +1,97 @@
 {% extends 'base.html' %}
 {% block title %}Users &amp; Roles | UniAdmin{% endblock %}
 {% block content %}
-<div class="max-w-7xl mx-auto">
-    <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+<div class="ul-page">
+    <header class="ul-header">
         <div>
-            <p class="text-xs font-bold uppercase tracking-wider text-indigo-600">Platform Owner</p>
-            <h1 class="text-2xl font-bold text-slate-800">Users &amp; roles</h1>
-            <p class="text-slate-500 text-sm">Change any account's role, or activate and deactivate accounts. Every change is emailed and logged.</p>
+            <div class="ul-eyebrow"><i class="fas fa-crown"></i> Platform Owner</div>
+            <h1 class="ul-title">Users &amp; Roles</h1>
+            <p class="ul-sub">Change any account's role, or activate and deactivate accounts. Every change is emailed and logged.</p>
         </div>
-        <a href="{% url 'platform_owner_export' 'users' %}" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50"><i class="fas fa-file-csv mr-1"></i> Export CSV</a>
-    </div>
+        <div class="ul-header-actions">
+            <a href="{% url 'platform_owner_export' 'users' %}" class="uf-btn uf-btn-neutral" data-no-semantic><i class="fas fa-file-csv"></i> Export CSV</a>
+        </div>
+    </header>
 
-    {% include 'roles/_messages.html' %}
-
-    <form method="get" class="flex flex-wrap gap-2 mb-4">
-        <input type="search" name="q" value="{{ q }}" placeholder="Search name, username or email"
-               class="flex-1 min-w-[220px] rounded-lg border border-slate-300 px-3 py-2 text-sm">
-        <select name="role" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
-            <option value="">All roles</option>
-            {% for value, label in role_choices %}<option value="{{ value }}" {% if role_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
-            <option value="NONE" {% if role_filter == 'NONE' %}selected{% endif %}>No role</option>
-            <option value="INACTIVE" {% if role_filter == 'INACTIVE' %}selected{% endif %}>Inactive / pending approval</option>
-        </select>
-        <button class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold">Filter</button>
-    </form>
-
-    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
-        <table class="min-w-full text-sm">
-            <thead class="bg-slate-50 text-slate-500 text-left">
-                <tr>
-                    <th class="px-4 py-3 font-semibold">User</th>
-                    <th class="px-4 py-3 font-semibold">Email</th>
-                    <th class="px-4 py-3 font-semibold">Role</th>
-                    <th class="px-4 py-3 font-semibold">Status</th>
-                    <th class="px-4 py-3 font-semibold">Change role</th>
-                    <th class="px-4 py-3 font-semibold"></th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-                {% for u in page_obj %}
-                <tr>
-                    <td class="px-4 py-3">
-                        <div class="font-medium text-slate-800">{{ u.get_full_name|default:u.username }}</div>
-                        <div class="text-slate-500">{{ u.username }}</div>
-                    </td>
-                    <td class="px-4 py-3 text-slate-600">{{ u.email|default:"-" }}</td>
-                    <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">{{ u.role_label }}</span></td>
-                    <td class="px-4 py-3">
-                        {% if u.is_active %}<span class="text-green-700">Active</span>{% else %}<span class="text-amber-700">Inactive</span>{% endif %}
-                    </td>
-                    <td class="px-4 py-3">
-                        {% if u.pk == request.user.pk %}
-                        <span class="text-slate-400">This is you</span>
-                        {% else %}
-                        <form method="post" class="flex gap-2">
-                            {% csrf_token %}
-                            <input type="hidden" name="user_id" value="{{ u.pk }}">
-                            <input type="hidden" name="action" value="change_role">
-                            <select name="role" class="rounded-lg border border-slate-300 px-2 py-1 text-sm">
-                                {% for value, label in role_choices %}<option value="{{ value }}" {% if u.role == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
-                            </select>
-                            <button class="px-3 py-1 rounded-lg bg-slate-800 text-white text-xs font-semibold">Save</button>
-                        </form>
-                        {% endif %}
-                    </td>
-                    <td class="px-4 py-3 text-right">
-                        {% if u.pk != request.user.pk %}
-                        <form method="post">
-                            {% csrf_token %}
-                            <input type="hidden" name="user_id" value="{{ u.pk }}">
-                            {% if u.is_active %}
-                            <button name="action" value="deactivate" class="px-3 py-1 rounded-lg border border-red-200 text-red-700 text-xs font-semibold hover:bg-red-50">Deactivate</button>
+    <section class="ul-card">
+        <form method="get" class="ul-filters is-compact" data-novalidate-ui style="grid-template-columns: minmax(220px, 2fr) minmax(180px, 1fr) auto;">
+            <div>
+                <label for="pu-q">Search</label>
+                <div class="ul-search">
+                    <i class="fas fa-search"></i>
+                    <input type="search" id="pu-q" name="q" value="{{ q }}" placeholder="Name, username or email">
+                </div>
+            </div>
+            <div>
+                <label for="pu-role">Role</label>
+                <select id="pu-role" name="role">
+                    <option value="">All roles</option>
+                    {% for value, label in role_choices %}<option value="{{ value }}" {% if role_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                    <option value="NONE" {% if role_filter == 'NONE' %}selected{% endif %}>No role</option>
+                    <option value="INACTIVE" {% if role_filter == 'INACTIVE' %}selected{% endif %}>Inactive / pending approval</option>
+                </select>
+            </div>
+            <div class="ul-filter-actions">
+                <button type="submit" class="uf-btn uf-btn-primary"><i class="fas fa-filter"></i> Filter</button>
+                {% if q or role_filter %}<a href="{% url 'platform_owner_users' %}" class="uf-btn uf-btn-neutral" data-no-semantic>Clear</a>{% endif %}
+            </div>
+        </form>
+        <div class="ul-toolbar">
+            <span class="ul-count"><strong>{{ page_obj.paginator.count }}</strong> account{{ page_obj.paginator.count|pluralize }}</span>
+        </div>
+        <div class="ul-table-wrap">
+            <table class="ul-table">
+                <thead>
+                    <tr><th>User</th><th>Email</th><th>Role</th><th>Status</th><th>Change role</th><th class="is-right">Account</th></tr>
+                </thead>
+                <tbody>
+                    {% for u in page_obj %}
+                    <tr>
+                        <td><div class="ul-person"><span class="ua-avatar"><span>{{ u.get_full_name|default:u.username|slice:':1'|upper }}</span></span><div><strong>{{ u.get_full_name|default:u.username }}</strong><small>@{{ u.username }}</small></div></div></td>
+                        <td class="pu-email">{{ u.email|default:"—" }}</td>
+                        <td><span class="ul-pill {% if u.role == 'PLATFORM_OWNER' %}is-amber{% elif u.role %}is-blue{% else %}is-gray{% endif %}">{{ u.role_label }}</span></td>
+                        <td>{% if u.is_active %}<span class="ul-pill is-green">Active</span>{% else %}<span class="ul-pill is-amber">Inactive</span>{% endif %}</td>
+                        <td>
+                            {% if u.pk == request.user.pk %}
+                            <span class="is-muted">This is you</span>
                             {% else %}
-                            <button name="action" value="activate" class="px-3 py-1 rounded-lg bg-green-600 text-white text-xs font-semibold hover:bg-green-700">Activate</button>
+                            <form method="post" class="pu-role-form" data-no-semantic>
+                                {% csrf_token %}
+                                <input type="hidden" name="user_id" value="{{ u.pk }}">
+                                <input type="hidden" name="action" value="change_role">
+                                <select name="role" aria-label="New role for {{ u.username }}">
+                                    {% for value, label in role_choices %}<option value="{{ value }}" {% if u.role == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                                </select>
+                                <button type="submit" class="uf-btn uf-btn-primary ul-btn-sm"><i class="fas fa-check"></i> Save</button>
+                            </form>
                             {% endif %}
-                        </form>
-                        {% endif %}
-                    </td>
-                </tr>
-                {% empty %}
-                <tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">No users match.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-
-    {% if page_obj.has_other_pages %}
-    <div class="flex justify-between items-center mt-4 text-sm">
-        {% if page_obj.has_previous %}<a class="text-indigo-600" href="?page={{ page_obj.previous_page_number }}&role={{ role_filter }}&q={{ q|urlencode }}">← Previous</a>{% else %}<span></span>{% endif %}
-        <span class="text-slate-500">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
-        {% if page_obj.has_next %}<a class="text-indigo-600" href="?page={{ page_obj.next_page_number }}&role={{ role_filter }}&q={{ q|urlencode }}">Next →</a>{% else %}<span></span>{% endif %}
-    </div>
-    {% endif %}
+                        </td>
+                        <td class="is-right">
+                            {% if u.pk != request.user.pk %}
+                            <form method="post" data-no-semantic>
+                                {% csrf_token %}
+                                <input type="hidden" name="user_id" value="{{ u.pk }}">
+                                {% if u.is_active %}
+                                <button type="submit" name="action" value="deactivate" class="uf-btn uf-btn-danger ul-btn-sm"><i class="fas fa-ban"></i> Deactivate</button>
+                                {% else %}
+                                <button type="submit" name="action" value="activate" class="uf-btn uf-btn-success ul-btn-sm"><i class="fas fa-check"></i> Activate</button>
+                                {% endif %}
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6"><div class="ul-empty"><i class="fas fa-users"></i><p>No users match your filters.</p></div></td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include 'partials/_ul_pager.html' %}
+    </section>
 </div>
+<style>
+    .content .pu-role-form { display: flex; gap: .4rem; align-items: center; margin: 0; }
+    .content .pu-role-form select { min-width: 160px; min-height: 36px; padding-top: .35rem; padding-bottom: .35rem; }
+    .content .pu-email { color: #475569; font-size: .85rem; white-space: nowrap; }
+</style>
 {% endblock %}

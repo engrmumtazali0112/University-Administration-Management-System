@@ -1,227 +1,60 @@
 {% extends 'base.html' %}
 
+{% block title %}{{ student.F_Name }} {{ student.L_Name }} | UniAdmin{% endblock %}
+
 {% block content %}
-<style>
-    .container {
-        font-family: 'Arial', sans-serif;
-        line-height: 1.6;
-        color: #333;
-        max-width: 800px;
-        margin: 2rem auto;
-        padding: 1.5rem;
-        background-color: #f7f7f7;
-    }
-
-    .profile-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        background: #2563eb;
-        color: white;
-        padding: 1rem;
-        border-radius: 10px 10px 0 0;
-    }
-
-    .profile-header .vs-avatar {
-        width: 80px; height: 80px; border-radius: 50%; overflow: hidden; flex: 0 0 auto;
-        border: 3px solid #fff; display: grid; place-items: center;
-        background: linear-gradient(135deg, #1d4ed8, #60a5fa);
-    }
-    .profile-header .vs-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .profile-header .vs-initial { font-size: 2rem; font-weight: 800; color: #fff; }
-    .profile-header .vs-avatar.has-photo .vs-initial { display: none; }
-
-    .profile-header .name {
-        font-size: 1.8rem;
-        font-weight: bold;
-    }
-
-    .section {
-        display: flex;
-        justify-content: space-between;
-        background: white;
-        border-radius: 10px;
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-        padding: 1.5rem;
-        transition: transform 0.3s ease, box-shadow 0.3s ease;
-    }
-
-    .section:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 8px 14px rgba(0, 0, 0, 0.15);
-    }
-
-    .info-section {
-        width: 48%;
-    }
-
-    .info-section h2 {
-        border-bottom: 2px solid #ecf0f1;
-        padding-bottom: 0.5rem;
-        margin-bottom: 1.5rem;
-        font-size: 1.5rem;
-        font-weight: 600;
-        color: #34495e;
-    }
-
-    .info-item {
-        display: flex;
-        justify-content: space-between;
-        margin-bottom: 1rem;
-        padding-bottom: 1rem;
-        border-bottom: 1px solid #ecf0f1;
-        animation: fadeIn 0.5s ease;
-    }
-
-    .info-item:last-child {
-        border-bottom: none;
-        margin-bottom: 0;
-        padding-bottom: 0;
-    }
-
-    .info-label {
-        color: #95a5a6;
-        font-weight: 500;
-        flex: 1;
-    }
-
-    .info-value {
-        font-weight: 600;
-        color: #2c3e50;
-        text-transform: capitalize;
-        flex: 2;
-        text-align: right;
-    }
-
-    @keyframes fadeIn {
-        from {
-            opacity: 0;
-            transform: translateY(10px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-
-    /* Styling for Back to Student Page button */
-    .back-button-container {
-        margin-top: 20px;
-        text-align: center;
-    }
-
-    .back-button-container .btn-back {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        background-color: #2563eb;
-        color: white;
-        padding: 0.625rem 1.25rem;
-        border-radius: 0.5rem;
-        font-weight: 500;
-        text-decoration: none;
-        transition: all 0.2s;
-        font-size: 1rem;
-    }
-
-    .back-button-container .btn-back:hover {
-        background-color: #1d4ed8;
-        transform: translateY(-1px);
-    }
-
-    .back-button-container .btn-back i {
-        font-size: 1rem;
-    }
-
-    @media (max-width: 600px) {
-        .container {
-            margin: 1rem;
-            padding: 1rem;
-        }
-
-        .section {
-            flex-direction: column;
-        }
-
-        .info-section {
-            width: 100%;
-            margin-bottom: 1rem;
-        }
-
-        .info-item {
-            flex-direction: column;
-        }
-
-        .info-value {
-            text-align: left;
-            margin-top: 0.5rem;
-        }
-    }
-</style>
-
-<div class="container">
-    <!-- Add Back to Student Page button -->
-    <div class="back-button-container">
-        <a href="{% url 'list_students' %}" class="btn-back">
-            <i class="fas fa-arrow-left"></i>
-            Back to Student Page
-        </a>
-    </div>
-
-    <div class="profile-header">
-        <div class="name">{{ student.F_Name }} {{ student.L_Name }}</div>
-        <span class="vs-avatar{% if student.profile_picture %} has-photo{% endif %}">{% if student.profile_picture %}<img src="{{ student.profile_picture.url }}" alt="{{ student.F_Name }} {{ student.L_Name }}" onerror="this.parentNode.classList.remove('has-photo');this.remove();">{% endif %}<span class="vs-initial">{{ student.F_Name|first|upper }}</span></span>
-    </div>
-
-    <div class="section">
-        <div class="info-section">
-            <h2>Personal Information</h2>
-            <div class="info-item">
-                <span class="info-label">Registration Number</span>
-                <span class="info-value">{{ student.Registration_Number }}</span>
+<div class="uf-page is-wide">
+    <nav class="uf-crumbs" aria-label="Breadcrumb">
+        <a href="{% url 'list_students' %}">Students</a> <i class="fas fa-chevron-right"></i> <span>{{ student.F_Name }} {{ student.L_Name }}</span>
+    </nav>
+    <article class="uf-card">
+        <div class="uf-head">
+            <span class="ua-avatar vs-avatar{% if student.profile_picture %} has-photo{% endif %}">
+                <span>{{ student.F_Name|first|upper }}</span>
+                {% if student.profile_picture %}<img src="{{ student.profile_picture.url }}" alt="" onerror="this.parentNode.classList.remove('has-photo');this.remove();">{% endif %}
+            </span>
+            <div>
+                <h1 class="uf-title">{{ student.F_Name }} {{ student.L_Name }}</h1>
+                <p class="uf-sub">{{ student.Registration_Number|default:"No registration number" }}{% if student.Department %} · {{ student.Department }}{% endif %}</p>
             </div>
-            <div class="info-item">
-                <span class="info-label">Father's Name</span>
-                <span class="info-value">{{ student.FatherName }}</span>
-            </div>
-            <div class="info-item">
-                <span class="info-label">Email</span>
-                <span class="info-value">{{ student.user.email }}</span>
-            </div>
-            <div class="info-item">
-                <span class="info-label">Contact</span>
-                <span class="info-value">{{ student.Contact_Info }}</span>
-            </div>
-            <div class="info-item">
-                <span class="info-label">Address</span>
-                <span class="info-value">{{ student.Address }}</span>
+            <div class="uf-head-aside">
+                {% if student.fee_status == 'FULLY_PAID' %}<span class="ul-pill is-green">Fully paid</span>
+                {% elif student.fee_status == 'NOT_PAID' %}<span class="ul-pill is-red">Not paid</span>
+                {% elif student.fee_status %}<span class="ul-pill is-amber">Partially paid</span>{% endif %}
             </div>
         </div>
-
-        <div class="info-section">
-            <h2>Hostel Information</h2>
-            <div class="info-item">
-                <span class="info-label">Hostel Name</span>
-                <span class="info-value">{{ student.Hostel_ID.Hostel_Name }}</span>
-            </div>
-            <div class="info-item">
-                <span class="info-label">Room Number</span>
-                <span class="info-value">{{ student.Room_ID.Room_No }}</span>
-            </div>
-            <div class="info-item">
-                <span class="info-label">Department</span>
-                <span class="info-value">{{ student.Department }}</span>
-            </div>
-            <div class="info-item">
-                <span class="info-label">Room Type</span>
-                <span class="info-value">{{ student.Room_ID.Room_Type }}</span>
-            </div>
-            <div class="info-item">
-                <span class="info-label">Floor Number</span>
-                <span class="info-value">{{ student.Room_ID.Floor_No }}</span>
-            </div>
+        <div class="uf-body">
+            <section class="uf-section">
+                <h2 class="uf-section-title"><i class="fas fa-id-card"></i> Personal information</h2>
+                <div class="uf-summary">
+                    <div><span>Registration no.</span><strong>{{ student.Registration_Number|default:"—" }}</strong></div>
+                    <div><span>Father's name</span><strong>{{ student.FatherName|default:"—" }}</strong></div>
+                    <div><span>Email</span><strong class="vs-wrap">{{ student.user.email|default:"—" }}</strong></div>
+                    <div><span>Contact</span><strong>{{ student.Contact_Info|default:"—" }}</strong></div>
+                    <div class="vs-wide"><span>Address</span><strong>{{ student.Address|default:"—" }}</strong></div>
+                </div>
+            </section>
+            <section class="uf-section">
+                <h2 class="uf-section-title"><i class="fas fa-building"></i> Hostel information</h2>
+                <div class="uf-summary">
+                    <div><span>Hostel</span><strong>{{ student.Hostel_ID.Hostel_Name|default:"Not assigned" }}</strong></div>
+                    <div><span>Room</span><strong>{{ student.Room_ID.Room_No|default:"—" }}</strong></div>
+                    <div><span>Room type</span><strong>{{ student.Room_ID.Room_Type|default:"—" }}</strong></div>
+                    <div><span>Floor</span><strong>{% if student.Room_ID %}{{ student.Room_ID.Floor_No }}{% else %}—{% endif %}</strong></div>
+                    <div><span>Department</span><strong>{{ student.Department|default:"—" }}</strong></div>
+                </div>
+            </section>
         </div>
-    </div>
+        <div class="uf-actions" data-no-semantic>
+            <a href="{% url 'list_students' %}" class="uf-btn uf-btn-neutral uf-actions-start"><i class="fas fa-arrow-left"></i> Back to Students</a>
+            {% if is_management_role %}<a href="{% url 'account_book_with_id' student.Student_ID %}" class="uf-btn uf-btn-neutral"><i class="fas fa-book"></i> Account Book</a>{% endif %}
+            <a href="{% url 'edit_student' student.Student_ID %}" class="uf-btn uf-btn-primary"><i class="fas fa-pen"></i> Edit Student</a>
+        </div>
+    </article>
 </div>
-
+<style>
+    .content .vs-avatar { width: 52px; height: 52px; font-size: 1.2rem; }
+    .content .vs-wrap { overflow-wrap: anywhere; }
+    .content .uf-summary .vs-wide { grid-column: 1 / -1; }
+</style>
 {% endblock %}

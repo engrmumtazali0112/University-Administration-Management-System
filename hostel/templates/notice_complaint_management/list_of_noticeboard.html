@@ -1,100 +1,73 @@
 {% extends 'base.html' %}
-{% load static %}
 
-{% block title %}Notices{% endblock %}
+{% block title %}Notice Board | UniAdmin{% endblock %}
 
 {% block content %}
-<!-- Link to external CSS file -->
-<link rel="stylesheet" href="{% static 'css/stylenotice.css' %}">
-
-<!-- Font Awesome if not already in base.html -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-
-<!-- Sidebar Toggle Button -->
-<div class="toggle-sidebar" id="toggleSidebar">
-    <i class="fas fa-chevron-left" id="toggleIcon"></i>
-</div>
-
-<!-- Main Content -->
-<div class="main-content" id="mainContent">
-    <div class="content-container">
-        <div class="header">
-            <h1 class="page-title"><i class="fas fa-bullhorn"></i> Notice Board</h1>
-            <a href="{% url 'add_notice' %}" class="add-btn">
-                <i class="fas fa-plus"></i>
-                <span>Add New Notice</span>
-            </a>
+<div class="ul-page">
+    <header class="ul-header">
+        <div>
+            <div class="ul-eyebrow"><i class="fas fa-bullhorn"></i> Communication</div>
+            <h1 class="ul-title">Notice Board</h1>
+            <p class="ul-sub">Notices published to every student. Expired or inactive notices are hidden from students.</p>
         </div>
-
-        <div class="notice-card">
-            <div class="card-header">
-                <h2><i class="fas fa-bullhorn"></i> All Notices</h2>
-            </div>
-            <div class="card-body">
-                <table class="notice-table">
-                    <thead>
-                        <tr>
-                            <th style="width: 40%">TITLE</th>
-                            <th style="width: 15%">POSTED ON</th>
-                            <th style="width: 15%">EXPIRES</th>
-                            <th style="width: 15%">STATUS</th>
-                            <th style="width: 15%">ACTIONS</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for notice in notices %}
-                        <tr>
-                            <td>{{ notice.Title }}</td>
-                            <td>{{ notice.Created_At|date:"Y-m-d" }}</td>
-                            <td>
-                                {% if notice.Expiry_Date %}
-                                {{ notice.Expiry_Date|date:"Y-m-d" }}
-                                {% else %}
-                                <span>No expiry</span>
-                                {% endif %}
-                            </td>
-                            <td>
-                                {% if notice.Is_Active %}
-                                <span class="badge badge-active">Active</span>
-                                {% else %}
-                                <span class="badge badge-inactive">Inactive</span>
-                                {% endif %}
-                            </td>
-                            <td>
-                                <div class="action-buttons">
-                                    <a href="{% url 'view_notice' notice.Notice_ID %}" class="action-btn view-btn" title="View">
-                                        <i class="fas fa-eye"></i>
-                                    </a>
-                                    {% if is_staff_role %}
-                                    <a href="{% url 'edit_notice' notice.Notice_ID %}" class="action-btn edit-btn" title="Edit">
-                                        <i class="fas fa-edit"></i>
-                                    </a>
-                                    <a href="{% url 'delete_notice' notice.Notice_ID %}" class="action-btn delete-btn" title="Delete">
-                                        <i class="fas fa-trash"></i>
-                                    </a>
-                                    {% endif %}
-                                </div>
-                            </td>
-                        </tr>
-                        {% empty %}
-                        <tr>
-                            <td colspan="5">
-                                <div class="empty-state">
-                                    <i class="fas fa-clipboard"></i>
-                                    <p>No notices available at the moment.</p>
-                                    <a href="{% url 'add_notice' %}" class="add-btn">
-                                        <i class="fas fa-plus"></i> Add Your First Notice
-                                    </a>
-                                </div>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
+        {% if is_staff_role %}
+        <div class="ul-header-actions">
+            <a href="{% url 'add_notice' %}" class="uf-btn uf-btn-primary"><i class="fas fa-plus"></i> Add Notice</a>
         </div>
-    </div>
+        {% endif %}
+    </header>
+
+    <section class="ul-card">
+        <div class="ul-toolbar">
+            <span class="ul-count"><strong>{{ notices|length }}</strong> notice{{ notices|length|pluralize }}</span>
+        </div>
+        <div class="ul-table-wrap">
+            <table class="ul-table">
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Posted</th>
+                        <th>Expires</th>
+                        <th>Status</th>
+                        <th class="is-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for notice in notices %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'view_notice' notice.Notice_ID %}" class="nb-title">{{ notice.Title }}</a>
+                            <div class="ui-clamp is-muted">{{ notice.Content|truncatechars:140 }}</div>
+                        </td>
+                        <td class="ui-nowrap">{{ notice.Created_At|date:"M d, Y" }}</td>
+                        <td class="ui-nowrap">{% if notice.Expiry_Date %}{{ notice.Expiry_Date|date:"M d, Y" }}{% else %}<span class="is-muted">No expiry</span>{% endif %}</td>
+                        <td>{% if notice.Is_Active %}<span class="ul-pill is-green"><i class="fas fa-circle-check"></i> Active</span>{% else %}<span class="ul-pill is-gray">Inactive</span>{% endif %}</td>
+                        <td class="is-right">
+                            <div class="ul-row-actions">
+                                <a href="{% url 'view_notice' notice.Notice_ID %}" class="ul-icon-btn" title="View" aria-label="View {{ notice.Title }}"><i class="fas fa-eye"></i></a>
+                                {% if is_staff_role %}
+                                <a href="{% url 'edit_notice' notice.Notice_ID %}" class="ul-icon-btn is-green" title="Edit" aria-label="Edit {{ notice.Title }}"><i class="fas fa-pen"></i></a>
+                                <a href="{% url 'delete_notice' notice.Notice_ID %}" class="ul-icon-btn is-red" title="Delete" aria-label="Delete {{ notice.Title }}"><i class="fas fa-trash"></i></a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5">
+                        <div class="ul-empty">
+                            <i class="fas fa-clipboard"></i>
+                            <p>No notices yet.</p>
+                            {% if is_staff_role %}<a href="{% url 'add_notice' %}" class="uf-btn uf-btn-primary"><i class="fas fa-plus"></i> Add your first notice</a>{% endif %}
+                        </div>
+                    </td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
 </div>
-
-
+<style>
+    .content .nb-title { display: inline-block; font-weight: 700; color: var(--ui-ink); text-decoration: none; margin-bottom: .15rem; }
+    .content .nb-title:hover { color: var(--ui-blue); text-decoration: underline; }
+</style>
 {% endblock %}

@@ -1,248 +1,46 @@
 {% extends 'base.html' %}
 
-{% block title %}Complaint Details{% endblock %}
+{% block title %}Complaint #{{ complaint.Complaint_ID }} | UniAdmin{% endblock %}
 
 {% block content %}
-<div class="container">
-    <div class="complaint-details">
-        <div class="back-link">
-            <a href="{% url 'list_complaints' %}" class="return-button">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M19 12H5M12 19l-7-7 7-7"/>
-                </svg>
-                Back to Complaints
-            </a>
-        </div>
-
-        <div class="complaint-header">
-            <div class="header-content">
-                <div class="complaint-id">
-                    <span class="id-badge">#{{ complaint.Complaint_ID }}</span>
-                </div>
-                <h1>{{ complaint.Student_ID.F_Name }} {{ complaint.Student_ID.L_Name }}</h1>
-                <div class="complaint-meta">
-                    <div class="meta-item">
-                        <span class="meta-label">Complaint Type</span>
-                        <span class="type-badge">{{ complaint.Complaint_Type }}</span>
-                    </div>
-                    <div class="meta-item">
-                        <span class="meta-label">Submitted On</span>
-                        <span class="date-value">{{ complaint.Created_At|date:"M d, Y H:i" }}</span>
-                    </div>
-                </div>
+<div class="uf-page">
+    <nav class="uf-crumbs" aria-label="Breadcrumb">
+        <a href="{% url 'list_complaints' %}">Complaints</a> <i class="fas fa-chevron-right"></i> <span>#{{ complaint.Complaint_ID }}</span>
+    </nav>
+    <article class="uf-card">
+        <div class="uf-head">
+            <span class="uf-head-icon is-amber"><i class="fas fa-comment-dots"></i></span>
+            <div>
+                <h1 class="uf-title">Complaint #{{ complaint.Complaint_ID }}</h1>
+                <p class="uf-sub">Submitted by {{ complaint.Student_ID.F_Name }} {{ complaint.Student_ID.L_Name }} on {{ complaint.Created_At|date:"M d, Y \a\t H:i" }}</p>
+            </div>
+            <div class="uf-head-aside">
+                {% with t=complaint.Complaint_Type|lower %}
+                <span class="ul-pill {% if t == 'technical' or t == 'academic' %}is-blue{% elif t == 'facility' or t == 'mess' %}is-amber{% else %}is-gray{% endif %}">{{ complaint.Complaint_Type }}</span>
+                {% endwith %}
             </div>
         </div>
-
-        <div class="complaint-body">
-            <div class="section">
-                <h2>Complaint Description</h2>
-                <div class="description-content">
-                    {{ complaint.Complaint_Description }}
+        <div class="uf-body">
+            <section class="uf-section">
+                <h2 class="uf-section-title"><i class="fas fa-user-graduate"></i> Student</h2>
+                <div class="uf-summary">
+                    <div><span>Name</span><strong>{{ complaint.Student_ID.F_Name }} {{ complaint.Student_ID.L_Name }}</strong></div>
+                    <div><span>Registration no.</span><strong>{{ complaint.Student_ID.Registration_Number|default:"—" }}</strong></div>
+                    <div><span>Hostel</span><strong>{{ complaint.Student_ID.Hostel_ID.Hostel_Name|default:"—" }}</strong></div>
+                    <div><span>Room</span><strong>{{ complaint.Student_ID.Room_ID.Room_No|default:"—" }}</strong></div>
                 </div>
-            </div>
+            </section>
+            <section class="uf-section">
+                <h2 class="uf-section-title"><i class="fas fa-align-left"></i> Description</h2>
+                <div class="vc-text">{{ complaint.Complaint_Description|linebreaksbr }}</div>
+            </section>
         </div>
-    </div>
+        <div class="uf-actions" data-no-semantic>
+            <a href="{% url 'list_complaints' %}" class="uf-btn uf-btn-neutral"><i class="fas fa-arrow-left"></i> Back to Complaints</a>
+        </div>
+    </article>
 </div>
-
 <style>
-    :root {
-        --primary-color: #4361ee;
-        --primary-light: #eef2ff;
-        --secondary-color: #3f3d56;
-        --text-primary: #2d3748;
-        --text-secondary: #64748b;
-        --background-light: #f8fafc;
-        --border-color: #e5e7eb;
-        --shadow-sm: 0 1px 3px rgba(0,0,0,0.1);
-        --shadow-md: 0 4px 6px rgba(0,0,0,0.05), 0 1px 3px rgba(0,0,0,0.08);
-        --shadow-lg: 0 10px 15px rgba(0,0,0,0.05), 0 4px 6px rgba(0,0,0,0.05);
-        --radius-sm: 6px;
-        --radius-md: 8px;
-        --radius-lg: 12px;
-    }
-
-    body {
-        background-color: #f9fafb;
-        color: var(--text-primary);
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    }
-
-    .container {
-        max-width: 1000px;
-        margin: 2rem auto;
-        padding: 0 20px;
-    }
-
-    .complaint-details {
-        background: white;
-        border-radius: var(--radius-lg);
-        box-shadow: var(--shadow-lg);
-        overflow: hidden;
-    }
-
-    .back-link {
-        padding: 1.25rem;
-        border-bottom: 1px solid var(--border-color);
-        background-color: white;
-    }
-
-    .return-button {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        color: var(--text-secondary);
-        text-decoration: none;
-        font-weight: 500;
-        padding: 0.5rem 0.75rem;
-        border-radius: var(--radius-sm);
-        transition: all 0.2s ease;
-    }
-
-    .return-button:hover {
-        color: var(--primary-color);
-        background-color: var(--primary-light);
-    }
-
-    .complaint-header {
-        background: linear-gradient(to right, #f9fafb, white);
-        padding: 2.5rem 2rem;
-        border-bottom: 1px solid var(--border-color);
-    }
-
-    .header-content {
-        max-width: 800px;
-        margin: 0 auto;
-    }
-
-    .complaint-id {
-        margin-bottom: 1rem;
-    }
-
-    .id-badge {
-        background-color: var(--primary-light);
-        padding: 0.5rem 1rem;
-        border-radius: var(--radius-sm);
-        font-weight: 600;
-        color: var(--primary-color);
-        font-size: 0.95rem;
-        letter-spacing: 0.02em;
-    }
-
-    .complaint-header h1 {
-        margin: 0 0 1.5rem 0;
-        color: var(--text-primary);
-        font-size: 1.8rem;
-        font-weight: 700;
-        letter-spacing: -0.02em;
-    }
-
-    .complaint-meta {
-        display: flex;
-        gap: 2.5rem;
-        flex-wrap: wrap;
-    }
-
-    .meta-item {
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-    }
-
-    .meta-label {
-        font-size: 0.8rem;
-        color: var(--text-secondary);
-        font-weight: 500;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-    }
-
-    .type-badge {
-        background-color: var(--primary-light);
-        color: var(--primary-color);
-        padding: 0.5rem 1rem;
-        border-radius: var(--radius-sm);
-        font-weight: 500;
-        display: inline-block;
-    }
-
-    .date-value {
-        color: var(--text-primary);
-        font-weight: 500;
-    }
-
-    .complaint-body {
-        padding: 2.5rem 2rem;
-    }
-
-    .section {
-        max-width: 800px;
-        margin: 0 auto;
-    }
-
-    .section h2 {
-        color: var(--secondary-color);
-        font-size: 1.3rem;
-        font-weight: 600;
-        margin: 0 0 1.25rem 0;
-        padding-bottom: 0.75rem;
-        border-bottom: 2px solid var(--primary-light);
-    }
-
-    .description-content {
-        color: var(--text-primary);
-        line-height: 1.7;
-        font-size: 1.05rem;
-        background-color: white;
-        padding: 1.5rem;
-        border-radius: var(--radius-md);
-        border: 1px solid var(--border-color);
-    }
-
-    /* Status badges - add these for different complaint types */
-    .type-badge.academic {
-        background-color: #e0f2fe;
-        color: #0284c7;
-    }
-
-    .type-badge.facility {
-        background-color: #fef3c7;
-        color: #b45309;
-    }
-
-    .type-badge.harassment {
-        background-color: #fee2e2;
-        color: #b91c1c;
-    }
-
-    /* Add this class to the type badge element if needed */
-    /* <span class="type-badge {{ complaint.Complaint_Type|lower }}">{{ complaint.Complaint_Type }}</span> */
-
-    /* Responsive adjustments */
-    @media (max-width: 768px) {
-        .container {
-            margin: 1rem auto;
-            padding: 0 1rem;
-        }
-
-        .complaint-header {
-            padding: 1.5rem;
-        }
-
-        .complaint-meta {
-            gap: 1.25rem;
-        }
-
-        .complaint-header h1 {
-            font-size: 1.5rem;
-        }
-
-        .section h2 {
-            font-size: 1.2rem;
-        }
-        
-        .description-content {
-            padding: 1rem;
-        }
-    }
+    .content .vc-text { padding: 1rem 1.1rem; border-radius: 12px; background: #f8fbff; border: 1px solid var(--ui-line); color: var(--ui-ink); line-height: 1.65; white-space: normal; overflow-wrap: anywhere; }
 </style>
 {% endblock %}

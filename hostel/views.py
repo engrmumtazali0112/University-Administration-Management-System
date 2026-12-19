@@ -2810,7 +2810,12 @@ def admin_showcase_notices(request):
     notices = ShowcaseNotice.objects.all().order_by('-created_date')
     if is_warden(request.user):
         notices = notices.filter(students__Hostel_ID__in=warden_hostel_ids(request.user)).distinct()
-    
+    notices = notices.annotate(
+        student_total=Count('studentshowcasenotice', distinct=True),
+        unread_total=Count('studentshowcasenotice', filter=Q(studentshowcasenotice__read=False), distinct=True),
+        unpaid_total=Count('studentshowcasenotice', filter=Q(studentshowcasenotice__paid=False), distinct=True),
+    ).prefetch_related('studentshowcasenotice_set__student')
+
     context = {
         'notices': notices,
     }
