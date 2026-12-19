@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+{% block title %}Notifications | UniAdmin{% endblock %}
+{% block content %}
+<div class="ul-page">
+    <header class="ul-header">
+        <div>
+            <div class="ul-eyebrow"><i class="fas fa-bell"></i> {{ user_role_label }}</div>
+            <h1 class="ul-title">Notifications</h1>
+            <p class="ul-sub">Updates about your {{ user_role_label|lower }} portal, newest first. {% if unread_total %}{{ unread_total }} unread.{% else %}You're all caught up.{% endif %}</p>
+        </div>
+        {% if unread_total %}
+        <div class="ul-header-actions">
+            <form method="post" action="{% url 'notifications_read_all' %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button type="submit" class="uf-btn uf-btn-neutral" data-no-semantic><i class="fas fa-check-double"></i> Mark all as read</button>
+            </form>
+        </div>
+        {% endif %}
+    </header>
+
+    <section class="ul-card">
+        <nav class="ul-tabs nl-tabs" aria-label="Filter notifications">
+            <a href="?show=all" class="ul-tab{% if show == 'all' and not module %} is-active{% endif %}"><i class="fas fa-inbox"></i> All <span class="nl-num">{{ total_count }}</span></a>
+            <a href="?show=unread" class="ul-tab{% if show == 'unread' and not module %} is-active{% endif %}"><i class="fas fa-circle nl-unread-ico"></i> Unread <span class="nl-num">{{ unread_total }}</span></a>
+            {% for key, label, icon in module_tabs %}
+            <a href="?module={{ key }}{% if show == 'unread' %}&amp;show=unread{% endif %}" class="ul-tab{% if module == key %} is-active{% endif %}"><i class="fas {{ icon }}"></i> {{ label }}</a>
+            {% endfor %}
+        </nav>
+
+        <ul class="nl-list">
+            {% for n in page_obj %}
+            <li>
+                <form method="post" action="{% url 'notification_read' n.pk %}" class="nl-form">
+                    {% csrf_token %}
+                    <button type="submit" class="nl-item{% if not n.is_read %} is-unread{% endif %}"{% if not n.safe_url and n.is_read %} disabled{% endif %}>
+                        <span class="nl-ico lvl-{{ n.level }}"><i class="fas {{ n.icon }}"></i></span>
+                        <span class="nl-body">
+                            <span class="nl-meta">
+                                <span class="nl-badge lvl-{{ n.level }}">{{ n.get_portal_module_display }}</span>
+                                <span class="nl-time" title="{{ n.created_at|date:'d M Y, H:i' }}">{{ n.time_ago }}</span>
+                            </span>
+                            <span class="nl-title">{{ n.title }}</span>
+                            <span class="nl-msg">{{ n.message }}</span>
+                        </span>
+                        {% if not n.is_read %}<span class="nl-dot" aria-label="Unread"></span>{% elif n.safe_url %}<i class="fas fa-chevron-right nl-go" aria-hidden="true"></i>{% endif %}
+                    </button>
+                </form>
+            </li>
+            {% empty %}
+            <li><div class="ul-empty"><i class="far fa-bell-slash"></i><p>{% if show == 'unread' %}No unread notifications.{% elif module %}No {{ module_label }} notifications yet.{% else %}No notifications yet.{% endif %}</p></div></li>
+            {% endfor %}
+        </ul>
+        {% include 'partials/_ul_pager.html' %}
+    </section>
+</div>
+<style>
+    .content .nl-tabs { overflow-x: auto; flex-wrap: nowrap; }
+    .content .nl-num { font-size: .7rem; font-weight: 700; padding: .05rem .45rem; border-radius: 999px; background: #eff5ff; color: #2563eb; margin-left: .2rem; }
+    .content .nl-unread-ico { font-size: .55rem; color: #2563eb; }
+    .content .nl-list { list-style: none; margin: 0; padding: 0; }
+    .content .nl-form { margin: 0; }
+    .content .nl-item {
+        display: flex; gap: .9rem; width: 100%; text-align: left; border: 0; background: #fff; cursor: pointer;
+        padding: 1rem 1.25rem; border-bottom: 1px solid #f1f5fb; font: inherit; color: inherit; align-items: flex-start;
+    }
+    .content .nl-item:hover { background: #f6f9fe; }
+    .content .nl-item[disabled] { cursor: default; }
+    .content .nl-item[disabled]:hover { background: #fff; }
+    .content .nl-item.is-unread { background: #f8fbff; }
+    .content .nl-ico { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: #eff5ff; color: #2563eb; }
+    .content .nl-ico.lvl-success { background: #ecfdf3; color: #16a34a; }
+    .content .nl-ico.lvl-warning { background: #fff7e6; color: #d97706; }
+    .content .nl-ico.lvl-danger { background: #fef2f2; color: #dc2626; }
+    .content .nl-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
+    .content .nl-meta { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+    .content .nl-badge { font-size: .66rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; padding: .12rem .5rem; border-radius: 999px; background: #eff5ff; color: #2563eb; }
+    .content .nl-badge.lvl-success { background: #ecfdf3; color: #15803d; }
+    .content .nl-badge.lvl-warning { background: #fff7e6; color: #b45309; }
+    .content .nl-badge.lvl-danger { background: #fef2f2; color: #b91c1c; }
+    .content .nl-time { font-size: .76rem; color: #94a3b8; }
+    .content .nl-title { font-weight: 700; color: #1e3a5f; font-size: .92rem; }
+    .content .nl-msg { color: #475569; font-size: .88rem; line-height: 1.45; }
+    .content .nl-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #2563eb; margin-top: .45rem; }
+    .content .nl-go { color: #94a3b8; margin-top: .7rem; font-size: .8rem; }
+    @media (max-width: 640px) { .content .nl-item { padding: .85rem .9rem; } }
+</style>
+{% endblock %}

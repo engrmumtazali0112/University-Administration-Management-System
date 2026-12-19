@@ -1,0 +1,164 @@
+{% extends 'base.html' %}
+{% block title %}{% if room %}Edit Room {{ room.Room_No }}{% else %}Add Room{% endif %} | UniAdmin{% endblock %}
+
+{% block content %}
+<div class="uf-page is-narrow">
+    <nav class="uf-crumbs" aria-label="Breadcrumb">
+        <a href="{% url 'list_rooms' %}"><i class="fas fa-bed"></i> Rooms</a><span>/</span>
+        <span>{% if room %}Edit Room {{ room.Room_No }}{% else %}Add Room{% endif %}</span>
+    </nav>
+
+    <form method="post" class="uf-card" id="roomForm" novalidate data-novalidate-ui>
+        {% csrf_token %}
+        <div class="uf-head">
+            <span class="uf-head-icon"><i class="fas fa-door-open"></i></span>
+            <div>
+                <h1 class="uf-title">{% if room %}Edit Room {{ room.Room_No }}{% else %}Add Room{% endif %}</h1>
+                <p class="uf-sub">
+                    {% if room %}{{ room.Hostel_ID.Hostel_Name|default:"No hostel" }} · update room details and configuration.
+                    {% else %}Create a room in a hostel. The room type sets how many students it holds.{% endif %}
+                </p>
+            </div>
+        </div>
+
+        {% if errors %}
+        <div class="rf-alert" role="alert">
+            <i class="fas fa-exclamation-circle"></i>
+            <span>Please fix the {{ errors|length }} highlighted field{{ errors|length|pluralize }} below.</span>
+        </div>
+        {% endif %}
+
+        <div class="uf-body">
+            <div class="uf-grid">
+                {% if not room %}
+                <div class="uf-field is-wide">
+                    <label for="hostel_id">Hostel <span class="req">*</span></label>
+                    <select id="hostel_id" name="hostel_id" class="form-control{% if errors.hostel_id %} is-invalid{% endif %}" required>
+                        <option value="">Select a hostel</option>
+                        {% for h in hostels %}
+                        <option value="{{ h.Hostel_ID }}" {% if form_data.hostel_id == h.Hostel_ID|stringformat:"s" %}selected{% endif %}>{{ h.Hostel_Name }}</option>
+                        {% endfor %}
+                    </select>
+                    <p class="uf-error" id="hostel_id_error" {% if not errors.hostel_id %}hidden{% endif %}>{{ errors.hostel_id }}</p>
+                </div>
+                {% endif %}
+
+                <div class="uf-field">
+                    <label for="room_no">Room number <span class="req">*</span></label>
+                    <input type="text" id="room_no" name="room_no" class="form-control{% if errors.room_no %} is-invalid{% endif %}"
+                           value="{{ form_data.room_no|default:'' }}" maxlength="10" required placeholder="e.g. A-101" autocomplete="off">
+                    <p class="uf-help">Unique within the hostel. Letters, numbers and dashes.</p>
+                    <p class="uf-error" id="room_no_error" {% if not errors.room_no %}hidden{% endif %}>{{ errors.room_no }}</p>
+                </div>
+                <div class="uf-field">
+                    <label for="room_type">Room type <span class="req">*</span></label>
+                    <select id="room_type" name="room_type" class="form-control{% if errors.room_type %} is-invalid{% endif %}" required>
+                        <option value="">Select room type</option>
+                        {% for name, cap in room_types %}
+                        <option value="{{ name }}" data-cap="{{ cap }}" {% if form_data.room_type == name %}selected{% endif %}>{{ name }} ({{ cap }} bed{{ cap|pluralize }})</option>
+                        {% endfor %}
+                    </select>
+                    <p class="uf-error" id="room_type_error" {% if not errors.room_type %}hidden{% endif %}>{{ errors.room_type }}</p>
+                </div>
+                <div class="uf-field">
+                    <label for="floor_no">Floor number <span class="req">*</span></label>
+                    <input type="number" id="floor_no" name="floor_no" class="form-control{% if errors.floor_no %} is-invalid{% endif %}"
+                           value="{{ form_data.floor_no|default:'' }}" min="1" max="50" step="1" required>
+                    <p class="uf-error" id="floor_no_error" {% if not errors.floor_no %}hidden{% endif %}>{{ errors.floor_no }}</p>
+                </div>
+                <div class="uf-field">
+                    <label for="location">Location <span class="req">*</span></label>
+                    <input type="text" id="location" name="location" class="form-control{% if errors.location %} is-invalid{% endif %}"
+                           value="{{ form_data.location|default:'' }}" maxlength="100" required placeholder="e.g. Block A, east wing">
+                    <p class="uf-error" id="location_error" {% if not errors.location %}hidden{% endif %}>{{ errors.location }}</p>
+                </div>
+                <div class="uf-field">
+                    <label for="price">Price per semester (Rs.)</label>
+                    <input type="number" id="price" name="price" class="form-control{% if errors.price %} is-invalid{% endif %}"
+                           value="{{ form_data.price|default:'' }}" min="0" step="1" placeholder="{% if current_price %}{{ current_price|floatformat:0 }}{% else %}Room type default{% endif %}">
+                    <p class="uf-help">Leave blank to use the hostel's price for this room type.</p>
+                    <p class="uf-error" id="price_error" {% if not errors.price %}hidden{% endif %}>{{ errors.price }}</p>
+                </div>
+                <div class="uf-field">
+                    <span class="uf-label">Capacity</span>
+                    <div class="uf-readonly"><span id="capacity_value">{{ room.Capacity|default:"—" }}</span>&nbsp;beds<small>Set by room type</small></div>
+                </div>
+                <div class="uf-field">
+                    <span class="uf-label">Students allotted</span>
+                    <div class="uf-readonly">{% if room %}{{ occupants|length }}{% else %}0{% endif %}<small>Changed from Room Allocation</small></div>
+                </div>
+                {% if room and occupants %}
+                <div class="uf-field is-wide">
+                    <span class="uf-label">Current residents</span>
+                    <div class="rf-residents">
+                        {% for s in occupants %}<span class="rf-chip"><i class="fas fa-user"></i> {{ s.F_Name }} {{ s.L_Name }}</span>{% endfor %}
+                        <a href="{% url 'assign_hostel' %}?show=all" class="rf-link">Manage in Room Allocation <i class="fas fa-arrow-right"></i></a>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="uf-actions" data-no-semantic>
+            <a href="{% if room %}{% url 'list_rooms' %}{% elif selected_hostel %}{% url 'view_hostel_rooms' selected_hostel.Hostel_ID %}{% else %}{% url 'list_rooms' %}{% endif %}" class="uf-btn uf-btn-neutral"><i class="fas fa-arrow-left"></i> Cancel</a>
+            {% if room %}
+            <button type="submit" id="submitBtn" class="uf-btn uf-btn-success"><i class="fas fa-save"></i> Update Room</button>
+            {% else %}
+            <button type="submit" id="submitBtn" class="uf-btn uf-btn-primary"><i class="fas fa-save"></i> Save Room</button>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+<style>
+    .content .rf-alert { display: flex; gap: .6rem; align-items: center; margin: 0 1.5rem; margin-top: 1rem; padding: .7rem .9rem;
+        border: 1px solid #fecaca; background: #fef2f2; color: #b91c1c; border-radius: 10px; font-size: .88rem; }
+    .content .rf-residents { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; }
+    .content .rf-chip { display: inline-flex; gap: .35rem; align-items: center; padding: .3rem .65rem; border-radius: 999px;
+        background: #eff6ff; border: 1px solid #e2ebf8; color: #1e3a8a; font-size: .82rem; }
+    .content .rf-link { font-size: .82rem; color: #2563eb; font-weight: 600; margin-left: .25rem; }
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var form = document.getElementById('roomForm');
+    var type = document.getElementById('room_type');
+    function showCapacity() {
+        var opt = type.options[type.selectedIndex];
+        document.getElementById('capacity_value').textContent = (opt && opt.dataset.cap) || '—';
+    }
+    function setError(id, msg) {
+        var el = document.getElementById(id + '_error'), input = document.getElementById(id);
+        if (el) { el.textContent = msg || ''; el.hidden = !msg; }
+        if (input) { input.classList.toggle('is-invalid', !!msg); }
+    }
+    function validate() {
+        var errs = {}, v = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : null; };
+        if (v('hostel_id') === '') errs.hostel_id = 'Please choose a hostel.';
+        var no = v('room_no');
+        if (!no) errs.room_no = 'Room number is required.';
+        else if (!/^[A-Za-z0-9-]+$/.test(no)) errs.room_no = 'Use letters, numbers and dashes only (for example A-101).';
+        if (!v('room_type')) errs.room_type = 'Please choose a room type.';
+        var floor = v('floor_no');
+        if (floor === '') errs.floor_no = 'Floor number is required.';
+        else if (!/^-?\d+$/.test(floor) || +floor < 1) errs.floor_no = 'Floor number must be 1 or higher.';
+        else if (+floor > 50) errs.floor_no = 'Floor number can be at most 50.';
+        if (!v('location')) errs.location = 'Location is required.';
+        var price = v('price');
+        if (price && (isNaN(+price) || +price < 0)) errs.price = 'Price must be a positive number.';
+        ['hostel_id', 'room_no', 'room_type', 'floor_no', 'location', 'price'].forEach(function (f) { setError(f, errs[f]); });
+        var first = Object.keys(errs)[0];
+        if (first) { document.getElementById(first).focus(); }
+        return !first;
+    }
+    type.addEventListener('change', function () { showCapacity(); setError('room_type', ''); });
+    form.querySelectorAll('input, select').forEach(function (el) {
+        el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', function () { setError(el.id, ''); });
+    });
+    form.addEventListener('submit', function (e) {
+        if (!validate()) { e.preventDefault(); return; }
+        document.getElementById('submitBtn').disabled = true;
+    });
+    showCapacity();
+});
+</script>
+{% endblock %}

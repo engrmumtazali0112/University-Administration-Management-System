@@ -1,16 +1,17 @@
 {% extends 'base.html' %}
-{% block title %}Assign Hostel · UniAdmin{% endblock %}
+{% block title %}Room Allocation · UniAdmin{% endblock %}
 
 {% block content %}
 <div class="ud">
     <header class="ud-header">
         <div class="ud-header-text">
             <p class="ud-eyebrow">Hostel &amp; rooms</p>
-            <h1 class="ud-title">Assign hostel</h1>
-            <p class="ud-subtitle">Place a student in a hostel room. Occupancy and the 8 semester installments update automatically.</p>
+            <h1 class="ud-title">Room allocation</h1>
+            <p class="ud-subtitle">{% if is_warden_view %}Assign, move or remove students in your assigned hostels.{% else %}Assign, move or remove students in any hostel.{% endif %} Occupancy and the 8 semester installments update automatically, and the student is notified.</p>
         </div>
         <div class="ud-actions">
-            <a href="{% url 'list_hostels' %}" class="ud-btn"><i class="fas fa-building"></i> Hostels</a>
+            <a href="{% url 'list_hostels' %}" class="ud-btn"><i class="fas fa-building"></i> {% if is_warden_view %}My hostels{% else %}Hostels{% endif %}</a>
+            <a href="#occupancy" class="ud-btn"><i class="fas fa-th"></i> Occupancy grid</a>
             {% if is_management_role %}<a href="{% url 'add_student' %}" class="ud-btn ud-btn-primary"><i class="fas fa-user-plus"></i> Admit student</a>{% endif %}
         </div>
     </header>
@@ -104,7 +105,14 @@
                 <div class="ud-kv-box">
                     <div class="ud-row-title">{{ selected_student.F_Name }} {{ selected_student.L_Name }}</div>
                     <div class="ud-row-meta">{{ selected_student.Registration_Number|default:"No reg. no" }} · {{ selected_student.user.email|default:"" }}</div>
-                    <div class="ud-row-meta">Now: {% if selected_student.Room_ID %}{{ selected_student.Hostel_ID.Hostel_Name }}, room {{ selected_student.Room_ID.Room_No }}{% else %}no room{% endif %}</div>
+                    <div class="ud-row-meta">Now: {% if selected_student.Room_ID %}{{ selected_student.Hostel_ID.Hostel_Name }}, room {{ selected_student.Room_ID.Room_No }} · {{ selected_student.Room_ID.Room_Type }} · floor {{ selected_student.Room_ID.Floor_No }} · {{ selected_student.Room_ID.Students_Alloted }}/{{ selected_student.Room_ID.Capacity }} beds occupied{% else %}no room{% endif %}</div>
+                    {% if selected_student.Room_ID %}
+                    <form method="post" action="{% url 'unassign_student_room' selected_student.pk %}" class="ra-remove"
+                          onsubmit="return confirm('Remove {{ selected_student.F_Name|escapejs }} {{ selected_student.L_Name|escapejs }} from room {{ selected_student.Room_ID.Room_No|escapejs }}? Their bed is freed and they are notified.');">
+                        {% csrf_token %}
+                        <button type="submit" class="ud-btn ud-btn-danger ud-btn-sm"><i class="fas fa-user-minus"></i> Remove from room</button>
+                    </form>
+                    {% endif %}
                 </div>
                 <form method="post" class="ud-form" data-validate id="assignForm" novalidate>
                     {% csrf_token %}
@@ -120,10 +128,15 @@
                     </div>
                     <div class="ud-field">
                         <label for="room_id" class="ud-label">Room <span class="ud-req">*</span></label>
-                        <select id="room_id" name="room_id" class="ud-input" required data-msg-required="Please choose a room with a free seat." data-current="{{ selected_student.Room_ID_id|default:'' }}">
+                        <select id="room_id" name="room_id" class="ud-input" required data-msg-required="Please choose a room with a free bed." data-current="{{ selected_student.Room_ID_id|default:'' }}">
                             <option value="">Select a hostel first</option>
                         </select>
-                        <p class="ud-help" id="roomHelp">Only rooms with a free seat are listed.</p>
+                        <p class="ud-help" id="roomHelp">Only rooms with a free bed are listed.</p>
+                        <p class="ud-help ra-occupants" id="roomOccupants" hidden></p>
+                    </div>
+                    <div class="ud-field">
+                        <label for="notes" class="ud-label">Notes <span class="ud-help" style="display:inline">(optional, kept in the audit log)</span></label>
+                        <textarea id="notes" name="notes" class="ud-input" rows="2" maxlength="300" placeholder="e.g. Moved on medical request"></textarea>
                     </div>
                     <div class="ud-field">
                         <div class="ud-summary" id="feeSummary" hidden>
@@ -133,19 +146,80 @@
                     </div>
                     <div class="ud-form-actions">
                         <a href="{% url 'assign_hostel' %}" class="ud-btn">Cancel</a>
-                        <button type="submit" class="ud-btn ud-btn-primary"><i class="fas fa-check"></i> Assign room</button>
+                        <button type="submit" class="ud-btn ud-btn-success"><i class="fas fa-check"></i> {% if selected_student.Room_ID %}Move student{% else %}Assign room{% endif %}</button>
                     </div>
                 </form>
                 {% else %}
                 <div class="ud-empty">
                     <i class="fas fa-hand-pointer"></i>
-                    <p>Choose a student from the list to assign or change their room.</p>
+                    <p>Choose a student from the list to assign, move or remove their room.</p>
                 </div>
                 {% endif %}
             </div>
         </section>
     </div>
+
+    <section class="ud-card" id="occupancy">
+        <div class="ud-card-head">
+            <h2 class="ud-card-title"><span class="ud-icon"><i class="fas fa-th"></i></span> Occupancy grid</h2>
+            <form method="get" class="ud-toolbar">
+                {% if selected_student %}<input type="hidden" name="student" value="{{ selected_student.pk }}">{% endif %}
+                <input type="hidden" name="show" value="{{ show }}">
+                <select name="grid" class="ud-input" aria-label="Hostel" onchange="this.form.submit()">
+                    <option value="">All {% if is_warden_view %}my {% endif %}hostels</option>
+                    {% for h in hostels %}<option value="{{ h.pk }}" {% if grid_hostel == h.pk|stringformat:"s" %}selected{% endif %}>{{ h.Hostel_Name }}</option>{% endfor %}
+                </select>
+            </form>
+        </div>
+        <div class="ud-card-body">
+            <div class="ra-legend"><span class="ra-key is-empty"></span> Free <span class="ra-key is-partial"></span> Partly filled <span class="ra-key is-full"></span> Full</div>
+            {% for g in grid %}
+            <div class="ra-hostel">
+                <div class="ra-hostel-head">
+                    <strong>{{ g.hostel.Hostel_Name }}</strong>
+                    <span class="ud-row-meta">{{ g.used }}/{{ g.beds }} beds occupied · {{ g.empty }} free · {{ g.partial }} partly filled · {{ g.full }} full</span>
+                </div>
+                {% if g.rooms %}
+                <div class="ra-grid">
+                    {% for r in g.rooms %}
+                    <div class="ra-room is-{{ r.state }}" title="{% for s in r.students.all %}{{ s.F_Name }} {{ s.L_Name }}{% if not forloop.last %}, {% endif %}{% empty %}No residents{% endfor %}">
+                        <div class="ra-room-no">{{ r.Room_No }}</div>
+                        <div class="ra-room-meta">{{ r.Room_Type }} · F{{ r.Floor_No }}</div>
+                        <div class="ra-room-occ">{{ r.Students_Alloted }}/{{ r.Capacity }} beds</div>
+                        <div class="ra-room-people">
+                            {% for s in r.students.all %}<a href="?student={{ s.pk }}&show=all#assignForm">{{ s.F_Name }} {{ s.L_Name|slice:":1" }}.</a>{% endfor %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="ud-row-meta">No rooms in this hostel yet.</p>
+                {% endif %}
+            </div>
+            {% empty %}
+            <div class="ud-empty"><i class="fas fa-building"></i><p>{% if is_warden_view %}You are not assigned to a hostel yet. Ask a University Admin to assign you.{% else %}No hostels yet.{% endif %}</p></div>
+            {% endfor %}
+        </div>
+    </section>
 </div>
+<style>
+    .content .ra-remove { margin-top: .6rem; }
+    .content .ra-occupants { color: #1e3a8a; }
+    .content .ra-legend { display: flex; gap: .5rem; align-items: center; font-size: .8rem; color: var(--ui-muted, #64748b); margin-bottom: .9rem; }
+    .content .ra-key { width: 12px; height: 12px; border-radius: 3px; display: inline-block; margin-left: .4rem; border: 1px solid; }
+    .content .ra-hostel + .ra-hostel { margin-top: 1.2rem; padding-top: 1.1rem; border-top: 1px solid #e2ebf8; }
+    .content .ra-hostel-head { display: flex; flex-wrap: wrap; gap: .25rem .8rem; align-items: baseline; margin-bottom: .6rem; }
+    .content .ra-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .6rem; }
+    .content .ra-room { border: 1px solid #e2ebf8; border-radius: 10px; padding: .6rem .7rem; background: #fff; border-left-width: 4px; }
+    .content .ra-room-no { font-weight: 700; color: #0f172a; }
+    .content .ra-room-meta, .content .ra-room-occ { font-size: .76rem; color: #64748b; }
+    .content .ra-room-occ { font-weight: 600; margin-top: .15rem; }
+    .content .ra-room-people { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .35rem; }
+    .content .ra-room-people a { font-size: .72rem; padding: .1rem .4rem; border-radius: 999px; background: #eff6ff; color: #1d4ed8; text-decoration: none; }
+    .content .is-empty.ra-room, .content .ra-key.is-empty { border-color: #bbf7d0; border-left-color: #16a34a; background: #f0fdf4; }
+    .content .is-partial.ra-room, .content .ra-key.is-partial { border-color: #fde68a; border-left-color: #d97706; background: #fffbeb; }
+    .content .is-full.ra-room, .content .ra-key.is-full { border-color: #fecaca; border-left-color: #dc2626; background: #fef2f2; }
+</style>
 {% endblock %}
 
 {% block extra_js %}
@@ -170,17 +244,21 @@
         list.forEach(function (r) {
             var o = document.createElement('option');
             o.value = r.id;
-            o.textContent = 'Room ' + r.no + ' · ' + r.type + ' · floor ' + r.floor + ' · ' +
-                (r.current ? 'current room' : r.free + ' of ' + r.capacity + ' free') + ' · ' + money(r.price);
+            o.textContent = 'Room ' + r.no + ' · ' + r.used + '/' + r.capacity + ' beds occupied · ' + r.type +
+                ' · floor ' + r.floor + (r.current ? ' · current room' : '') + ' · ' + money(r.price);
             if (String(r.id) === current) { o.selected = true; }
             room.appendChild(o);
         });
-        help.textContent = hostel.value ? (list.length + ' room' + (list.length === 1 ? '' : 's') + ' with a free seat.') : 'Only rooms with a free seat are listed.';
+        help.textContent = hostel.value ? (list.length + ' room' + (list.length === 1 ? '' : 's') + ' with a free bed.') : 'Only rooms with a free bed are listed.';
         update();
     }
     function update() {
         var r = rooms.filter(function (x) { return String(x.id) === room.value; })[0];
         summary.hidden = !r;
+        var occ = document.getElementById('roomOccupants');
+        occ.hidden = !r;
+        if (r) { occ.textContent = 'Room ' + r.no + ' · ' + r.used + '/' + r.capacity + ' beds occupied' +
+            (r.occupants.length ? ' · residents: ' + r.occupants.join(', ') : ' · empty'); }
         if (r) {
             document.getElementById('feeSemester').textContent = money(r.price);
             document.getElementById('feeTotal').textContent = money(r.price * 8);

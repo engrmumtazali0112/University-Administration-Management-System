@@ -123,3 +123,24 @@ def release_student(student):
         room = Room.objects.select_for_update().get(pk=student.Room_ID_id)
         room.Students_Alloted = max(0, room.Students_Alloted - 1)
         refresh_room_availability(room)
+
+
+@transaction.atomic
+def unassign_student(student):
+    """Take a student out of their room and hostel. Returns the room they left (or None).
+
+    Fee installments are kept: paid ones are history, and unpaid ones are re-priced the
+    next time the student is allocated a room.
+    """
+    if not student.Room_ID_id:
+        if student.Hostel_ID_id:
+            student.Hostel_ID = None
+            student.save(update_fields=['Hostel_ID'])
+        return None
+    room = Room.objects.select_for_update().select_related('Hostel_ID').get(pk=student.Room_ID_id)
+    room.Students_Alloted = max(0, room.Students_Alloted - 1)
+    refresh_room_availability(room)
+    student.Room_ID = None
+    student.Hostel_ID = None
+    student.save(update_fields=['Room_ID', 'Hostel_ID'])
+    return room

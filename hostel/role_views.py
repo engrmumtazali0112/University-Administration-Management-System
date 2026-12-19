@@ -28,6 +28,7 @@ from .models import (
 )
 from .roles import get_user_role, role_label, scope_queryset, set_user_role, warden_hostel_ids
 from .utils import email as notify
+from .utils import portal_notifications as portal
 from .utils.audit import log_action
 
 
@@ -190,6 +191,7 @@ def platform_owner_export(request, kind):
     else:
         return HttpResponse(status=404)
     log_action(request, 'export', details=kind)
+    portal.export(f"{kind} (CSV)", actor=request.user)
     return response
 
 

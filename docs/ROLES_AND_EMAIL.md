@@ -84,6 +84,28 @@ All emails go through `hostel/utils/email.py` (`send_notification`).
 | Visitor request approved/rejected, mess membership approved/rejected, disciplinary notice issued | The student |
 | Forgot password | The user (reset link) |
 
+## Header notifications (bell)
+
+Every portal page shows a bell at the top right. It has an unread badge (refreshed
+every 45 seconds), a dropdown with the latest items and **Mark all as read**, and
+links to the full page `/hostel/notifications/` (All / Unread / per-module tabs,
+paginated). Clicking a notification marks it read and opens the related page.
+
+Notifications are created by `notify_portal()` in
+`hostel/utils/portal_notifications.py`, next to the email for the same event.
+It stores one `PortalNotification` row per recipient, so read state is personal
+and every query filters on `recipient=request.user`: no role ever sees another
+role's notifications.
+
+| Portal | Events |
+|---|---|
+| Student | fee payment received, fee due reminder, mess membership and mess payment approved/rejected, complaint reviewed, visitor request approved/rejected, disciplinary notice, new notice, admission and room allocation |
+| Warden (own hostels only) | complaint filed, visitor request pending, mess membership request, mess payment request, room occupancy changes, disciplinary notice sent |
+| University Admin | student admitted or removed, warden registered, fee payments (large ones highlighted), mess requests pending, hostel/room added, updated or deleted, student exports |
+| Platform Owner | account registered (any role), role changed, account activated/deactivated, student removed, hostel/room changes, every Stripe payment, failed emails, Stripe webhook failures, all exports |
+
+The person who triggered an event isn't notified about their own action.
+
 ## Tests
 
 ```powershell

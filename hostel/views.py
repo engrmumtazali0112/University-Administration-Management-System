@@ -66,6 +66,7 @@ from .roles import (
     warden_hostel_ids, warn_no_hostels,
 )
 from .utils import email as notify
+from .utils import portal_notifications as portal
 from .utils.audit import log_action
 
 # Define PAYMENT_STATUS_CHOICES if not already defined
@@ -555,7 +556,7 @@ def student_dashboard(request):
     # Get approved payment records for the month
     approved_payments = MessPaymentRequest.objects.filter(
         student=student,
-        request_date__range=[first_day, last_day],
+        request_date__date__range=[first_day, last_day],
         status='APPROVED'
     )
     
@@ -587,6 +588,7 @@ def student_dashboard(request):
         'unread_showcase_notices_count': unread_showcase_notices_count,
         'room': room,
         'hostel': hostel,
+        'room_mates': list(room.students.exclude(pk=student.pk).order_by('F_Name')) if room else [],
         'fee_status': {
             'total': total_fee,
             'paid': paid_amount,
@@ -705,7 +707,7 @@ def std_profile(request):
     total_mess_cost = sum(r.price_charged for r in MessAttendance.objects.filter(
         student=student, date__range=[first_day, last_day], is_present=True))
     total_paid = sum(p.amount for p in MessPaymentRequest.objects.filter(
-        student=student, request_date__range=[first_day, last_day], status='APPROVED'))
+        student=student, request_date__date__range=[first_day, last_day], status='APPROVED'))
 
     context = {
         'student': student,
@@ -734,56 +736,81 @@ def std_profile(request):
 # ===========================
 
 
-def assign_hostel(request):
-    """Allocate a student to a hostel and room (University Admin / Platform Owner).
+def _allocation_students(user):
+    """Students this user may allocate: everyone for management; for a Warden, the students in
+    their hostels plus the pool of students who have no hostel or room yet."""
+    qs = Student.objects.select_related('Hostel_ID', 'Room_ID', 'user')
+    if roles.get_user_role(user) == roles.WARDEN:
+        qs = qs.filter(Q(Hostel_ID__in=roles.warden_hostel_ids(user)) |
+                       Q(Hostel_ID__isnull=True, Room_ID__isnull=True))
+    return qs
 
-    GET  lists students (unassigned first) with a hostel -> room picker that only offers rooms
-         with a free seat. ?student=<id> preselects a student.
-    POST validates the choice on the server, moves the student, updates both rooms'
-         occupancy and re-prices the 8 semester installments.
+
+def assign_hostel(request):
+    """Room Allocation: assign, move or remove students (Platform Owner, University Admin, Warden).
+
+    GET  lists students (unassigned first), the hostel -> room picker (only rooms with a free
+         bed) and an occupancy grid of every room the user manages. ?student=<id> preselects.
+    POST validates on the server, moves the student, updates both rooms' occupancy, creates or
+         re-prices the 8 semester installments and notifies the student and staff.
+    A Warden only sees and fills rooms in their assigned hostels.
     """
     import json
     from .allocation import AllocationError, allocate_student, room_semester_price
     from .validation import FormValidator
 
     hostels = scope_queryset(request.user, Hostel.objects.all(), 'Hostel_ID').order_by('Hostel_Name')
-    students = scope_queryset(request.user, Student.objects.select_related('Hostel_ID', 'Room_ID', 'user'), 'Hostel_ID')
+    students = _allocation_students(request.user)
+    is_warden = roles.get_user_role(request.user) == roles.WARDEN
+    base_url = reverse('warden_assign_student') if is_warden else reverse('assign_hostel')
 
     if request.method == 'POST':
         v = FormValidator(request.POST)
         student_id = v.integer('student_id', 'Student', min_value=1)
         hostel_id = v.integer('hostel_id', 'Hostel', min_value=1)
         room_id = v.integer('room_id', 'Room', min_value=1)
+        notes = v.text('notes', 'Notes', required=False, max_length=300)
         student = students.filter(pk=student_id).first() if student_id else None
         hostel = hostels.filter(pk=hostel_id).first() if hostel_id else None
         room = Room.objects.filter(pk=room_id).select_related('Hostel_ID').first() if room_id else None
         if v.ok:
             if student is None:
-                v.error("The selected student was not found.")
+                v.error("The selected student was not found, or is not in your hostels.")
             if hostel is None:
-                v.error("The selected hostel was not found.")
+                v.error("The selected hostel was not found, or is not one of your hostels.")
             if room is None:
                 v.error("The selected room was not found.")
             elif hostel is not None and room.Hostel_ID_id != hostel.pk:
                 v.error(f"Room {room.Room_No} does not belong to {hostel.Hostel_Name}.")
         if v.ok:
+            previous_room = student.Room_ID
             try:
                 changed = allocate_student(student, room)
             except AllocationError as exc:
-                v.error(str(exc))
+                v.error(f"{exc} Choose a room with a free bed.")
             else:
+                room = student.Room_ID
                 if changed:
-                    log_action(request, 'room_allocated', target_user=student.user,
-                               details=f"{student.Registration_Number} -> {hostel.Hostel_Name} room {room.Room_No}")
-                    notify.notify_room_allocation(student, actor=request.user)
-                    messages.success(request, f"{student.F_Name} {student.L_Name} is now in {hostel.Hostel_Name}, "
-                                              f"room {room.Room_No}. Fee: Rs {student.room_price:,.0f} per semester.")
+                    moved = previous_room is not None
+                    details = (f"{student.Registration_Number}: "
+                               + (f"room {previous_room.Room_No} -> " if moved else "")
+                               + f"{hostel.Hostel_Name} room {room.Room_No} "
+                               + f"({room.Students_Alloted}/{room.Capacity})"
+                               + (f". Notes: {notes}" if notes else ""))
+                    log_action(request, 'room_moved' if moved else 'room_allocated',
+                               target_user=student.user, details=details)
+                    notify.notify_room_allocation(student, actor=request.user, previous_room=previous_room)
+                    messages.success(request, (
+                        f"{student.F_Name} {student.L_Name} moved from room {previous_room.Room_No} to room {room.Room_No}."
+                        if moved else
+                        f"{student.F_Name} {student.L_Name} assigned to {hostel.Hostel_Name}, room {room.Room_No}."
+                    ) + f" Occupancy {room.Students_Alloted}/{room.Capacity}. Fee: Rs {student.room_price:,.0f} per semester.")
                 else:
                     messages.info(request, f"{student.F_Name} {student.L_Name} is already in room {room.Room_No}. "
                                            "Fees were re-checked.")
-                return redirect(f"{reverse('assign_hostel')}?student={student.pk}")
+                return redirect(f"{base_url}?student={student.pk}&show=all")
         v.flash(request)
-        return redirect(f"{reverse('assign_hostel')}?student={student_id or ''}")
+        return redirect(f"{base_url}?student={student_id or ''}&show=all")
 
     query = (request.GET.get('q') or '').strip()
     show = request.GET.get('show', 'unassigned')
@@ -801,19 +828,35 @@ def assign_hostel(request):
     if selected_id and str(selected_id).isdigit():
         selected_student = students.filter(pk=int(selected_id)).first()
 
-    rooms = (Room.objects.filter(Hostel_ID__in=hostels).select_related('room_type_info')
-             .order_by('Hostel_ID', 'Floor_No', 'Room_No'))
+    rooms = list(Room.objects.filter(Hostel_ID__in=hostels).select_related('Hostel_ID', 'room_type_info')
+                 .prefetch_related('students').order_by('Hostel_ID__Hostel_Name', 'Floor_No', 'Room_No'))
     room_data = []
     for room in rooms:
         free = max(0, room.Capacity - room.Students_Alloted)
         is_current = selected_student is not None and selected_student.Room_ID_id == room.pk
+        room.free_beds = free
+        room.state = 'full' if free <= 0 else ('empty' if room.Students_Alloted <= 0 else 'partial')
         if free <= 0 and not is_current:
             continue
         room_data.append({
             'id': room.pk, 'hostel': room.Hostel_ID_id, 'no': room.Room_No, 'type': room.Room_Type,
-            'floor': room.Floor_No, 'free': free, 'capacity': room.Capacity,
+            'floor': room.Floor_No, 'free': free, 'capacity': room.Capacity, 'used': room.Students_Alloted,
             'price': float(room_semester_price(room)), 'current': is_current,
+            'occupants': [f"{s.F_Name} {s.L_Name}" for s in room.students.all()],
         })
+
+    grid_hostel = request.GET.get('grid')
+    grid = []
+    for hostel in hostels:
+        if grid_hostel and str(hostel.pk) != grid_hostel:
+            continue
+        hostel_rooms = [r for r in rooms if r.Hostel_ID_id == hostel.pk]
+        beds = sum(r.Capacity for r in hostel_rooms)
+        used = sum(min(r.Students_Alloted, r.Capacity) for r in hostel_rooms)
+        grid.append({'hostel': hostel, 'rooms': hostel_rooms, 'beds': beds, 'used': used,
+                     'full': sum(1 for r in hostel_rooms if r.state == 'full'),
+                     'partial': sum(1 for r in hostel_rooms if r.state == 'partial'),
+                     'empty': sum(1 for r in hostel_rooms if r.state == 'empty')})
 
     total_beds = sum(r.Capacity for r in rooms)
     used_beds = sum(min(r.Students_Alloted, r.Capacity) for r in rooms)
@@ -824,6 +867,9 @@ def assign_hostel(request):
         'show': show,
         'selected_student': selected_student,
         'room_data_json': json.dumps(room_data),
+        'grid': grid,
+        'grid_hostel': grid_hostel or '',
+        'is_warden_view': is_warden,
         'stats': {
             'unassigned': students.filter(Q(Room_ID__isnull=True) | Q(Hostel_ID__isnull=True)).count(),
             'students': students.count(),
@@ -832,6 +878,32 @@ def assign_hostel(request):
         },
     }
     return render(request, 'hostel_management/assign_hostel.html', context)
+
+
+def unassign_student_room(request, student_id):
+    """Remove a student from their room (POST only). Staff; a Warden only in their hostels."""
+    from .allocation import unassign_student
+
+    base_url = reverse('warden_assign_student') if roles.get_user_role(request.user) == roles.WARDEN \
+        else reverse('assign_hostel')
+    if request.method != 'POST':
+        return redirect(base_url)
+    student = get_object_or_404(Student.objects.select_related('Room_ID', 'Hostel_ID', 'user'), pk=student_id)
+    if not can_access_student(request.user, student):
+        return forbidden(request, message="You can only manage students in your assigned hostels.")
+    if student.Room_ID_id is None:
+        messages.info(request, f"{student.F_Name} {student.L_Name} has no room to remove.")
+        return redirect(f"{base_url}?student={student.pk}&show=all")
+    notes = (request.POST.get('notes') or '').strip()[:300]
+    room = unassign_student(student)
+    room.refresh_from_db()
+    log_action(request, 'room_unassigned', target_user=student.user,
+               details=f"{student.Registration_Number}: left {room.Hostel_ID.Hostel_Name} room {room.Room_No} "
+                       f"({room.Students_Alloted}/{room.Capacity})" + (f". Notes: {notes}" if notes else ""))
+    notify.notify_room_unassigned(student, room, actor=request.user)
+    messages.success(request, f"{student.F_Name} {student.L_Name} was removed from room {room.Room_No}. "
+                              f"Occupancy {room.Students_Alloted}/{room.Capacity}.")
+    return redirect(f"{base_url}?student={student.pk}&show=all")
 
 def list_hostels(request):
     # Fetch all hostel objects from the database and order by Hostel_ID
@@ -1232,6 +1304,7 @@ def add_hostel(request):
                     created_rooms += 1
         
         # Display success message and redirect to the list of hostels
+        portal.hostel_changed(hostel, 'added', actor=request.user)
         messages.success(request, f"Hostel '{hostel_name}' with {created_rooms} rooms created successfully!")
         return redirect("list_hostels")
     
@@ -1298,6 +1371,7 @@ def edit_hostel(request, hostel_id):
                 messages.error(request, ' '.join(exc.messages))
                 return redirect('edit_hostel', hostel_id=hostel.pk)
         log_action(request, 'hostel_updated', details=f"{hostel.Hostel_Name} (capacity {capacity})")
+        portal.hostel_changed(hostel, 'updated', actor=request.user)
         messages.success(request, f"Hostel '{hostel.Hostel_Name}' updated successfully!")
         return redirect('list_hostels')
 
@@ -1305,12 +1379,22 @@ def edit_hostel(request, hostel_id):
                   {'hostel': hostel, 'rows': rows, 'beds': beds, 'occupied': occupied})
 
 def delete_hostel(request, hostel_id):
-    # Retrieve the hostel object or return 404 if not found
+    """Delete a hostel and its rooms (Platform Owner / University Admin, POST only).
+
+    Refused while students still live there, so nobody silently loses their room."""
     hostel = get_object_or_404(Hostel, Hostel_ID=hostel_id)
-    
-    # Delete the hostel record from the database
+    if request.method != 'POST':
+        return redirect('list_hostels')
+    residents = Student.objects.filter(Q(Hostel_ID=hostel) | Q(Room_ID__Hostel_ID=hostel)).distinct().count()
+    if residents:
+        messages.error(request, f"{hostel.Hostel_Name} still has {residents} student(s). "
+                                "Move or remove them in Room Allocation before deleting the hostel.")
+        return redirect('list_hostels')
+    portal.hostel_changed(hostel, 'deleted', actor=request.user)
+    log_action(request, 'hostel_deleted', details=hostel.Hostel_Name)
+    name = hostel.Hostel_Name
     hostel.delete()
-    messages.success(request, "Hostel deleted successfully!")
+    messages.success(request, f"Hostel {name} and its rooms were deleted.")
     return redirect('list_hostels')
 
 
@@ -1338,210 +1422,146 @@ from django.db.models import Q
 from .models import Room, Hostel  # Make sure to import your models
 
 @login_required
-def add_room(request):
-    # Get hostel_id from query parameters if available
-    hostel_id = request.GET.get('hostel', None)
-    selected_hostel = None
-    
-    if hostel_id:
-        try:
-            selected_hostel = get_object_or_404(Hostel, Hostel_ID=hostel_id)
-        except:
-            selected_hostel = None
-    
-    if request.method == 'POST':
-        # Retrieve values from the form
-        room_no = request.POST.get('room_no', '').strip()
-        room_type = request.POST.get('room_type', '').strip()
-        floor_no = request.POST.get('floor_no', '').strip()
-        location = request.POST.get('location', '').strip()
-        hostel_id = request.POST.get('hostel_id', '').strip()
-        
-        # Validation flags
-        validation_errors = []
-        form_data = {
-            'room_no': room_no,
-            'room_type': room_type,
-            'floor_no': floor_no,
-            'location': location,
-            'hostel_id': hostel_id
-        }
-        
-        # 1. Check if all required fields are provided
-        if not room_no:
-            validation_errors.append("Room number is required.")
-        
-        if not room_type:
-            validation_errors.append("Room type is required.")
-            
-        if not floor_no:
-            validation_errors.append("Floor number is required.")
-            
-        if not location:
-            validation_errors.append("Location is required.")
-            
-        if not hostel_id:
-            validation_errors.append("Hostel selection is required.")
-        
-        # 2. Validate room number format
-        if room_no:
-                    if not re.match(r'^[A-Za-z0-9]+$', room_no):
-                        validation_errors.append("Room number must only contain letters and numbers (no spaces or symbols).")
-                    elif room_no.isdigit() and int(room_no) > 9999:
-                        validation_errors.append("If the room number is numeric, it must be less than 5 digits.")
-                    elif len(room_no) > 10:
-                        validation_errors.append("Room number must not exceed 10 characters.")
+def _room_form(request, room=None):
+    """Validate the Add/Edit Room form. Returns (cleaned, errors) where errors maps a field to
+    its message, so the template can show each one under its input."""
+    from decimal import Decimal, InvalidOperation
+    from .allocation import ROOM_TYPE_CAPACITY
 
-        # 3. Validate floor number
-        floor_no_int = None
-        if floor_no:
-            try:
-                floor_no_int = int(floor_no)
-                if floor_no_int < 0:
-                    validation_errors.append("Floor number cannot be negative.")
-                elif floor_no_int > 50:
-                    validation_errors.append("Floor number seems unreasonably high (max 50).")
-            except ValueError:
-                validation_errors.append("Floor number must be a valid integer.")
-        
-        # 4. Validate location
-        if location:
-            if len(location) > 100:
-                validation_errors.append("Location description is too long (max 100 characters).")
-        
-        # 5. Validate hostel exists
-        selected_hostel = None
-        if hostel_id:
-            selected_hostel = Hostel.objects.filter(Hostel_ID=hostel_id).first() if hostel_id.isdigit() else None
-            if selected_hostel is None:
-                validation_errors.append("Selected hostel does not exist.")
-                hostel_id = ''
-            elif not can_access_hostel(request.user, selected_hostel.Hostel_ID):
-                validation_errors.append("You can only add rooms to your assigned residence.")
-        
-        # 6. Map room types to their capacities
-        capacity_map = {
-            "One Seater": 1,
-            "Two Seater": 2,
-            "Three Seater": 3,
-            "Four Seater": 4,
-            "Five Seater": 5,
-            "Six Seater": 6,
-            "Seven Seater": 7,
-            "Eight Seater": 8,
-            "Nine Seater": 9,
-            "Ten Seater": 10,
-        }
-        
-        capacity = capacity_map.get(room_type)
-        if not capacity:
-            validation_errors.append("Invalid room type selected.")
-        
-        # 7. Check if room number already exists in the hostel (case-insensitive)
-        if room_no and hostel_id and not validation_errors:
-            existing_room = Room.objects.filter(Room_No__iexact=room_no).select_related('Hostel_ID').first()
-            if existing_room:
-                where = 'this hostel' if existing_room.Hostel_ID_id == selected_hostel.Hostel_ID else existing_room.Hostel_ID.Hostel_Name
-                validation_errors.append(f"Room number '{room_no}' is already used in {where}. Room numbers must be unique.")
-        
-        # 8. Advanced validation: Check for reasonable room distribution per floor
-        if floor_no_int is not None and hostel_id and not validation_errors:
-            try:
-                rooms_on_floor = Room.objects.filter(
-                    Hostel_ID=hostel_id,
-                    Floor_No=floor_no_int
-                ).count()
-                if rooms_on_floor >= 50:
-                    validation_errors.append(f"Floor {floor_no_int} already has {rooms_on_floor} rooms. Consider using a different floor.")
-            except Exception:
-                pass  # Skip this validation if there's an issue
-        
-        # If there are validation errors, display them and return
-        if validation_errors:
-            for error in validation_errors:
-                messages.error(request, error)
-            
-            # Get hostels for dropdown
-            hostels = Hostel.objects.all().order_by('Hostel_Name')
-            
-            context = {
-                'hostels': hostels,
-                'selected_hostel': selected_hostel,
-                'form_data': form_data
-            }
-            return render(request, 'room_management/add_room.html', context)
-        
-        # If all validations pass, create the room
+    post = request.POST
+    errors = {}
+    data = {k: (post.get(k) or '').strip() for k in ('hostel_id', 'room_no', 'room_type', 'floor_no', 'location', 'price')}
+
+    hostel = room.Hostel_ID if room is not None else None
+    if room is None:
+        if not data['hostel_id']:
+            errors['hostel_id'] = "Please choose a hostel."
+        else:
+            hostel = Hostel.objects.filter(pk=data['hostel_id']).first() if data['hostel_id'].isdigit() else None
+            if hostel is None:
+                errors['hostel_id'] = "That hostel no longer exists."
+
+    room_no = data['room_no'].upper()
+    data['room_no'] = room_no
+    if not room_no:
+        errors['room_no'] = "Room number is required."
+    elif len(room_no) > 10:
+        errors['room_no'] = "Room number can be at most 10 characters."
+    elif not re.match(r'^[A-Za-z0-9-]+$', room_no):
+        errors['room_no'] = "Use letters, numbers and dashes only (for example A-101)."
+    elif hostel is not None:
+        clash = Room.objects.filter(Hostel_ID=hostel, Room_No__iexact=room_no)
+        if room is not None:
+            clash = clash.exclude(pk=room.pk)
+        if clash.exists():
+            errors['room_no'] = f"{hostel.Hostel_Name} already has a room {room_no}."
+
+    capacity = ROOM_TYPE_CAPACITY.get(data['room_type'])
+    if not data['room_type']:
+        errors['room_type'] = "Please choose a room type."
+    elif capacity is None:
+        errors['room_type'] = "Choose one of the listed room types."
+    elif room is not None:
+        occupants = room.students.count()
+        if capacity < occupants:
+            errors['room_type'] = (f"A {data['room_type']} holds {capacity}, but {occupants} students live here. "
+                                   "Move students out first (Room Allocation).")
+
+    floor = None
+    if not data['floor_no']:
+        errors['floor_no'] = "Floor number is required."
+    else:
         try:
-            # Create room instance
-            from .allocation import DEFAULT_ROOM_PRICES, ensure_room_types
-            room_type_obj = ensure_room_types().get(room_type)
-            type_price = getattr(selected_hostel, room_type.replace(' ', '_') + '_Price', 0) or \
-                (room_type_obj.price if room_type_obj else 0) or DEFAULT_ROOM_PRICES.get(room_type, 5000)
-            room = Room(
-                Room_No=room_no,
-                Room_Type=room_type,
-                Capacity=capacity,
-                Floor_No=floor_no_int,
-                Location=location,
-                Students_Alloted=0,  # Initially no students
-                Hostel_ID=selected_hostel,  # Use the hostel object, not ID
-                room_type_info=room_type_obj,
-                Price=type_price,
-            )
-            
-            # Save the room
-            room.save()
-            
-            messages.success(request, f"Room '{room_no}' added successfully to {selected_hostel.Hostel_Name}!")
-            
-            # Redirect to hostel rooms if hostel_id is provided, otherwise to room list
-            if hostel_id:
-                return redirect('view_hostel_rooms', hostel_id=hostel_id)
-            else:
-                return redirect('list_rooms')
-                
-        except ValidationError as e:
-            # Handle model validation errors
-            if hasattr(e, 'message_dict'):
-                for field, errors in e.message_dict.items():
-                    for error in errors:
-                        messages.error(request, f"{field.replace('_', ' ').title()}: {error}")
-            else:
-                messages.error(request, str(e))
-                
-        except IntegrityError as e:
-            # Handle database constraint violations
-            error_message = str(e).lower()
-            if 'unique' in error_message or 'duplicate' in error_message:
-                messages.error(request, f"Room number '{room_no}' already exists in this hostel.")
-            else:
-                messages.error(request, "A database error occurred. Please check your input and try again.")
-                
-        except Exception as e:
-            # Handle any other unexpected errors
-            messages.error(request, f"An unexpected error occurred: {str(e)}")
-            
-        # If there was an error during save, return to form with data
-        hostels = Hostel.objects.all().order_by('Hostel_Name')
-        context = {
-            'hostels': hostels,
-            'selected_hostel': selected_hostel,
-            'form_data': form_data
-        }
-        return render(request, 'room_management/add_room.html', context)
-    
-    # For GET request, fetch all hostels for dropdown
-    hostels = Hostel.objects.all().order_by('Hostel_Name')
-    
-    context = {
-        'hostels': hostels,
-        'selected_hostel': selected_hostel
+            floor = int(data['floor_no'])
+        except ValueError:
+            errors['floor_no'] = "Floor number must be a whole number."
+        else:
+            if floor < 1:
+                errors['floor_no'] = "Floor number must be 1 or higher."
+            elif floor > 50:
+                errors['floor_no'] = "Floor number can be at most 50."
+
+    if not data['location']:
+        errors['location'] = "Location is required."
+    elif len(data['location']) > 100:
+        errors['location'] = "Location can be at most 100 characters."
+
+    price = None
+    if data['price']:
+        try:
+            price = Decimal(data['price'].replace(',', ''))
+        except InvalidOperation:
+            errors['price'] = "Enter the price as a number, for example 9000."
+        else:
+            if price < 0 or price > 1000000:
+                errors['price'] = "Price must be between 0 and 1,000,000."
+
+    cleaned = {'hostel': hostel, 'room_no': room_no, 'room_type': data['room_type'], 'capacity': capacity,
+               'floor': floor, 'location': data['location'], 'price': price}
+    return cleaned, errors, data
+
+
+def _room_form_context(request, room=None, data=None, errors=None, selected_hostel=None):
+    from .allocation import ROOM_TYPE_CAPACITY, room_semester_price
+    if data is None:
+        if room is not None:
+            data = {'room_no': room.Room_No, 'room_type': room.Room_Type, 'floor_no': room.Floor_No,
+                    'location': room.Location, 'price': f"{room.Price:.0f}" if room.Price else ''}
+        else:
+            data = {'hostel_id': str(selected_hostel.pk) if selected_hostel else '', 'floor_no': '1'}
+    return {
+        'room': room,
+        'hostel': room.Hostel_ID if room is not None else selected_hostel,
+        'selected_hostel': selected_hostel,
+        'hostels': Hostel.objects.all().order_by('Hostel_Name'),
+        'room_types': list(ROOM_TYPE_CAPACITY.items()),
+        'form_data': data,
+        'errors': errors or {},
+        'occupants': room.students.order_by('F_Name') if room is not None else [],
+        'current_price': room_semester_price(room) if room is not None else None,
     }
-    
-    return render(request, 'room_management/add_room.html', context)
 
 
+def add_room(request):
+    """Add a room (Platform Owner / University Admin only, enforced in urls.py)."""
+    from .allocation import DEFAULT_ROOM_PRICES, ensure_room_types
+
+    selected_hostel = None
+    hostel_param = request.GET.get('hostel') or request.POST.get('hostel_id')
+    if hostel_param and str(hostel_param).isdigit():
+        selected_hostel = Hostel.objects.filter(pk=hostel_param).first()
+
+    if request.method == 'POST':
+        cleaned, errors, data = _room_form(request)
+        if errors:
+            return render(request, 'room_management/room_form.html',
+                          _room_form_context(request, data=data, errors=errors, selected_hostel=selected_hostel),
+                          status=400)
+        hostel = cleaned['hostel']
+        room_type_obj = ensure_room_types().get(cleaned['room_type'])
+        price = cleaned['price']
+        if price is None:
+            price = (getattr(hostel, cleaned['room_type'].replace(' ', '_') + '_Price', 0)
+                     or (room_type_obj.price if room_type_obj else 0)
+                     or DEFAULT_ROOM_PRICES.get(cleaned['room_type'], 5000))
+        try:
+            room = Room.objects.create(
+                Room_No=cleaned['room_no'], Room_Type=cleaned['room_type'], Capacity=cleaned['capacity'],
+                Floor_No=cleaned['floor'], Location=cleaned['location'], Students_Alloted=0,
+                Hostel_ID=hostel, room_type_info=room_type_obj, Price=price, is_available=True,
+            )
+        except IntegrityError:
+            errors = {'room_no': f"{hostel.Hostel_Name} already has a room {cleaned['room_no']}."}
+            return render(request, 'room_management/room_form.html',
+                          _room_form_context(request, data=data, errors=errors, selected_hostel=selected_hostel),
+                          status=400)
+        log_action(request, 'room_added', details=f"{hostel.Hostel_Name} room {room.Room_No}")
+        portal.room_changed(room, 'added', actor=request.user)
+        messages.success(request, f"Room {room.Room_No} added to {hostel.Hostel_Name}.")
+        return redirect('view_hostel_rooms', hostel_id=hostel.pk)
+
+    return render(request, 'room_management/room_form.html',
+                  _room_form_context(request, selected_hostel=selected_hostel))
 
 def list_rooms(request):
     # Get all rooms with their related students
@@ -1583,50 +1603,46 @@ def list_rooms(request):
 
 @login_required
 def edit_room(request, room_id):
-    # Fetch the room object or return 404 if not found
-    room = get_object_or_404(Room, Room_ID=room_id)
-    
+    """Edit a room (Platform Owner / University Admin only, enforced in urls.py).
+
+    Capacity comes from the room type and occupancy from the students actually in the room;
+    neither can be typed in. A new price re-prices the occupants' unpaid installments.
+    """
+    from .allocation import allocate_student, ensure_room_types, refresh_room_availability
+
+    room = get_object_or_404(Room.objects.select_related('Hostel_ID'), Room_ID=room_id)
+
     if request.method == 'POST':
-        from .allocation import ROOM_TYPE_CAPACITY, refresh_room_availability
-        from .validation import FormValidator
-        v = FormValidator(request.POST)
-        room_no = v.text('room_no', 'Room number', max_length=10)
-        room_type = v.choice('room_type', 'Room type', list(ROOM_TYPE_CAPACITY))
-        floor_no = v.integer('floor_no', 'Floor number', min_value=0, max_value=50)
-        location = v.text('location', 'Location', max_length=100, required=False, default=room.Location)
-        if room_no and not re.match(r'^[A-Za-z0-9-]+$', room_no):
-            v.error("Room number may only contain letters, numbers and dashes.")
-        # Occupancy always comes from the students actually in the room, never from the form.
-        occupants = room.students.count()
-        capacity = ROOM_TYPE_CAPACITY.get(room_type)
-        if v.ok and capacity < occupants:
-            v.error(f"A {room_type.lower()} holds {capacity}, but {occupants} students live in this room. "
-                    "Move students out first (Assign Hostel).")
-        if v.ok and Room.objects.exclude(Room_ID=room_id).filter(Room_No__iexact=room_no).exists():
-            v.error(f"Room number {room_no} already exists.")
-        if not v.ok:
-            v.flash(request)
-            return redirect('edit_room', room_id=room_id)
-
-        room.Room_No = room_no
-        room.Room_Type = room_type
-        room.Capacity = capacity
-        room.Floor_No = floor_no
-        room.Location = location or room.Location
-        room.Students_Alloted = occupants
-        room.save()
+        cleaned, errors, data = _room_form(request, room=room)
+        if errors:
+            return render(request, 'room_management/room_form.html',
+                          _room_form_context(request, room=room, data=data, errors=errors), status=400)
+        price_changed = cleaned['price'] is not None and cleaned['price'] != room.Price
+        room.Room_No = cleaned['room_no']
+        room.Room_Type = cleaned['room_type']
+        room.Capacity = cleaned['capacity']
+        room.Floor_No = cleaned['floor']
+        room.Location = cleaned['location']
+        room.room_type_info = ensure_room_types().get(cleaned['room_type'])
+        if cleaned['price'] is not None:
+            room.Price = cleaned['price']
+        room.Students_Alloted = room.students.count()
+        try:
+            room.save()
+        except IntegrityError:
+            errors = {'room_no': f"{room.Hostel_ID.Hostel_Name} already has a room {cleaned['room_no']}."}
+            return render(request, 'room_management/room_form.html',
+                          _room_form_context(request, room=room, data=data, errors=errors), status=400)
         refresh_room_availability(room)
-
-        messages.success(request, f"Room {room.Room_No} updated successfully!")
+        if price_changed:
+            for student in room.students.all():
+                allocate_student(student, room)  # same room: only re-prices unpaid installments
+        log_action(request, 'room_updated', details=f"{room.Hostel_ID.Hostel_Name} room {room.Room_No}")
+        portal.room_changed(room, 'updated', actor=request.user)
+        messages.success(request, f"Room {room.Room_No} updated.")
         return redirect('list_rooms')
 
-    # For GET request, load the current room details for editing
-    context = {
-        'room': room,
-        'hostel': room.Hostel_ID
-    }
-    
-    return render(request, 'room_management/edit_room.html', context)
+    return render(request, 'room_management/room_form.html', _room_form_context(request, room=room))
 
 def delete_room(request, room_id):
     room = get_object_or_404(Room, Room_ID=room_id)
@@ -1637,6 +1653,7 @@ def delete_room(request, room_id):
             messages.error(request, f"Room {room.Room_No} still has {occupants} student(s). "
                                     "Move them to another room before deleting it.")
             return redirect('list_rooms')
+        portal.room_changed(room, 'deleted', actor=request.user)
         room.delete()
         messages.success(request, "Room deleted successfully!")
         return redirect('list_rooms')
@@ -1989,7 +2006,8 @@ def export_students_csv(request):
             paid_amount,
             remaining
         ])
-    
+
+    portal.export('students (CSV)', actor=request.user)
     return response
 @login_required
 def export_students_pdf(request):
@@ -2153,7 +2171,8 @@ def export_students_pdf(request):
     filename = f"students_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
     response.write(pdf)
-    
+
+    portal.export('students (PDF)', actor=request.user)
     return response
 
 @login_required
@@ -2187,6 +2206,8 @@ def bulk_fee_reminder(request):
         
         # Send email to each selected student
         for student in students_to_remind:
+            # In-app reminder first, so the student sees it even when email fails.
+            portal.fee_reminder(student, actor=request.user)
             try:
                 # Calculate fee information
                 total_fee = student.total_fee
@@ -2272,6 +2293,7 @@ def edit_student(request, student_id):
     if not can_access_student(request.user, student):
         return forbidden(request, message="This student is not in a residence assigned to you.")
     warden_edit = is_warden(request.user)
+    previous_room = student.Room_ID  # for the 'moved from' notification
 
     if request.method == 'POST':
         from .allocation import allocate_student, AllocationError
@@ -2342,7 +2364,7 @@ def edit_student(request, student_id):
         if room_changed:
             log_action(request, 'room_allocated', target_user=student.user,
                        details=f"{student.Registration_Number} -> room {room.Room_No}")
-            notify.notify_room_allocation(student, actor=request.user)
+            notify.notify_room_allocation(student, actor=request.user, previous_room=previous_room)
 
         messages.success(request, 'Student updated successfully!')
         return redirect('list_students')
@@ -2373,6 +2395,7 @@ def delete_student(request, student_id):
             user = student.user
             log_action(request, 'student_deleted', target_user=user,
                        details=f"{student.Registration_Number} removed")
+            portal.student_removed(student, actor=request.user)
             student.delete()
 
         # Display success message and redirect to the student list
@@ -2426,7 +2449,7 @@ def add_notice(request):
             # A notice stays visible until the end of its expiry day.
             expiry_date = timezone.make_aware(datetime.combine(expiry, datetime.max.time().replace(microsecond=0)))
 
-        NoticeBoard.objects.create(
+        notice = NoticeBoard.objects.create(
             Title=title,
             Content=content,
             Expiry_Date=expiry_date,
@@ -2434,6 +2457,7 @@ def add_notice(request):
             Is_Active=True
         )
         log_action(request, 'notice_published', details=title[:120])
+        portal.notice_published(notice, actor=request.user)
         messages.success(request, 'Notice published successfully!')
         return redirect('list_of_notices')
 
@@ -2615,9 +2639,10 @@ def view_complaint(request, complaint_id):
     complaint = get_object_or_404(Complaint, Complaint_ID=complaint_id)
     if not can_access_student(request.user, complaint.Student_ID):
         return forbidden(request, message="This complaint belongs to a residence you are not assigned to.")
-    if not complaint.is_read:
+    if not complaint.is_read and is_staff_role(request.user):
         complaint.is_read = True
         complaint.save(update_fields=['is_read'])
+        portal.complaint_reviewed(complaint, actor=request.user)
 
     # Render the complaint details page
     return render(request, 'notice_complaint_management/view_complaint.html', {'complaint': complaint})
@@ -2628,8 +2653,11 @@ def list_complaints(request):
     complaints = scope_queryset(request.user, Complaint.objects.all(), 'Student_ID__Hostel_ID').order_by('-Created_At')
     warn_no_hostels(request)
 
-    # Mark the complaints this user can see as read
+    # Mark the complaints this user can see as read, and tell each student theirs was reviewed
+    newly_read = list(complaints.filter(is_read=False).select_related('Student_ID__user'))
     complaints.filter(is_read=False).update(is_read=True)
+    for complaint in newly_read:
+        portal.complaint_reviewed(complaint, actor=request.user)
     
     # Reset the unread complaints count in the session
     request.session['unread_complaints'] = 0
@@ -2842,6 +2870,7 @@ def create_showcase_notice(request):
             for student in selected_students:
                 StudentShowcaseNotice.objects.create(student=student, notice=notice)
             notify.notify_disciplinary_notice(notice, selected_students)
+            portal.disciplinary_notice(notice, selected_students, actor=request.user)
             log_action(request, 'disciplinary_notice', details=f"notice {notice.pk} to {len(selected_students)} student(s)")
             
             messages.success(request, 'Disciplinary notice created successfully.')
@@ -4709,7 +4738,7 @@ def payment_request_form(request):
     # Get approved payments for this month
     approved_payments = MessPaymentRequest.objects.filter(
         student=student,
-        request_date__range=[first_day, last_day],
+        request_date__date__range=[first_day, last_day],
         status='APPROVED'
     )
     
@@ -4951,6 +4980,7 @@ def process_payment_request(request, request_id):
                         payment_note=f'Payment request #{payment_request.id} approved (credit). {admin_note}'[:255]
                     )
             
+            portal.mess_payment_decision(payment_request, approved=True, actor=request.user)
             messages.success(request, f"Payment request for {payment_request.student} approved successfully.")
             
         elif action == 'reject':
@@ -4960,6 +4990,7 @@ def process_payment_request(request, request_id):
             payment_request.admin_note = admin_note
             payment_request.save()
             
+            portal.mess_payment_decision(payment_request, approved=False, actor=request.user)
             messages.info(request, f"Payment request for {payment_request.student} rejected.")
         
         return redirect('admin_payment_requests')

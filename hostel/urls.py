@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, role_views
+from . import views, role_views, notification_views
 from .roles import (
     public, any_role, owner_only, management_only, staff_only, student_only,
     role_required, PLATFORM_OWNER, UNIVERSITY_ADMIN, WARDEN, STUDENT,
@@ -41,6 +41,12 @@ urlpatterns = [
     # Role dashboards            #
     # ===========================#
     path('dashboard/', public(role_views.role_dashboard_redirect), name='dashboard'),
+
+    # Header bell notifications (every role sees only its own)
+    path('notifications/', any_role(notification_views.notification_list), name='notifications'),
+    path('notifications/feed/', any_role(notification_views.notification_feed), name='notifications_feed'),
+    path('notifications/read-all/', any_role(notification_views.notification_mark_all_read), name='notifications_read_all'),
+    path('notifications/<int:pk>/read/', any_role(notification_views.notification_mark_read), name='notification_read'),
     path('platform-owner/dashboard/', owner_only(role_views.platform_owner_dashboard), name='platform_owner_dashboard'),
     path('platform-owner/users/', owner_only(role_views.platform_owner_users), name='platform_owner_users'),
     path('platform-owner/audit-log/', owner_only(role_views.platform_owner_audit_log), name='platform_owner_audit_log'),
@@ -72,8 +78,11 @@ urlpatterns = [
     path('hostels/add/', management_only(views.add_hostel), name='add_hostel'),
     path('bulk_fee_reminder/', management_only(views.bulk_fee_reminder), name='bulk_fee_reminder'),
     path('hostels/edit/<int:hostel_id>/', management_only(views.edit_hostel), name='edit_hostel'),
-    path('hostels/delete/<int:hostel_id>/', owner_only(views.delete_hostel), name='delete_hostel'),
-    path('assign_hostel/', management_only(views.assign_hostel), name='assign_hostel'),
+    path('hostels/delete/<int:hostel_id>/', management_only(views.delete_hostel), name='delete_hostel'),
+    # Room Allocation: Owner, University Admin and Wardens (Wardens only inside their hostels).
+    path('assign_hostel/', staff_only(views.assign_hostel), name='assign_hostel'),
+    path('warden/assign-student/', staff_only(views.assign_hostel), name='warden_assign_student'),
+    path('assign_hostel/unassign/<int:student_id>/', staff_only(views.unassign_student_room), name='unassign_student_room'),
     path('hostels/<int:hostel_id>/rooms/', staff_only(views.view_hostel_rooms), name='view_hostel_rooms'),
     path('hostels/', staff_only(views.list_hostels), name='list_hostels'),
 

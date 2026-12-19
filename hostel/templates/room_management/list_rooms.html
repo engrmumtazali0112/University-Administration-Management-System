@@ -12,7 +12,12 @@
         </div>
         {% if is_management_role %}
         <div class="ul-header-actions">
+            <a href="{% url 'assign_hostel' %}" class="uf-btn uf-btn-neutral" data-no-semantic><i class="fas fa-door-open"></i> Room Allocation</a>
             <a href="{% url 'add_room' %}" class="uf-btn uf-btn-primary"><i class="fas fa-plus"></i> Add Room</a>
+        </div>
+        {% elif is_warden %}
+        <div class="ul-header-actions">
+            <a href="{% url 'warden_assign_student' %}" class="uf-btn uf-btn-primary"><i class="fas fa-door-open"></i> Assign Student</a>
         </div>
         {% endif %}
     </header>
