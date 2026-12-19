@@ -597,6 +597,13 @@ class Profile(models.Model):
     address = models.TextField(max_length=500, blank=True, default='')
     bio = models.TextField(max_length=500, blank=True, default='')
     department = models.CharField(max_length=100, blank=True, default='')
+    # Email verification. Self-registered accounts start unverified and can't sign in
+    # until they open the link emailed to them (hostel/utils/verification.py).
+    # Accounts created by staff, the CLI or the demo seed are trusted and stored as
+    # verified (see roles.set_user_role); superusers are never blocked.
+    email_verified = models.BooleanField(default=False)
+    email_verified_at = models.DateTimeField(null=True, blank=True)
+    verification_sent_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return self.user.username

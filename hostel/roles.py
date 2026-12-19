@@ -121,7 +121,9 @@ def set_user_role(user, role):
 
     if role not in ALL_ROLES:
         raise ValueError(f"Unknown role {role!r}")
-    profile, _ = Profile.objects.get_or_create(user=user)
+    # A new Profile made here belongs to an account created by staff, the CLI or the
+    # demo seed, so its email is trusted. Self-registration marks it unverified after.
+    profile, _ = Profile.objects.get_or_create(user=user, defaults={'email_verified': True})
     profile.role = role
     profile.save(update_fields=['role'])
     if role != WARDEN:

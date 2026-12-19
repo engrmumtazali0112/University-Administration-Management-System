@@ -31,6 +31,11 @@ urlpatterns = [
     path('logout/', public(views.user_logout), name='logout'),
     path('register/', public(views.user_register), name='register'),
 
+    # Email verification for self-registered accounts
+    path('verify-email/sent/', public(views.verification_sent), name='verification_sent'),
+    path('verify-email/resend/', public(views.resend_verification), name='resend_verification'),
+    path('verify-email/<uidb64>/<token>/', public(views.verify_email), name='verify_email'),
+
     # Forgot password / password reset
     path('password-reset/', public(views.password_reset_request), name='password_reset'),
     path('password-reset/done/', public(views.password_reset_done), name='password_reset_done'),

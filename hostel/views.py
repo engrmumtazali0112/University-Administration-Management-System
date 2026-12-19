@@ -67,6 +67,7 @@ from .roles import (
 )
 from .utils import email as notify
 from .utils import portal_notifications as portal
+from .utils import verification
 from .utils.audit import log_action
 
 # Define PAYMENT_STATUS_CHOICES if not already defined
@@ -133,6 +134,22 @@ def _dashboard_for(user):
     return roles.ROLE_DASHBOARD_URL.get(get_user_role(user), 'login')
 
 
+UNVERIFIED_LOGIN_MESSAGE = ("Please verify your email before signing in. "
+                            "Check your inbox or resend the verification link.")
+VERIFY_SESSION_KEY = 'verify_user_id'
+
+
+def _unverified_login(request, user, context):
+    """Password was right but the email isn't verified: block, and offer a resend."""
+    request.session[VERIFY_SESSION_KEY] = user.pk
+    log_action(request, 'login_unverified', target_user=user, actor=user, details='email not verified')
+    context.update({
+        'unverified': True,
+        'unverified_email': verification.mask_email(user.email),
+    })
+    return render(request, 'user_auth/login.html', context)
+
+
 def user_login(request):
     from django.utils.http import url_has_allowed_host_and_scheme
 
@@ -155,10 +172,15 @@ def user_login(request):
         if user is None:
             inactive = User.objects.filter(username=username, is_active=False).first()
             if inactive is not None and inactive.check_password(password):
+                if verification.needs_verification(inactive):
+                    return _unverified_login(request, inactive, context)
                 messages.error(request, "This account is not active yet. It may be waiting for approval by the Platform Owner.")
             else:
                 messages.error(request, "Invalid username or password.")
             return render(request, 'user_auth/login.html', context)
+
+        if verification.needs_verification(user):
+            return _unverified_login(request, user, context)
 
         actual_role = get_user_role(user)
         if actual_role is None:
@@ -195,7 +217,8 @@ def user_register(request):
         selected_tab = 'student'
     role = roles.TAB_TO_ROLE[selected_tab]
     context = {'register_tabs': REGISTER_TABS,
-               'staff_signup_requires_approval': getattr(settings, 'STAFF_SIGNUP_REQUIRES_APPROVAL', False)}
+               'staff_signup_requires_approval': getattr(settings, 'STAFF_SIGNUP_REQUIRES_APPROVAL', False),
+               'email_verification_required': verification.verification_required()}
 
     blocked = False
     if role not in roles.SELF_REGISTER_ROLES:
@@ -278,8 +301,16 @@ def user_register(request):
 
             log_action(request, 'register', target_user=user, actor=user,
                        details=f"self-registered as {role_label(role)}" + (" (pending approval)" if needs_approval else ""))
-            notify.notify_registration(user, role, pending_approval=needs_approval)
 
+            if verification.verification_required():
+                verification.mark_unverified(user)
+                sent_ok, link = verification.send_verification_email(request, user)
+                notify.notify_registration(user, role, pending_approval=needs_approval, verification_pending=True)
+                request.session[VERIFY_SESSION_KEY] = user.pk
+                request.session['verification_dev'] = _verification_dev_info(sent_ok, link)
+                return redirect('verification_sent')
+
+            notify.notify_registration(user, role, pending_approval=needs_approval)
             if needs_approval:
                 messages.success(request, f"{role_label(role)} registration received. You can sign in once the Platform Owner approves your account.")
             else:
@@ -299,6 +330,112 @@ def user_logout(request):
         log_action(request, 'logout')
     logout(request)
     return redirect('login')
+
+
+# ===========================
+# Email verification (self-registered accounts)
+# ===========================
+
+def _verification_dev_info(sent_ok, link):
+    """Local-testing helper, like the password reset page: with DEBUG=True the
+    'check your inbox' page also shows the link (only ever the requester's own)."""
+    if not settings.DEBUG:
+        return None
+    return {'console': 'console' in getattr(settings, 'EMAIL_BACKEND', ''), 'send_failed': not sent_ok, 'link': link}
+
+
+def _pending_verification_user(request):
+    user_id = request.session.get(VERIFY_SESSION_KEY)
+    if not user_id:
+        return None
+    user = User.objects.filter(pk=user_id).first()
+    if user is None or not verification.needs_verification(user):
+        request.session.pop(VERIFY_SESSION_KEY, None)
+        return None
+    return user
+
+
+def verification_sent(request):
+    """'Check your Gmail inbox' page shown after registration and after a resend."""
+    user = _pending_verification_user(request)
+    return render(request, 'user_auth/verification_sent.html', {
+        'pending_user': user,
+        'masked_email': verification.mask_email(user.email) if user else '',
+        'cooldown': verification.cooldown_remaining(user) if user else 0,
+        'dev_info': request.session.pop('verification_dev', None),
+        'valid_hours': max(1, int(getattr(settings, 'EMAIL_VERIFICATION_TIMEOUT', 86400)) // 3600),
+    })
+
+
+def resend_verification(request):
+    """Send a fresh verification link.
+
+    POST with no email resends to the account remembered in the session (after
+    registration or a blocked sign-in). POST with an email resends to every
+    unverified account using it. The answer is the same whether or not the email
+    exists, and each account can only be sent one email per cooldown period.
+    """
+    if request.method != 'POST':
+        return render(request, 'user_auth/resend_verification.html')
+
+    email = request.POST.get('email', '').strip()
+    if email:
+        candidates = [u for u in User.objects.filter(email__iexact=email) if verification.needs_verification(u)]
+    else:
+        pending = _pending_verification_user(request)
+        candidates = [pending] if pending else []
+        if not candidates:
+            messages.info(request, "Your email is already verified, or the session expired. "
+                                   "Enter your email below to get a new link.")
+            return redirect('resend_verification')
+
+    for user in candidates:
+        wait = verification.cooldown_remaining(user)
+        if wait:
+            request.session[VERIFY_SESSION_KEY] = user.pk
+            messages.warning(request, f"A verification email was sent a moment ago. "
+                                      f"Please wait {wait} seconds before asking for another one.")
+            return redirect('verification_sent')
+
+    dev_info = None
+    for user in candidates:
+        sent_ok, link = verification.send_verification_email(request, user)
+        log_action(request, 'verification_resent', target_user=user, actor=user)
+        request.session[VERIFY_SESSION_KEY] = user.pk
+        dev_info = _verification_dev_info(sent_ok, link)
+
+    request.session['verification_dev'] = dev_info
+    messages.success(request, "If an unverified account uses that address, a new verification link is on its way."
+                     if email else "A new verification link is on its way.")
+    return redirect('verification_sent')
+
+
+def verify_email(request, uidb64, token):
+    """Open the link from the verification email."""
+    user = verification.user_from_uidb64(uidb64)
+    role = get_user_role(user) if user else None
+    tab = roles.ROLE_TO_TAB.get(role, 'student')
+
+    if user is not None and verification.token_generator.check_token(user, token):
+        verification.confirm(user)
+        request.session.pop(VERIFY_SESSION_KEY, None)
+        log_action(request, 'email_verified', target_user=user, actor=user)
+        pending_approval = not user.is_active
+        if role:
+            notify.notify_welcome(user, role, pending_approval=pending_approval)
+        if pending_approval:
+            messages.success(request, "Your email is verified. You can sign in once the Platform Owner approves your account.")
+        else:
+            messages.success(request, "Your email is verified. You can sign in now.")
+        return redirect(f"{reverse('login')}?role={tab}")
+
+    if user is not None and not verification.needs_verification(user):
+        messages.info(request, "This email address is already verified. Please sign in.")
+        return redirect(f"{reverse('login')}?role={tab}")
+
+    if user is not None:
+        request.session[VERIFY_SESSION_KEY] = user.pk  # lets the page's resend button work
+    return render(request, 'user_auth/verify_email_invalid.html', {'can_resend_here': user is not None}, status=400)
 
 
 # ===========================
@@ -2421,7 +2558,7 @@ def add_notice(request):
     
     # Check if the user has a profile; if not, create one
     if not hasattr(request.user, 'profile'):
-        Profile.objects.create(user=request.user)
+        Profile.objects.create(user=request.user, email_verified=True)
     
     # Fetch the admin associated with the logged-in user
     admin = Admin.objects.filter(Email=request.user.email).first() if request.user.email else None
