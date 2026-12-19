@@ -22,17 +22,23 @@ def _csv(name, default=""):
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # ---------------------------------------------------------------- Core
-DEBUG = os.environ.get("DEBUG", "False").lower() == "true"
+DEBUG = os.environ.get("DEBUG", "False").strip().lower() in ("1", "true", "yes", "on")
 TESTING = len(sys.argv) > 1 and sys.argv[1] == "test"
+# Commands that never touch the database or sessions; the Railway build runs collectstatic,
+# so settings must load even before every variable is set correctly.
+BUILD_COMMAND = len(sys.argv) > 1 and sys.argv[1] in ("collectstatic", "compress", "check")
+
+import logging as _logging
+_settings_log = _logging.getLogger("uniadmin.settings")
 # True on Railway (it sets RAILWAY_ENVIRONMENT_NAME / RAILWAY_PROJECT_ID in every service).
 ON_RAILWAY = bool(os.environ.get("RAILWAY_ENVIRONMENT_NAME") or os.environ.get("RAILWAY_PROJECT_ID"))
 
-SECRET_KEY = os.environ.get("SECRET_KEY", "")
-if not SECRET_KEY:
-    if ON_RAILWAY and not DEBUG:
-        from django.core.exceptions import ImproperlyConfigured
-        raise ImproperlyConfigured("Set the SECRET_KEY variable on Railway (see docs/DEPLOY_RAILWAY.md).")
-    SECRET_KEY = "dev-only-insecure-key-change-me"
+# The fallback lets the build (collectstatic) and a first deploy work before the variable is
+# set; `manage.py check --deploy` and the startup log warn until a real key is configured.
+SECRET_KEY = (os.environ.get("SECRET_KEY") or "").strip() or "dev-insecure-build-key-change-me"
+if SECRET_KEY == "dev-insecure-build-key-change-me" and ON_RAILWAY and not BUILD_COMMAND:
+    _settings_log.warning("SECRET_KEY is not set: using an insecure fallback. Set SECRET_KEY in "
+                          "Railway > Variables (see docs/DEPLOY_RAILWAY.md).")
 
 # Hosts and CSRF origins: whatever the env lists, plus safe defaults. ".railway.app" also
 # matches every *.up.railway.app subdomain; healthcheck.railway.app is the Host header
@@ -108,14 +114,35 @@ WSGI_APPLICATION = "hostel_management_system.wsgi.application"
 # otherwise the local SQLite file so development needs no database server.
 # TLS is required for public hosts; Railway's private network (*.railway.internal) and
 # localhost don't use it. Force either way with DATABASE_SSL_REQUIRE=True/False.
-if os.environ.get("DATABASE_URL"):
+def _database_url():
+    """DATABASE_URL cleaned of stray spaces/quotes, or '' when unset or unusable.
+
+    An unresolved Railway reference such as ${{Postgres.DATABASE_URL}} (shown literally when
+    the referenced service doesn't exist) or a value without a scheme is treated as unusable."""
+    raw = (os.environ.get("DATABASE_URL") or "").strip().strip("'\"").strip()
+    if not raw:
+        return ""
+    if "${{" in raw or "://" not in raw or raw.startswith("://"):
+        message = ("DATABASE_URL is not a valid connection URL (it looks like an unresolved Railway "
+                   "reference or has no scheme). In Railway > Variables set "
+                   "DATABASE_URL=${{Postgres.DATABASE_URL}} using the reference picker.")
+        if BUILD_COMMAND or TESTING:
+            _settings_log.warning(message + " Using SQLite for this command.")
+            return ""
+        from django.core.exceptions import ImproperlyConfigured
+        raise ImproperlyConfigured(message)
+    return raw
+
+
+_DATABASE_URL = _database_url()
+if _DATABASE_URL:
     from urllib.parse import urlsplit
 
-    _db_host = (urlsplit(os.environ["DATABASE_URL"]).hostname or "").lower()
+    _db_host = (urlsplit(_DATABASE_URL).hostname or "").lower()
     _ssl_default = not (_db_host.endswith(".railway.internal") or _db_host in ("localhost", "127.0.0.1", "::1"))
     DATABASES = {
-        "default": dj_database_url.config(
-            default=os.environ["DATABASE_URL"],
+        "default": dj_database_url.parse(
+            _DATABASE_URL,
             conn_max_age=int(os.environ.get("DB_CONN_MAX_AGE", "600")),
             conn_health_checks=True,
             ssl_require=os.environ.get("DATABASE_SSL_REQUIRE", str(_ssl_default)).lower() == "true",

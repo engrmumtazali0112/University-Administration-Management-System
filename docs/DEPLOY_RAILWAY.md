@@ -54,7 +54,7 @@ Notes:
   these two are missing. Add a custom domain to both when you attach one.
 - The older names `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` and `EMAIL_FROM`
   also work.
-- The app refuses to start on Railway without `SECRET_KEY` when `DEBUG=False`.
+- Without `SECRET_KEY` the build and app still start with an insecure fallback key and log a warning; set a real key before real use.
 - `${{Postgres.DATABASE_URL}}` uses Railway's private network, which has no TLS; the settings
   detect `*.railway.internal` and turn `sslmode=require` off. Public Postgres URLs keep TLS on.
   Override with `DATABASE_SSL_REQUIRE=True/False` if needed.
@@ -87,7 +87,8 @@ Notes:
 | --- | --- |
 | `Bad Request (400)` | The host isn't allowed. Check the domain in Settings → Networking matches `ALLOWED_HOSTS`, or redeploy so the defaults apply. |
 | `403 CSRF verification failed` on login | Add `https://<your-domain>` (no trailing slash) to `CSRF_TRUSTED_ORIGINS`. |
-| `ImproperlyConfigured: Set the SECRET_KEY` | Add `SECRET_KEY` in Variables and redeploy. |
+| Log says `SECRET_KEY is not set: using an insecure fallback` | The app runs, but add a real `SECRET_KEY` in Variables and redeploy. |
+| `DATABASE_URL is not a valid connection URL` (pre-deploy/migrate) | The variable holds an unresolved reference such as `${{f0e6...DATABASE_URL}}` or has no `postgresql://`. Delete it, then add it again with **New Variable → Add Reference → Postgres → DATABASE_URL** so it reads `${{Postgres.DATABASE_URL}}`. The build itself no longer fails on this; only migrate/start do, on purpose, so data never goes to a throwaway SQLite file. |
 | Deploy fails in pre-deploy | Check `DATABASE_URL=${{Postgres.DATABASE_URL}}` and that the Postgres service is running. |
 | Photos disappear after a deploy | Add a Volume at `/data` and set `MEDIA_ROOT=/data/media`. |
 | Start command ignored | A custom start command in the service Settings overrides `railway.json`; clear it. |
