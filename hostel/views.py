@@ -55,7 +55,10 @@ from django.core.files.uploadedfile import InMemoryUploadedFile
 
 from .forms import *
 from .forms import  MessMembershipForm
-from django.db import IntegrityError, transaction
+from django.db import DatabaseError, IntegrityError, transaction
+import logging
+
+logger = logging.getLogger(__name__)
 from .models import Complaint, Payment
 from .models import FeeReminder  # or wherever FeeReminder is defined
 from .models import AuditLog, NotificationLog
@@ -134,8 +137,6 @@ def _dashboard_for(user):
 
 
 def user_login(request):
-    from django.utils.http import url_has_allowed_host_and_scheme
-
     selected_tab = request.POST.get('login_type') or request.GET.get('role') or 'student'
     if selected_tab not in roles.TAB_TO_ROLE:
         selected_tab = 'student'
@@ -146,47 +147,62 @@ def user_login(request):
         return redirect(_dashboard_for(request.user))
 
     if request.method == 'POST':
-        username = request.POST.get('username', '').strip()
-        password = request.POST.get('password', '')
-        selected_role = roles.TAB_TO_ROLE[selected_tab]
-
-        user = authenticate(request, username=username, password=password)
-
-        if user is None:
-            inactive = User.objects.filter(username=username, is_active=False).first()
-            if inactive is not None and inactive.check_password(password):
-                messages.error(request, "This account is not active yet. It may be waiting for approval by the Platform Owner.")
-            else:
-                messages.error(request, "Invalid username or password.")
-            return render(request, 'user_auth/login.html', context)
-
-        actual_role = get_user_role(user)
-        if actual_role is None:
-            messages.error(request, "No role is assigned to this account yet. Please contact the administration office.")
-            log_action(request, 'login_failed', target_user=user, actor=user, details='no role assigned')
-            return render(request, 'user_auth/login.html', context)
-
-        if actual_role != selected_role:
-            label = role_label(actual_role)
-            messages.error(request, f"This account is registered as {label}. Please select the {label} tab.")
-            context['suggested_tab'] = roles.ROLE_TO_TAB[actual_role]
-            log_action(request, 'login_wrong_role', target_user=user, actor=user,
-                       details=f"selected {role_label(selected_role)}, account is {label}")
-            return render(request, 'user_auth/login.html', context)
-
-        if actual_role == roles.STUDENT and not Student.objects.filter(user=user).exists():
-            messages.error(request, "No student profile is linked to this account. Please contact the hostel office.")
-            return render(request, 'user_auth/login.html', context)
-
-        login(request, user)
-        log_action(request, 'login', target_user=user, details=f"as {role_label(actual_role)}")
-        next_url = request.POST.get('next') or request.GET.get('next')
-        if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()},
-                                                         require_https=request.is_secure()):
-            return redirect(next_url)
-        return redirect(_dashboard_for(user))
+        try:
+            return _login_post(request, context, selected_tab)
+        except DatabaseError:
+            # e.g. a fresh database before `migrate` ran: show the form with a clear message
+            # instead of a bare Server Error page. The traceback still goes to the logs.
+            logger.exception("Login failed: database error")
+            messages.error(request, "Sign-in is temporarily unavailable because the database isn't ready. "
+                                    "Please try again in a few minutes.")
+            return render(request, 'user_auth/login.html', context, status=503)
 
     return render(request, 'user_auth/login.html', context)
+
+
+def _login_post(request, context, selected_tab):
+    """Handle a sign-in POST (split out so database errors can be caught by user_login)."""
+    from django.utils.http import url_has_allowed_host_and_scheme
+
+    username = request.POST.get('username', '').strip()
+    password = request.POST.get('password', '')
+    selected_role = roles.TAB_TO_ROLE[selected_tab]
+
+    user = authenticate(request, username=username, password=password)
+
+    if user is None:
+        inactive = User.objects.filter(username=username, is_active=False).first()
+        if inactive is not None and inactive.check_password(password):
+            messages.error(request, "This account is not active yet. It may be waiting for approval by the Platform Owner.")
+        else:
+            messages.error(request, "Invalid username or password.")
+        return render(request, 'user_auth/login.html', context)
+
+    actual_role = get_user_role(user)
+    if actual_role is None:
+        messages.error(request, "No role is assigned to this account yet. Please contact the administration office.")
+        log_action(request, 'login_failed', target_user=user, actor=user, details='no role assigned')
+        return render(request, 'user_auth/login.html', context)
+
+    if actual_role != selected_role:
+        label = role_label(actual_role)
+        messages.error(request, f"This account is registered as {label}. Please select the {label} tab.")
+        context['suggested_tab'] = roles.ROLE_TO_TAB[actual_role]
+        log_action(request, 'login_wrong_role', target_user=user, actor=user,
+                   details=f"selected {role_label(selected_role)}, account is {label}")
+        return render(request, 'user_auth/login.html', context)
+
+    if actual_role == roles.STUDENT and not Student.objects.filter(user=user).exists():
+        messages.error(request, "No student profile is linked to this account. Please contact the hostel office.")
+        return render(request, 'user_auth/login.html', context)
+
+    login(request, user)
+    log_action(request, 'login', target_user=user, details=f"as {role_label(actual_role)}")
+    next_url = request.POST.get('next') or request.GET.get('next')
+    if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()},
+                                                     require_https=request.is_secure()):
+        return redirect(next_url)
+    return redirect(_dashboard_for(user))
 
 
 def user_register(request):

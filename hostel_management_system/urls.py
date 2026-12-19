@@ -6,10 +6,13 @@ from django.shortcuts import redirect
 from django.conf import settings
 from django.views.static import serve as serve_media
 
+from .health import healthz
+
 
 urlpatterns = [
     path('admin-panal/', admin.site.urls),  # Admin panel URL
     path('hostel/', include('hostel.urls')),  # Include URLs from the hostel app
+    path('healthz/', healthz, name='healthz'),  # Railway health check: DB reachable + migrated
     path('', lambda request: redirect('login')),  # Redirect to login page if the root URL is accessed
     path('select2/', include('django_select2.urls')),
 ]

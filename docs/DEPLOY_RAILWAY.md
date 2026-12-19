@@ -5,7 +5,7 @@ SQLite with no extra setup.
 
 | File | What it does |
 | --- | --- |
-| `railway.json` | Build runs `collectstatic`; before each deploy Railway runs `migrate`; start command is Gunicorn; health check on `/hostel/login/`. |
+| `railway.json` | Build runs `collectstatic`; `migrate` runs before each deploy and again at start (`sh -c "python manage.py migrate --noinput && exec gunicorn ..."`), so the production database is always migrated; health check on `/healthz/`, which returns 503 (and fails the deploy) when the database is unreachable or has unapplied migrations. |
 | `Procfile` | Same start and migrate commands, for builders that read a Procfile. |
 | `.python-version` | Python 3.12 (Django 4.2 LTS supports up to 3.12). |
 | `requirements.txt` | Pinned versions, including `gunicorn`, `whitenoise`, `dj-database-url`, `psycopg[binary]`. |
@@ -89,6 +89,7 @@ Notes:
 | `403 CSRF verification failed` on login | Add `https://<your-domain>` (no trailing slash) to `CSRF_TRUSTED_ORIGINS`. |
 | Log says `SECRET_KEY is not set: using an insecure fallback` | The app runs, but add a real `SECRET_KEY` in Variables and redeploy. |
 | `DATABASE_URL is not a valid connection URL` (pre-deploy/migrate) | The variable holds an unresolved reference such as `${{f0e6...DATABASE_URL}}` or has no `postgresql://`. Delete it, then add it again with **New Variable → Add Reference → Postgres → DATABASE_URL** so it reads `${{Postgres.DATABASE_URL}}`. The build itself no longer fails on this; only migrate/start do, on purpose, so data never goes to a throwaway SQLite file. |
+| Login page loads but signing in gives `Server Error (500)` or "database isn't ready" | Postgres has no tables. Open `/healthz/`: it lists unapplied migrations. Redeploy (start runs `migrate`) or run `python manage.py migrate` in `railway ssh`. Don't run it in the Railway Agent sandbox: it has no `DATABASE_URL` and migrates a throwaway SQLite file. |
 | Deploy fails in pre-deploy | Check `DATABASE_URL=${{Postgres.DATABASE_URL}}` and that the Postgres service is running. |
 | Photos disappear after a deploy | Add a Volume at `/data` and set `MEDIA_ROOT=/data/media`. |
 | Start command ignored | A custom start command in the service Settings overrides `railway.json`; clear it. |
