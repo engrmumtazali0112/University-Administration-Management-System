@@ -536,6 +536,8 @@ UniAdmin has four roles: **Platform Owner**, **University Admin**, **Warden** an
 
 Emails (registration, payments, complaints, visitors, mess, discipline, password reset) go through `hostel/utils/email.py` and are logged for the Platform Owner. Without SMTP settings they print to the console.
 
+**Email verification:** accounts created on the Register page must open a verification link (valid 24 hours) sent to their Gmail before they can sign in; the sign-in page offers a rate-limited "Resend verification email". Superusers, staff-created accounts and seeded demo accounts are already verified. To send real email, copy `.env.example` to `.env` and add a Gmail App Password (steps in [docs/ROLES_AND_EMAIL.md](docs/ROLES_AND_EMAIL.md#gmail-app-password-setup)).
+
 Full permission matrix, `.env` email variables and commands: [docs/ROLES_AND_EMAIL.md](docs/ROLES_AND_EMAIL.md).
 
 ## 💳 **Stripe Payment Integration**

@@ -163,6 +163,14 @@ LOGIN_REDIRECT_URL = "dashboard"
 # Password reset links expire after this many seconds (1 hour).
 PASSWORD_RESET_TIMEOUT = 60 * 60
 
+# Email verification for self-registered accounts (Student, Warden, University Admin).
+# New sign-ups can't sign in until they open the link emailed to them.
+EMAIL_VERIFICATION_REQUIRED = _env("EMAIL_VERIFICATION_REQUIRED", default="True").lower() == "true"
+# Verification links expire after this many seconds (24 hours).
+EMAIL_VERIFICATION_TIMEOUT = int(_env("EMAIL_VERIFICATION_TIMEOUT", default=str(60 * 60 * 24)))
+# Minimum seconds between two "resend verification email" requests for one account.
+EMAIL_VERIFICATION_RESEND_COOLDOWN = int(_env("EMAIL_VERIFICATION_RESEND_COOLDOWN", default="60"))
+
 # ---------------------------------------------------------------- Stripe (if used)
 STRIPE_PUBLIC_KEY = os.environ.get("STRIPE_PUBLIC_KEY", "")
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")

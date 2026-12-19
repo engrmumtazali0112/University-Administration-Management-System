@@ -176,6 +176,16 @@
         </div>
     </div>
 
+    {% if email_verification_required %}
+    <!-- Email verification notice (all roles) -->
+    <div id="verifyNotice" class="notice-box" style="margin-top:14px;" role="note">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
+        <div>
+            <strong>Email verification required.</strong> We'll send a link to the email above. Open it to activate your account before you sign in, so use an address you can reach (Gmail works best).
+        </div>
+    </div>
+    {% endif %}
+
     <button type="submit" class="btn-primary" id="registerSubmit">
         <span id="registerSubmitText">Create {% for value, label in register_tabs %}{% if value == selected_tab %}{{ label }}{% endif %}{% endfor %} account</span>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
