@@ -813,15 +813,10 @@
                     </span>
                     <i class="sb-profile-go fas fa-user-edit" aria-hidden="true"></i>
                 </a>
-                {% if is_student_role %}
-                <a href="{% url 'student_showcase_notices' %}" class="sb-bell" aria-label="Notices" data-tip="Notices">
+                {% if user_role %}
+                <a href="{% url 'notifications' %}" class="sb-bell" aria-label="All notifications" data-tip="All notifications">
                     <i class="fas fa-bell"></i>
-                    {% if student_unread_showcase_notices > 0 %}<span class="sb-bell-count">{% if student_unread_showcase_notices > 9 %}9+{% else %}{{ student_unread_showcase_notices }}{% endif %}</span>{% endif %}
-                </a>
-                {% elif is_staff_role %}
-                <a href="{% url 'list_complaints' %}" class="sb-bell" aria-label="Unread complaints" data-tip="Unread complaints">
-                    <i class="fas fa-bell"></i>
-                    {% if unread_complaints > 0 %}<span class="sb-bell-count">{% if unread_complaints > 9 %}9+{% else %}{{ unread_complaints }}{% endif %}</span>{% endif %}
+                    <span class="sb-bell-count" id="sbNotifCount"{% if not portal_unread_count %} hidden{% endif %}>{% if portal_unread_count > 9 %}9+{% else %}{{ portal_unread_count }}{% endif %}</span>
                 </a>
                 {% endif %}
             </div>
@@ -835,6 +830,7 @@
     </aside>
 
     <main class="content">
+        {% if user.is_authenticated and user_role %}{% include 'notifications/_bell.html' %}{% endif %}
         {% block content %}
         {% endblock %}
     </main>

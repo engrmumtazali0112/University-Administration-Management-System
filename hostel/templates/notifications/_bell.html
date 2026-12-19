@@ -1,0 +1,193 @@
+{# Header notification bell, included once by base.html for every signed-in portal page. #}
+<style>
+    .ua-topbar {
+        display: flex; justify-content: flex-end; align-items: center;
+        margin: -1rem 0 .35rem; min-height: 44px; position: relative; z-index: 35;
+    }
+    .nb { position: relative; }
+    .nb-btn {
+        position: relative; width: 44px; height: 44px; border-radius: 12px;
+        display: grid; place-items: center; cursor: pointer;
+        background: #ffffff; border: 1px solid #e2ebf8; color: #1e3a5f;
+        box-shadow: 0 1px 2px rgba(30, 58, 95, .06); transition: border-color .2s, box-shadow .2s, color .2s;
+        font-size: 1.1rem;
+    }
+    .nb-btn:hover, .nb.is-open .nb-btn { border-color: #2563eb; color: #2563eb; box-shadow: 0 4px 14px rgba(37, 99, 235, .15); }
+    .nb-btn:focus-visible { outline: 3px solid rgba(37, 99, 235, .35); outline-offset: 2px; }
+    .nb-count {
+        position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 6px;
+        border-radius: 999px; background: #dc2626; color: #fff; border: 2px solid #fff;
+        font-size: .68rem; font-weight: 700; line-height: 16px; text-align: center;
+    }
+    .nb-count[hidden], .sb-bell-count[hidden] { display: none !important; }
+    .nb-panel {
+        position: absolute; right: 0; top: 54px; width: 390px; max-width: calc(100vw - 2rem);
+        background: #ffffff; border: 1px solid #e2ebf8; border-radius: 16px;
+        box-shadow: 0 18px 44px rgba(30, 58, 95, .18); overflow: hidden;
+        opacity: 0; visibility: hidden; transform: translateY(-6px);
+        transition: opacity .18s ease, transform .18s ease, visibility .18s;
+    }
+    .nb.is-open .nb-panel { opacity: 1; visibility: visible; transform: none; }
+    .nb-head {
+        display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+        padding: .9rem 1rem; border-bottom: 1px solid #e2ebf8;
+    }
+    .nb-head h2 { margin: 0; font-size: 1rem; font-weight: 700; color: #1e3a5f; }
+    .nb-head small { color: #64748b; font-weight: 500; margin-left: .35rem; }
+    .nb-markall {
+        border: 0; background: none; color: #2563eb; font-weight: 600; font-size: .8rem; cursor: pointer;
+        padding: .3rem .5rem; border-radius: 8px;
+    }
+    .nb-markall:hover { background: #eff5ff; }
+    .nb-markall[disabled] { color: #94a3b8; cursor: default; background: none; }
+    .nb-list { max-height: 420px; overflow-y: auto; }
+    .nb-item {
+        display: flex; gap: .75rem; width: 100%; text-align: left; border: 0; background: #fff;
+        padding: .8rem 1rem; border-bottom: 1px solid #f1f5fb; cursor: pointer; position: relative;
+        font: inherit; color: inherit;
+    }
+    .nb-item:hover { background: #f6f9fe; }
+    .nb-item.is-unread { background: #f8fbff; }
+    .nb-item.is-unread:hover { background: #eff5ff; }
+    .nb-ico {
+        flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+        background: #eff5ff; color: #2563eb; font-size: .9rem;
+    }
+    .nb-ico.lvl-success { background: #ecfdf3; color: #16a34a; }
+    .nb-ico.lvl-warning { background: #fff7e6; color: #d97706; }
+    .nb-ico.lvl-danger  { background: #fef2f2; color: #dc2626; }
+    .nb-body { flex: 1 1 auto; min-width: 0; }
+    .nb-meta { display: flex; align-items: center; gap: .4rem; margin-bottom: .15rem; flex-wrap: wrap; }
+    .nb-badge {
+        font-size: .64rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase;
+        padding: .12rem .45rem; border-radius: 999px; background: #eff5ff; color: #2563eb;
+    }
+    .nb-badge.lvl-success { background: #ecfdf3; color: #15803d; }
+    .nb-badge.lvl-warning { background: #fff7e6; color: #b45309; }
+    .nb-badge.lvl-danger  { background: #fef2f2; color: #b91c1c; }
+    .nb-time { font-size: .72rem; color: #94a3b8; }
+    .nb-title { font-size: .86rem; font-weight: 700; color: #1e3a5f; }
+    .nb-msg { font-size: .82rem; color: #475569; line-height: 1.4; margin-top: .1rem; }
+    .nb-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #2563eb; margin-top: .4rem; }
+    .nb-item:not(.is-unread) .nb-dot { visibility: hidden; }
+    .nb-empty { padding: 2.2rem 1rem; text-align: center; color: #64748b; font-size: .88rem; }
+    .nb-empty i { display: block; font-size: 1.6rem; color: #bfd3f2; margin-bottom: .6rem; }
+    .nb-foot { display: block; text-align: center; padding: .75rem; font-weight: 600; font-size: .84rem; color: #2563eb; text-decoration: none; border-top: 1px solid #e2ebf8; }
+    .nb-foot:hover { background: #f6f9fe; color: #1d4ed8; text-decoration: none; }
+    @media (max-width: 991.98px) { .ua-topbar { margin-top: -.5rem; } }
+</style>
+
+<div class="ua-topbar">
+    <div class="nb" id="nb" data-feed="{% url 'notifications_feed' %}" data-read-all="{% url 'notifications_read_all' %}"
+         data-read-url="{% url 'notification_read' 0 %}">
+        <button type="button" class="nb-btn" id="nbBtn" aria-haspopup="true" aria-expanded="false" aria-controls="nbPanel"
+                aria-label="Notifications{% if portal_unread_count %}, {{ portal_unread_count }} unread{% endif %}" title="Notifications">
+            <i class="fas fa-bell" aria-hidden="true"></i>
+            <span class="nb-count" id="nbCount"{% if not portal_unread_count %} hidden{% endif %}>{% if portal_unread_count > 99 %}99+{% else %}{{ portal_unread_count }}{% endif %}</span>
+        </button>
+        <div class="nb-panel" id="nbPanel" role="dialog" aria-label="Notifications">
+            <div class="nb-head">
+                <h2>Notifications<small id="nbUnreadText"></small></h2>
+                <button type="button" class="nb-markall" id="nbMarkAll">Mark all as read</button>
+            </div>
+            <div class="nb-list" id="nbList">
+                <div class="nb-empty"><i class="fas fa-spinner fa-spin"></i>Loading...</div>
+            </div>
+            <a class="nb-foot" href="{% url 'notifications' %}">View all notifications</a>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var root = document.getElementById('nb');
+    if (!root) { return; }
+    var btn = document.getElementById('nbBtn');
+    var list = document.getElementById('nbList');
+    var countEl = document.getElementById('nbCount');
+    var unreadText = document.getElementById('nbUnreadText');
+    var markAll = document.getElementById('nbMarkAll');
+    var sideCount = document.getElementById('sbNotifCount');
+    var readUrl = root.getAttribute('data-read-url');
+
+    function csrf() {
+        var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+        return m ? decodeURIComponent(m[1]) : '';
+    }
+    function post(url) {
+        return fetch(url, {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'X-CSRFToken': csrf(), 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+        }).then(function (r) { return r.json(); });
+    }
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+    function setCount(n) {
+        var label = n > 99 ? '99+' : String(n);
+        countEl.textContent = label;
+        countEl.hidden = n <= 0;
+        if (sideCount) { sideCount.textContent = n > 9 ? '9+' : String(n); sideCount.hidden = n <= 0; }
+        unreadText.textContent = n > 0 ? ' (' + n + ' unread)' : '';
+        markAll.disabled = n <= 0;
+        btn.setAttribute('aria-label', 'Notifications' + (n > 0 ? ', ' + n + ' unread' : ''));
+    }
+    function render(items) {
+        if (!items.length) {
+            list.innerHTML = '<div class="nb-empty"><i class="far fa-bell-slash"></i>No notifications yet</div>';
+            return;
+        }
+        list.innerHTML = items.map(function (n) {
+            return '<button type="button" class="nb-item' + (n.is_read ? '' : ' is-unread') + '" data-id="' + n.id + '" data-url="' + esc(n.url) + '">' +
+                '<span class="nb-ico lvl-' + esc(n.level) + '"><i class="fas ' + esc(n.icon) + '"></i></span>' +
+                '<span class="nb-body">' +
+                    '<span class="nb-meta"><span class="nb-badge lvl-' + esc(n.level) + '">' + esc(n.module_label) + '</span>' +
+                    '<span class="nb-time">' + esc(n.time_ago) + '</span></span>' +
+                    '<span class="nb-title" style="display:block">' + esc(n.title) + '</span>' +
+                    '<span class="nb-msg" style="display:block">' + esc(n.message) + '</span>' +
+                '</span>' +
+                '<span class="nb-dot" aria-label="' + (n.is_read ? '' : 'Unread') + '"></span>' +
+            '</button>';
+        }).join('');
+    }
+    function load() {
+        return fetch(root.getAttribute('data-feed'), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (data) { if (data) { setCount(data.unread); if (root.classList.contains('is-open')) { render(data.items); } } })
+            .catch(function () {});
+    }
+    function open(state) {
+        root.classList.toggle('is-open', state);
+        btn.setAttribute('aria-expanded', state ? 'true' : 'false');
+        if (state) { load(); }
+    }
+
+    btn.addEventListener('click', function (e) { e.stopPropagation(); open(!root.classList.contains('is-open')); });
+    document.addEventListener('click', function (e) { if (!root.contains(e.target)) { open(false); } });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && root.classList.contains('is-open')) { open(false); btn.focus(); } });
+
+    list.addEventListener('click', function (e) {
+        var item = e.target.closest('.nb-item');
+        if (!item) { return; }
+        var url = item.getAttribute('data-url');
+        post(readUrl.replace('/0/', '/' + item.getAttribute('data-id') + '/')).then(function (data) {
+            setCount(data.unread);
+            item.classList.remove('is-unread');
+            if (data.url || url) { window.location.href = data.url || url; }
+        }).catch(function () { if (url) { window.location.href = url; } });
+    });
+    markAll.addEventListener('click', function () {
+        post(root.getAttribute('data-read-all')).then(function () {
+            setCount(0);
+            list.querySelectorAll('.nb-item.is-unread').forEach(function (el) { el.classList.remove('is-unread'); });
+        });
+    });
+
+    setCount({{ portal_unread_count|default:0 }});
+    // Keep the badge current without a page reload.
+    setInterval(function () { if (!document.hidden) { load(); } }, 45000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { load(); } });
+})();
+</script>

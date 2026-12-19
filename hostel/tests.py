@@ -478,3 +478,161 @@ class StudentProfileEditTests(RoleTestBase):
         self.client.logout()
         self.login_as(self.warden)
         self.assertEqual(self.client.get(self.url).status_code, 403)
+
+
+class PortalNotificationTests(RoleTestBase):
+    """Header bell notifications: right audience, no cross-role leaks, read state per user."""
+
+    def inbox(self, user):
+        from hostel.models import PortalNotification
+        return PortalNotification.objects.filter(recipient=user)
+
+    def file_complaint(self, student):
+        self.client.force_login(student.user)
+        self.client.post(reverse('submit_complaint'), {'complaint_description': 'Fan is broken in my room',
+                                                       'complaint_type': 'Maintenance'})
+        self.client.logout()
+
+    def test_complaint_reaches_only_the_assigned_warden(self):
+        self.file_complaint(self.student_a)
+        note = self.inbox(self.warden).get()
+        self.assertEqual(note.portal_module, 'COMPLAINTS')
+        self.assertEqual(note.target_role, roles.WARDEN)
+        self.assertIn('Alice', note.message)
+        for user in (self.owner, self.uni_admin, self.student_a.user, self.student_b.user):
+            self.assertFalse(self.inbox(user).exists(), user.username)
+
+    def test_warden_of_other_hostel_is_not_notified(self):
+        other = make_user('warden_b', roles.WARDEN)
+        Profile.objects.get(user=other).assigned_hostels.add(self.hostel_b)
+        self.file_complaint(self.student_a)
+        self.assertTrue(self.inbox(self.warden).exists())
+        self.assertFalse(self.inbox(other).exists())
+
+    def test_reviewing_a_complaint_notifies_the_student(self):
+        self.file_complaint(self.student_a)
+        self.client.force_login(self.warden)
+        self.client.get(reverse('list_complaints'))
+        self.assertEqual(self.inbox(self.student_a.user).filter(portal_module='COMPLAINTS').count(), 1)
+
+    def test_visitor_flow_notifies_warden_then_student(self):
+        self.client.force_login(self.student_a.user)
+        self.client.post(reverse('request_visitor'), {
+            'visitor_name': 'Uncle', 'contact_info': '0300-1234567', 'cnic': '12345-1234567-1',
+            'purpose_of_visit': 'Family visit', 'time_in': _future(1, 10), 'time_out': _future(1, 12)})
+        self.assertTrue(self.inbox(self.warden).filter(portal_module='VISITORS').exists())
+        vr = VisitorRequest.objects.get(student=self.student_a)
+        self.client.force_login(self.warden)
+        self.client.post(reverse('admin_manage_visitor_requests'), {'request_id': vr.pk, 'status': 'APPROVED'})
+        note = self.inbox(self.student_a.user).get(portal_module='VISITORS')
+        self.assertEqual(note.level, 'success')
+        self.assertIn('approved', note.message)
+
+    def test_registration_notifies_owner_and_warden_signup_notifies_admin(self):
+        self.client.post(reverse('register'), {
+            'registration_type': 'warden', 'name': 'Wendy New', 'email': 'wendy@example.com',
+            'username': 'wendy', 'password': PASSWORD, 'confirm_password': PASSWORD})
+        self.assertTrue(self.inbox(self.owner).filter(portal_module='USERS', title__contains='Warden').exists())
+        self.assertTrue(self.inbox(self.uni_admin).filter(title='New warden registered').exists())
+        self.assertFalse(self.inbox(self.warden).exists())
+        self.assertFalse(self.inbox(self.student_a.user).exists())
+
+    def test_role_change_notifies_owner_and_target(self):
+        target = make_user('promoted', roles.WARDEN)
+        other_owner = make_user('owner2', roles.PLATFORM_OWNER)
+        self.client.force_login(self.owner)
+        self.client.post(reverse('platform_owner_users'),
+                         {'user_id': target.pk, 'action': 'change_role', 'role': roles.UNIVERSITY_ADMIN})
+        self.assertTrue(self.inbox(other_owner).filter(title='Role changed').exists())
+        self.assertFalse(self.inbox(self.owner).filter(title='Role changed').exists())  # the actor isn't told
+        self.assertTrue(self.inbox(target).filter(title='Your role changed').exists())
+
+    def test_feed_and_mark_read_are_scoped_to_the_user(self):
+        self.file_complaint(self.student_a)
+        note = self.inbox(self.warden).get()
+
+        self.client.force_login(self.student_a.user)
+        feed = self.client.get(reverse('notifications_feed')).json()
+        self.assertEqual(feed['items'], [])
+        response = self.client.post(reverse('notification_read', args=[note.pk]), HTTP_ACCEPT='application/json')
+        self.assertEqual(response.status_code, 404)  # can't touch someone else's
+
+        self.client.force_login(self.warden)
+        feed = self.client.get(reverse('notifications_feed')).json()
+        self.assertEqual(feed['unread'], 1)
+        self.assertEqual(feed['items'][0]['module_label'], 'Complaints')
+        data = self.client.post(reverse('notification_read', args=[note.pk]),
+                                HTTP_ACCEPT='application/json', HTTP_X_REQUESTED_WITH='XMLHttpRequest').json()
+        self.assertEqual(data['unread'], 0)
+        self.assertEqual(data['url'], reverse('view_complaint', args=[note.url.rstrip('/').split('/')[-1]]))
+        note.refresh_from_db()
+        self.assertTrue(note.is_read)
+        self.assertIsNotNone(note.read_at)
+
+    def test_mark_read_without_js_redirects_to_target(self):
+        self.file_complaint(self.student_a)
+        note = self.inbox(self.warden).get()
+        self.client.force_login(self.warden)
+        response = self.client.post(reverse('notification_read', args=[note.pk]))
+        self.assertRedirects(response, note.url, fetch_redirect_response=False)
+
+    def test_mark_all_read(self):
+        self.file_complaint(self.student_a)
+        self.file_complaint(self.student_a)
+        self.client.force_login(self.warden)
+        self.assertEqual(self.inbox(self.warden).filter(is_read=False).count(), 2)
+        self.client.post(reverse('notifications_read_all'), HTTP_ACCEPT='application/json')
+        self.assertFalse(self.inbox(self.warden).filter(is_read=False).exists())
+
+    def test_notifications_page_filters(self):
+        self.file_complaint(self.student_a)
+        self.client.force_login(self.warden)
+        page = self.client.get(reverse('notifications'))
+        self.assertContains(page, 'New complaint filed')
+        self.assertContains(page, 'Complaints')
+        self.assertNotContains(self.client.get(reverse('notifications') + '?module=FEES'), 'New complaint filed')
+        self.client.post(reverse('notifications_read_all'))
+        self.assertContains(self.client.get(reverse('notifications') + '?show=unread'), 'No unread notifications.')
+
+    def test_bell_is_on_every_portal(self):
+        for user, url_name in ((self.owner, 'platform_owner_dashboard'),
+                               (self.uni_admin, 'university_admin_dashboard'),
+                               (self.warden, 'warden_dashboard'),
+                               (self.student_a.user, 'student_dashboard')):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                response = self.client.get(reverse(url_name))
+                self.assertContains(response, 'id="nbBtn"')
+                self.assertContains(response, 'Mark all as read')
+
+    def test_unread_badge_counts_and_decrements(self):
+        self.file_complaint(self.student_a)
+        self.client.force_login(self.warden)
+        self.assertContains(self.client.get(reverse('warden_dashboard')), '<span class="nb-count" id="nbCount">1</span>', html=False)
+        note = self.inbox(self.warden).get()
+        self.client.post(reverse('notification_read', args=[note.pk]))
+        self.assertContains(self.client.get(reverse('warden_dashboard')), 'id="nbCount" hidden')
+
+    def test_notice_reaches_students_only(self):
+        self.client.force_login(self.uni_admin)
+        self.client.post(reverse('add_notice'), {'title': 'Water outage', 'content': 'No water on Sunday morning.'})
+        self.assertTrue(self.inbox(self.student_a.user).filter(portal_module='NOTICES').exists())
+        self.assertTrue(self.inbox(self.student_b.user).filter(portal_module='NOTICES').exists())
+        self.assertFalse(self.inbox(self.warden).exists())
+        self.assertFalse(self.inbox(self.owner).exists())
+
+    def test_failed_email_alerts_the_owner(self):
+        from hostel.utils.email import send_notification
+
+        with override_settings(EMAIL_BACKEND='hostel.tests.BrokenBackend'):
+            send_notification('test', 'Subject', 'Body', ['x@example.com'])
+        self.assertTrue(self.inbox(self.owner).filter(portal_module='SYSTEM').exists())
+        self.assertFalse(self.inbox(self.uni_admin).exists())
+
+
+class BrokenBackend:
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def send_messages(self, messages):
+        raise OSError('SMTP down')

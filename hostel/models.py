@@ -639,6 +639,85 @@ class NotificationLog(models.Model):
     def __str__(self):
         return f"{self.event} -> {self.recipients} ({self.status})"
 
+
+class PortalNotification(models.Model):
+    """In-app notification shown under the header bell of each portal.
+
+    Created only through hostel.utils.portal_notifications.notify_portal(), which
+    resolves the audience (a user, a role, or a role limited to one hostel's wardens)
+    into one row per recipient. Each row therefore has its own read state, and a
+    user only ever sees rows whose recipient is them: notifications never leak
+    across roles. target_role records which audience the row was created for.
+    """
+    ROLE_PLATFORM_OWNER = 'PLATFORM_OWNER'
+    ROLE_UNIVERSITY_ADMIN = 'UNIVERSITY_ADMIN'
+    ROLE_WARDEN = 'WARDEN'
+    ROLE_STUDENT = 'STUDENT'
+    ROLE_ALL = 'ALL'
+    TARGET_ROLE_CHOICES = [
+        (ROLE_PLATFORM_OWNER, 'Platform Owner'),
+        (ROLE_UNIVERSITY_ADMIN, 'University Admin'),
+        (ROLE_WARDEN, 'Warden'),
+        (ROLE_STUDENT, 'Student'),
+        (ROLE_ALL, 'All'),
+    ]
+
+    MODULE_FEES = 'FEES'
+    MODULE_MESS = 'MESS'
+    MODULE_COMPLAINTS = 'COMPLAINTS'
+    MODULE_VISITORS = 'VISITORS'
+    MODULE_DISCIPLINARY = 'DISCIPLINARY'
+    MODULE_NOTICES = 'NOTICES'
+    MODULE_USERS = 'USERS'
+    MODULE_ADMISSIONS = 'ADMISSIONS'
+    MODULE_HOSTELS = 'HOSTELS'
+    MODULE_EXPORTS = 'EXPORTS'
+    MODULE_SYSTEM = 'SYSTEM'
+    MODULE_CHOICES = [
+        (MODULE_FEES, 'Fees'),
+        (MODULE_MESS, 'Mess'),
+        (MODULE_COMPLAINTS, 'Complaints'),
+        (MODULE_VISITORS, 'Visitors'),
+        (MODULE_DISCIPLINARY, 'Disciplinary'),
+        (MODULE_NOTICES, 'Notices'),
+        (MODULE_USERS, 'Users & Roles'),
+        (MODULE_ADMISSIONS, 'Admissions'),
+        (MODULE_HOSTELS, 'Hostels & Rooms'),
+        (MODULE_EXPORTS, 'Exports'),
+        (MODULE_SYSTEM, 'System'),
+    ]
+
+    LEVEL_INFO = 'info'
+    LEVEL_SUCCESS = 'success'
+    LEVEL_WARNING = 'warning'
+    LEVEL_DANGER = 'danger'
+    LEVEL_CHOICES = [
+        (LEVEL_INFO, 'Info'),
+        (LEVEL_SUCCESS, 'Success'),
+        (LEVEL_WARNING, 'Warning'),
+        (LEVEL_DANGER, 'Danger'),
+    ]
+
+    recipient = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True,
+                                  related_name='portal_notifications')
+    target_role = models.CharField(max_length=20, choices=TARGET_ROLE_CHOICES, db_index=True)
+    portal_module = models.CharField(max_length=20, choices=MODULE_CHOICES, default=MODULE_SYSTEM, db_index=True)
+    level = models.CharField(max_length=10, choices=LEVEL_CHOICES, default=LEVEL_INFO)
+    title = models.CharField(max_length=120)
+    message = models.CharField(max_length=300)
+    url = models.CharField(max_length=300, blank=True)
+    actor = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    is_read = models.BooleanField(default=False)
+    read_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+        indexes = [models.Index(fields=['recipient', 'is_read', '-created_at'], name='portalnotif_inbox_idx')]
+
+    def __str__(self):
+        return f"{self.get_portal_module_display()}: {self.title} -> {self.recipient_id or self.target_role}"
+
 # ==========================
 # Complaint Model (For Complaints)
 # ==========================

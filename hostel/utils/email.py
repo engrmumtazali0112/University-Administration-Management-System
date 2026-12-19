@@ -18,6 +18,7 @@ from django.contrib.auth.models import User
 from django.core.mail import send_mail
 
 from hostel import roles
+from hostel.utils import portal_notifications as portal
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +65,9 @@ def send_notification(event, subject, body, recipients, *, related_user=None, fa
         )
     except Exception:  # pragma: no cover
         logger.exception("Could not write NotificationLog for '%s'", event)
+
+    if status == NotificationLog.STATUS_FAILED:
+        portal.email_failed(event, to, error)
 
     if status == NotificationLog.STATUS_FAILED and not fail_silently:
         raise RuntimeError(error)
@@ -144,6 +148,7 @@ def notify_registration(user, role, pending_approval=False):
         owner_recipients(),
         related_user=user,
     )
+    portal.registration(user, role, pending_approval=pending_approval)
 
 
 def notify_role_change(actor, target, old_role, new_role):
@@ -163,6 +168,7 @@ def notify_role_change(actor, target, old_role, new_role):
         [target.email],
         related_user=target,
     )
+    portal.role_change(actor, target, old_role, new_role)
 
 
 def notify_account_status(target, active, actor=None):
@@ -175,6 +181,7 @@ def notify_account_status(target, active, actor=None):
                 f"deactivated. Contact the administration office if you think this is a mistake.")
         subject = "Your UniAdmin account was deactivated"
     send_notification('account_status', subject, body, [target.email], related_user=target)
+    portal.account_status(target, active, actor=actor)
 
 
 # ---------------------------------------------------------------- admissions and rooms
@@ -199,6 +206,7 @@ def notify_student_admission(student, actor=None):
         _student_email(student),
         related_user=student.user if student.user_id else None,
     )
+    portal.student_admission(student, actor=actor)
 
 
 def notify_room_allocation(student, actor=None):
@@ -215,6 +223,7 @@ def notify_room_allocation(student, actor=None):
                       f"Hello {_student_name(student)},\n\nYou have been allocated room {room.Room_No} "
                       f"({room.Room_Type}) in {_hostel_name(student)}.",
                       _student_email(student), related_user=student.user if student.user_id else None)
+    portal.room_allocation(student, actor=actor)
 
 
 # ---------------------------------------------------------------- fees and Stripe
@@ -237,6 +246,7 @@ def notify_fee_payment(student, amount, receipt_number='', semester='', voucher_
         is_large = Decimal(str(amount)) >= threshold
     except (InvalidOperation, TypeError, ValueError):
         is_large = False
+    portal.fee_payment(student, amount, method=method, is_large=is_large)
     if is_large:
         send_notification('large_payment', f"Large payment received: {_money(amount)}",
                           f"A payment at or above {_money(threshold)} was received.\n\n{details}",
@@ -247,6 +257,7 @@ def notify_webhook_failure(reason, payload_hint=''):
     send_notification('stripe_webhook_failure', "Stripe webhook failed",
                       f"A Stripe webhook could not be processed.\n\nReason: {reason}\n{payload_hint}",
                       owner_recipients())
+    portal.webhook_failure(reason)
 
 
 def notify_mess_payment_request(payment_request):
@@ -260,6 +271,7 @@ def notify_mess_payment_request(payment_request):
         role_recipients(roles.UNIVERSITY_ADMIN),
         related_user=student.user if student.user_id else None,
     )
+    portal.mess_payment_request(payment_request)
 
 
 # ---------------------------------------------------------------- warden queue
@@ -274,6 +286,7 @@ def notify_complaint(complaint):
         role_recipients(roles.WARDEN, student.Hostel_ID_id),
         related_user=student.user if student.user_id else None,
     )
+    portal.complaint_filed(complaint)
 
 
 def notify_visitor_request(visitor_request):
@@ -288,6 +301,7 @@ def notify_visitor_request(visitor_request):
         role_recipients(roles.WARDEN, student.Hostel_ID_id),
         related_user=student.user if student.user_id else None,
     )
+    portal.visitor_request(visitor_request)
 
 
 def notify_visitor_decision(visitor_request):
@@ -303,6 +317,7 @@ def notify_visitor_decision(visitor_request):
         _student_email(student),
         related_user=student.user if student.user_id else None,
     )
+    portal.visitor_decision(visitor_request)
 
 
 def notify_mess_application(student):
@@ -314,6 +329,7 @@ def notify_mess_application(student):
         role_recipients(roles.WARDEN, student.Hostel_ID_id),
         related_user=student.user if student.user_id else None,
     )
+    portal.mess_application(student)
 
 
 def notify_mess_decision(membership, approved):
@@ -326,6 +342,7 @@ def notify_mess_decision(membership, approved):
         _student_email(student),
         related_user=student.user if student.user_id else None,
     )
+    portal.mess_decision(membership, approved)
 
 
 def notify_disciplinary_notice(notice, students):

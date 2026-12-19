@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, role_views
+from . import views, role_views, notification_views
 from .roles import (
     public, any_role, owner_only, management_only, staff_only, student_only,
     role_required, PLATFORM_OWNER, UNIVERSITY_ADMIN, WARDEN, STUDENT,
@@ -41,6 +41,12 @@ urlpatterns = [
     # Role dashboards            #
     # ===========================#
     path('dashboard/', public(role_views.role_dashboard_redirect), name='dashboard'),
+
+    # Header bell notifications (every role sees only its own)
+    path('notifications/', any_role(notification_views.notification_list), name='notifications'),
+    path('notifications/feed/', any_role(notification_views.notification_feed), name='notifications_feed'),
+    path('notifications/read-all/', any_role(notification_views.notification_mark_all_read), name='notifications_read_all'),
+    path('notifications/<int:pk>/read/', any_role(notification_views.notification_mark_read), name='notification_read'),
     path('platform-owner/dashboard/', owner_only(role_views.platform_owner_dashboard), name='platform_owner_dashboard'),
     path('platform-owner/users/', owner_only(role_views.platform_owner_users), name='platform_owner_users'),
     path('platform-owner/audit-log/', owner_only(role_views.platform_owner_audit_log), name='platform_owner_audit_log'),

@@ -66,6 +66,7 @@ from .roles import (
     warden_hostel_ids, warn_no_hostels,
 )
 from .utils import email as notify
+from .utils import portal_notifications as portal
 from .utils.audit import log_action
 
 # Define PAYMENT_STATUS_CHOICES if not already defined
@@ -555,7 +556,7 @@ def student_dashboard(request):
     # Get approved payment records for the month
     approved_payments = MessPaymentRequest.objects.filter(
         student=student,
-        request_date__range=[first_day, last_day],
+        request_date__date__range=[first_day, last_day],
         status='APPROVED'
     )
     
@@ -705,7 +706,7 @@ def std_profile(request):
     total_mess_cost = sum(r.price_charged for r in MessAttendance.objects.filter(
         student=student, date__range=[first_day, last_day], is_present=True))
     total_paid = sum(p.amount for p in MessPaymentRequest.objects.filter(
-        student=student, request_date__range=[first_day, last_day], status='APPROVED'))
+        student=student, request_date__date__range=[first_day, last_day], status='APPROVED'))
 
     context = {
         'student': student,
@@ -1232,6 +1233,7 @@ def add_hostel(request):
                     created_rooms += 1
         
         # Display success message and redirect to the list of hostels
+        portal.hostel_changed(hostel, 'added', actor=request.user)
         messages.success(request, f"Hostel '{hostel_name}' with {created_rooms} rooms created successfully!")
         return redirect("list_hostels")
     
@@ -1298,6 +1300,7 @@ def edit_hostel(request, hostel_id):
                 messages.error(request, ' '.join(exc.messages))
                 return redirect('edit_hostel', hostel_id=hostel.pk)
         log_action(request, 'hostel_updated', details=f"{hostel.Hostel_Name} (capacity {capacity})")
+        portal.hostel_changed(hostel, 'updated', actor=request.user)
         messages.success(request, f"Hostel '{hostel.Hostel_Name}' updated successfully!")
         return redirect('list_hostels')
 
@@ -1309,6 +1312,7 @@ def delete_hostel(request, hostel_id):
     hostel = get_object_or_404(Hostel, Hostel_ID=hostel_id)
     
     # Delete the hostel record from the database
+    portal.hostel_changed(hostel, 'deleted', actor=request.user)
     hostel.delete()
     messages.success(request, "Hostel deleted successfully!")
     return redirect('list_hostels')
@@ -1492,7 +1496,8 @@ def add_room(request):
             
             # Save the room
             room.save()
-            
+            portal.room_changed(room, 'added', actor=request.user)
+
             messages.success(request, f"Room '{room_no}' added successfully to {selected_hostel.Hostel_Name}!")
             
             # Redirect to hostel rooms if hostel_id is provided, otherwise to room list
@@ -1616,6 +1621,7 @@ def edit_room(request, room_id):
         room.Students_Alloted = occupants
         room.save()
         refresh_room_availability(room)
+        portal.room_changed(room, 'updated', actor=request.user)
 
         messages.success(request, f"Room {room.Room_No} updated successfully!")
         return redirect('list_rooms')
@@ -1637,6 +1643,7 @@ def delete_room(request, room_id):
             messages.error(request, f"Room {room.Room_No} still has {occupants} student(s). "
                                     "Move them to another room before deleting it.")
             return redirect('list_rooms')
+        portal.room_changed(room, 'deleted', actor=request.user)
         room.delete()
         messages.success(request, "Room deleted successfully!")
         return redirect('list_rooms')
@@ -1989,7 +1996,8 @@ def export_students_csv(request):
             paid_amount,
             remaining
         ])
-    
+
+    portal.export('students (CSV)', actor=request.user)
     return response
 @login_required
 def export_students_pdf(request):
@@ -2153,7 +2161,8 @@ def export_students_pdf(request):
     filename = f"students_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
     response.write(pdf)
-    
+
+    portal.export('students (PDF)', actor=request.user)
     return response
 
 @login_required
@@ -2187,6 +2196,8 @@ def bulk_fee_reminder(request):
         
         # Send email to each selected student
         for student in students_to_remind:
+            # In-app reminder first, so the student sees it even when email fails.
+            portal.fee_reminder(student, actor=request.user)
             try:
                 # Calculate fee information
                 total_fee = student.total_fee
@@ -2373,6 +2384,7 @@ def delete_student(request, student_id):
             user = student.user
             log_action(request, 'student_deleted', target_user=user,
                        details=f"{student.Registration_Number} removed")
+            portal.student_removed(student, actor=request.user)
             student.delete()
 
         # Display success message and redirect to the student list
@@ -2426,7 +2438,7 @@ def add_notice(request):
             # A notice stays visible until the end of its expiry day.
             expiry_date = timezone.make_aware(datetime.combine(expiry, datetime.max.time().replace(microsecond=0)))
 
-        NoticeBoard.objects.create(
+        notice = NoticeBoard.objects.create(
             Title=title,
             Content=content,
             Expiry_Date=expiry_date,
@@ -2434,6 +2446,7 @@ def add_notice(request):
             Is_Active=True
         )
         log_action(request, 'notice_published', details=title[:120])
+        portal.notice_published(notice, actor=request.user)
         messages.success(request, 'Notice published successfully!')
         return redirect('list_of_notices')
 
@@ -2615,9 +2628,10 @@ def view_complaint(request, complaint_id):
     complaint = get_object_or_404(Complaint, Complaint_ID=complaint_id)
     if not can_access_student(request.user, complaint.Student_ID):
         return forbidden(request, message="This complaint belongs to a residence you are not assigned to.")
-    if not complaint.is_read:
+    if not complaint.is_read and is_staff_role(request.user):
         complaint.is_read = True
         complaint.save(update_fields=['is_read'])
+        portal.complaint_reviewed(complaint, actor=request.user)
 
     # Render the complaint details page
     return render(request, 'notice_complaint_management/view_complaint.html', {'complaint': complaint})
@@ -2628,8 +2642,11 @@ def list_complaints(request):
     complaints = scope_queryset(request.user, Complaint.objects.all(), 'Student_ID__Hostel_ID').order_by('-Created_At')
     warn_no_hostels(request)
 
-    # Mark the complaints this user can see as read
+    # Mark the complaints this user can see as read, and tell each student theirs was reviewed
+    newly_read = list(complaints.filter(is_read=False).select_related('Student_ID__user'))
     complaints.filter(is_read=False).update(is_read=True)
+    for complaint in newly_read:
+        portal.complaint_reviewed(complaint, actor=request.user)
     
     # Reset the unread complaints count in the session
     request.session['unread_complaints'] = 0
@@ -2842,6 +2859,7 @@ def create_showcase_notice(request):
             for student in selected_students:
                 StudentShowcaseNotice.objects.create(student=student, notice=notice)
             notify.notify_disciplinary_notice(notice, selected_students)
+            portal.disciplinary_notice(notice, selected_students, actor=request.user)
             log_action(request, 'disciplinary_notice', details=f"notice {notice.pk} to {len(selected_students)} student(s)")
             
             messages.success(request, 'Disciplinary notice created successfully.')
@@ -4709,7 +4727,7 @@ def payment_request_form(request):
     # Get approved payments for this month
     approved_payments = MessPaymentRequest.objects.filter(
         student=student,
-        request_date__range=[first_day, last_day],
+        request_date__date__range=[first_day, last_day],
         status='APPROVED'
     )
     
@@ -4951,6 +4969,7 @@ def process_payment_request(request, request_id):
                         payment_note=f'Payment request #{payment_request.id} approved (credit). {admin_note}'[:255]
                     )
             
+            portal.mess_payment_decision(payment_request, approved=True, actor=request.user)
             messages.success(request, f"Payment request for {payment_request.student} approved successfully.")
             
         elif action == 'reject':
@@ -4960,6 +4979,7 @@ def process_payment_request(request, request_id):
             payment_request.admin_note = admin_note
             payment_request.save()
             
+            portal.mess_payment_decision(payment_request, approved=False, actor=request.user)
             messages.info(request, f"Payment request for {payment_request.student} rejected.")
         
         return redirect('admin_payment_requests')

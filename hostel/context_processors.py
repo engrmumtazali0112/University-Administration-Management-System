@@ -17,7 +17,19 @@ def user_role(request):
         'role_dashboard_url_name': roles.ROLE_DASHBOARD_URL.get(role, 'login'),
         'user_avatar_url': _avatar_url(user, role),
         'user_profile_url_name': _PROFILE_URLS.get(role, ''),
+        'portal_unread_count': _portal_unread(user, role),
     }
+
+
+def _portal_unread(user, role):
+    """Unread header-bell notifications for the signed-in user (0 when signed out)."""
+    if not role:
+        return 0
+    try:
+        from .notification_views import unread_count
+        return unread_count(user)
+    except Exception:  # e.g. before the migration has been applied
+        return 0
 
 
 _PROFILE_URLS = {
