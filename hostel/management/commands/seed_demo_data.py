@@ -204,6 +204,11 @@ class Command(BaseCommand):
         user = User.objects.create_user(username=username, email=email_for(username), password=DEMO_PASSWORD,
                                         first_name=first, last_name=last)
         roles.set_user_role(user, role)  # sets Profile.role and is_staff / is_superuser
+        # Demo accounts sign in straight away, without SMTP or a verification link.
+        Profile.objects.filter(user=user).update(email_verified=True, email_verified_at=timezone.now())
+        if not user.is_active:
+            user.is_active = True
+            user.save(update_fields=['is_active'])
         return user
 
     def seed_hostels(self):

@@ -47,6 +47,67 @@ spec asked for). To hold those accounts until the Platform Owner approves them,
 set `STAFF_SIGNUP_REQUIRES_APPROVAL=True`. They are created inactive, the owner
 gets an email, and activates them on **Users & Roles** (or Wardens on **Manage Wardens**).
 
+## Email verification
+
+Every account created from the **Register** page (Student, Warden, University
+Admin) has to confirm its email before it can sign in.
+
+1. After **Create account** the user sees a *Check your Gmail inbox* page, and an
+   email with a link `/hostel/verify-email/<uidb64>/<token>/` is sent to the
+   address they registered with.
+2. Opening the link marks the account verified (`Profile.email_verified`), sends
+   the welcome email and returns to the sign-in page with a green message.
+3. Until then, signing in is refused with *"Please verify your email before signing
+   in. Check your inbox or resend the verification link."* and a **Resend
+   verification email** button.
+
+Details:
+
+* Links are signed with Django's token generator (own salt, so a password-reset
+  link can't be used here), expire after `EMAIL_VERIFICATION_TIMEOUT` seconds
+  (24 hours), work once, and stop working when a newer link is sent.
+* **Resend** (`/hostel/verify-email/resend/`) can be used from the inbox page, the
+  sign-in page, the expired-link page, or by typing the email. One email per
+  account per `EMAIL_VERIFICATION_RESEND_COOLDOWN` seconds (60), and the answer
+  never reveals whether an email is registered.
+* Who is never asked to verify: superusers / Platform Owners, accounts created by
+  staff (Add Student, Manage Wardens), by `set_role` or by `seed_demo_data`, and
+  every account that existed before migration `0101` (it marks them verified).
+* With `STAFF_SIGNUP_REQUIRES_APPROVAL=True` a Warden / University Admin needs both:
+  a verified email and the Platform Owner's approval.
+* With `DEBUG=True` the inbox page also shows the link, so you can test without
+  SMTP. Set `EMAIL_VERIFICATION_REQUIRED=False` to switch the feature off.
+
+Code: `hostel/utils/verification.py` (tokens, send, cooldown), views
+`verify_email`, `verification_sent`, `resend_verification` in `hostel/views.py`.
+
+## Gmail App Password setup
+
+Gmail no longer accepts your normal password over SMTP. Use an App Password:
+
+1. Turn on **2-Step Verification** for the Gmail account at
+   <https://myaccount.google.com/security>.
+2. Open <https://myaccount.google.com/apppasswords>, create an app password
+   (name it e.g. "UniAdmin") and copy the 16-character code.
+3. Copy `.env.example` to `.env` and fill in:
+
+   ```env
+   EMAIL_HOST=smtp.gmail.com
+   EMAIL_PORT=587
+   EMAIL_USE_TLS=True
+   EMAIL_HOST_USER=yourname@gmail.com
+   EMAIL_HOST_PASSWORD=abcdefghijklmnop   # the app password, without spaces
+   DEFAULT_FROM_EMAIL=UniAdmin <yourname@gmail.com>
+   PLATFORM_OWNER_EMAIL=yourname@gmail.com
+   ```
+
+4. Restart `python manage.py runserver`. Register a test account: the verification
+   email arrives in that inbox (check Spam the first time), and it shows as *sent*
+   under **Audit & Email Log → Email log**.
+
+Never commit `.env`. On Vercel, set the same variables under Project → Settings →
+Environment Variables.
+
 ## Email settings (`.env`)
 
 | Variable | Default | Notes |
@@ -60,6 +121,9 @@ gets an email, and activates them on **Users & Roles** (or Wardens on **Manage W
 | `PLATFORM_OWNER_EMAIL` | empty | comma-separated. Active superusers' emails are always added |
 | `LARGE_PAYMENT_THRESHOLD` | `50000` | payments at or above this (Rs.) also alert the Platform Owner |
 | `STAFF_SIGNUP_REQUIRES_APPROVAL` | `False` | see above |
+| `EMAIL_VERIFICATION_REQUIRED` | `True` | new self-registered accounts must verify their email |
+| `EMAIL_VERIFICATION_TIMEOUT` | `86400` | seconds a verification link stays valid (24 hours) |
+| `EMAIL_VERIFICATION_RESEND_COOLDOWN` | `60` | seconds between two resend requests for one account |
 | `STRIPE_WEBHOOK_SECRET` | empty | needed for `/hostel/stripe-webhook/`; failures email the Owner |
 
 When `EMAIL_HOST_USER`/`EMAIL_HOST_PASSWORD` are empty, emails are **printed in
@@ -74,7 +138,8 @@ All emails go through `hostel/utils/email.py` (`send_notification`).
 
 | Event | Recipients |
 |---|---|
-| New registration (any role) | Platform Owner + welcome email to the new user |
+| New registration (any role) | Platform Owner + verification link to the new user |
+| Email verified | Welcome email to the user |
 | Role change / account activated or deactivated | Platform Owner + the user |
 | Large payment (≥ `LARGE_PAYMENT_THRESHOLD`), Stripe webhook failure | Platform Owner |
 | Student admitted (Add Student) / room allocation changed | University Admins + the student |

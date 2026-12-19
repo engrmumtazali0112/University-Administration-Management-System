@@ -122,8 +122,8 @@ def _money(value):
 
 # ---------------------------------------------------------------- registration and accounts
 
-def notify_registration(user, role, pending_approval=False):
-    """Welcome email to the new user, and an alert to the Platform Owner."""
+def notify_welcome(user, role, pending_approval=False):
+    """Welcome email to a user whose account is ready (or waiting for approval)."""
     label = roles.role_label(role)
     name = user.get_full_name() or user.username
     if pending_approval:
@@ -135,12 +135,25 @@ def notify_registration(user, role, pending_approval=False):
                    f"Username: {user.username}\nSign in and choose the {label} tab.")
     send_notification('welcome', f"Welcome to UniAdmin ({label})", welcome, [user.email], related_user=user)
 
+
+def notify_registration(user, role, pending_approval=False, verification_pending=False):
+    """Alert the Platform Owner about a new account. The new user gets a welcome email now,
+    or, when their email still has to be verified, after they open the verification link
+    (the verification email itself is sent by hostel.utils.verification)."""
+    label = roles.role_label(role)
+    name = user.get_full_name() or user.username
+    if not verification_pending:
+        notify_welcome(user, role, pending_approval=pending_approval)
+
+    if verification_pending:
+        status = 'email not verified yet' + (', then waiting for approval' if pending_approval else '')
+    else:
+        status = 'waiting for approval' if pending_approval else 'active'
     send_notification(
         'new_registration',
         f"New {label} registration: {user.username}",
         (f"A new account registered on UniAdmin.\n\nName: {name}\nUsername: {user.username}\n"
-         f"Email: {user.email}\nRole: {label}\n"
-         f"Status: {'waiting for approval' if pending_approval else 'active'}"),
+         f"Email: {user.email}\nRole: {label}\nStatus: {status}"),
         owner_recipients(),
         related_user=user,
     )

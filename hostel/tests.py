@@ -4,8 +4,11 @@ Role-based access control and email notification tests.
 Run with:  python manage.py test hostel
 They use a throwaway test database; your db.sqlite3 is never touched.
 """
+from datetime import timedelta
+
 from django.contrib.auth.models import User
 from django.core import mail
+from django.utils import timezone
 from django.test import TestCase, override_settings
 from django.urls import URLPattern, get_resolver, reverse
 
@@ -273,9 +276,9 @@ class RegistrationTests(TestCase):
         self.assertEqual(roles.get_user_role(user), roles.WARDEN)
         self.assertFalse(user.is_staff)
         recipients = [addr for m in mail.outbox for addr in m.to]
-        self.assertIn('wendy@example.com', recipients)            # welcome
+        self.assertIn('wendy@example.com', recipients)            # verification link
         self.assertIn('owner-alerts@example.com', recipients)     # owner alert
-        self.assertEqual(NotificationLog.objects.filter(event__in=['welcome', 'new_registration']).count(), 2)
+        self.assertEqual(NotificationLog.objects.filter(event__in=['email_verification', 'new_registration']).count(), 2)
 
     def test_university_admin_self_registration(self):
         self.register('university_admin', 'uma')
@@ -301,7 +304,155 @@ class RegistrationTests(TestCase):
         self.assertFalse(User.objects.get(username='pending_w').is_active)
         response = self.client.post(reverse('login'), {'username': 'pending_w', 'password': PASSWORD,
                                                        'login_type': 'warden'})
-        self.assertContains(response, 'not active yet')
+        self.assertContains(response, 'verify your email')   # verification comes first
+        self.verify_latest_link()
+        response = self.client.post(reverse('login'), {'username': 'pending_w', 'password': PASSWORD,
+                                                       'login_type': 'warden'})
+        self.assertContains(response, 'not active yet')         # then approval
+
+    def verify_latest_link(self):
+        import re
+        body = [m for m in mail.outbox if m.subject.endswith('Verify your email address')][-1].body
+        path = re.search(r'https?://[^/]+(/hostel/verify-email/[^\s]+/)', body).group(1)
+        return self.client.get(path)
+
+
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+                   PLATFORM_OWNER_EMAIL='owner-alerts@example.com',
+                   STAFF_SIGNUP_REQUIRES_APPROVAL=False,
+                   EMAIL_VERIFICATION_REQUIRED=True)
+class EmailVerificationTests(TestCase):
+    def register(self, tab='student', username='sam', **extra):
+        data = {'registration_type': tab, 'name': f'{username.title()} User', 'email': f'{username}@gmail.com',
+                'username': username, 'password': PASSWORD, 'confirm_password': PASSWORD,
+                'registration_number': f'REG-{username}'}
+        data.update(extra)
+        return self.client.post(reverse('register'), data)
+
+    def login(self, username='sam', tab='student'):
+        return self.client.post(reverse('login'), {'username': username, 'password': PASSWORD, 'login_type': tab})
+
+    def link_path(self):
+        import re
+        body = [m for m in mail.outbox if m.subject.endswith('Verify your email address')][-1].body
+        return re.search(r'https?://[^/]+(/hostel/verify-email/[^\s]+/)', body).group(1)
+
+    def test_register_sends_link_and_shows_inbox_page(self):
+        response = self.register()
+        self.assertRedirects(response, reverse('verification_sent'))
+        self.assertEqual(mail.outbox[0].to, ['sam@gmail.com'])
+        self.assertIn('/hostel/verify-email/', mail.outbox[0].body)
+        page = self.client.get(reverse('verification_sent'))
+        self.assertContains(page, 'Check your Gmail inbox')
+        self.assertContains(page, 'sa***@gmail.com')
+        self.assertFalse(Profile.objects.get(user__username='sam').email_verified)
+
+    def test_unverified_login_blocked_then_verified_login_works(self):
+        self.register()
+        response = self.login()
+        self.assertContains(response, 'Please verify your email before signing in.')
+        self.assertContains(response, 'Resend verification email')
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+        response = self.client.get(self.link_path())
+        self.assertRedirects(response, f"{reverse('login')}?role=student", fetch_redirect_response=False)
+        profile = Profile.objects.get(user__username='sam')
+        self.assertTrue(profile.email_verified)
+        self.assertIsNotNone(profile.email_verified_at)
+        self.assertTrue(NotificationLog.objects.filter(event='welcome', related_user=profile.user).exists())
+        self.assertTrue(AuditLog.objects.filter(action='email_verified').exists())
+
+        self.assertRedirects(self.login(), reverse('student_dashboard'), fetch_redirect_response=False)
+
+    def test_each_self_register_role_must_verify(self):
+        for tab, name in (('warden', 'wally'), ('university_admin', 'ulla')):
+            with self.subTest(tab=tab):
+                self.register(tab, name)
+                self.assertContains(self.login(name, tab), 'Please verify your email')
+                self.client.get(self.link_path())
+                self.assertEqual(self.login(name, tab).status_code, 302)
+                self.client.logout()
+
+    def test_link_is_single_use_and_tampering_fails(self):
+        self.register()
+        path = self.link_path()
+        self.client.get(path)
+        again = self.client.get(path)  # already verified -> friendly redirect, not an error
+        self.assertEqual(again.status_code, 302)
+        bad = self.client.get(path[:-3] + 'xx/')
+        self.assertIn(bad.status_code, (302, 400))
+
+    def test_invalid_token_shows_error_with_resend(self):
+        self.register()
+        user = User.objects.get(username='sam')
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+        uid = urlsafe_base64_encode(force_bytes(user.pk))
+        response = self.client.get(reverse('verify_email', args=[uid, 'abc-123']))
+        self.assertEqual(response.status_code, 400)
+        self.assertContains(response, 'Link invalid or expired', status_code=400)
+        self.assertContains(response, 'Resend verification email', status_code=400)
+
+    def test_expired_link_is_rejected(self):
+        self.register()
+        path = self.link_path()
+        with override_settings(EMAIL_VERIFICATION_TIMEOUT=-1):
+            response = self.client.get(path)
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Profile.objects.get(user__username='sam').email_verified)
+
+    def test_password_reset_token_is_not_a_verification_token(self):
+        from django.contrib.auth.tokens import default_token_generator
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+        self.register()
+        user = User.objects.get(username='sam')
+        uid = urlsafe_base64_encode(force_bytes(user.pk))
+        response = self.client.get(reverse('verify_email', args=[uid, default_token_generator.make_token(user)]))
+        self.assertEqual(response.status_code, 400)
+
+    def test_resend_has_cooldown_and_new_link_replaces_old(self):
+        self.register()
+        old_path = self.link_path()
+        sent = len(mail.outbox)
+        self.client.post(reverse('resend_verification'))          # within cooldown
+        self.assertEqual(len(mail.outbox), sent)
+        Profile.objects.filter(user__username='sam').update(
+            verification_sent_at=timezone.now() - timedelta(minutes=5))
+        self.client.post(reverse('resend_verification'))
+        self.assertEqual(len(mail.outbox), sent + 1)
+        self.assertEqual(self.client.get(old_path).status_code, 400)   # old link no longer valid
+        self.assertEqual(self.client.get(self.link_path()).status_code, 302)
+
+    def test_resend_by_email_does_not_reveal_accounts(self):
+        response = self.client.post(reverse('resend_verification'), {'email': 'nobody@gmail.com'}, follow=True)
+        self.assertContains(response, 'If an unverified account uses that address')
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_resend_from_login_page_after_block(self):
+        self.register()
+        Profile.objects.filter(user__username='sam').update(
+            verification_sent_at=timezone.now() - timedelta(minutes=5))
+        self.client = self.client_class()           # fresh session, like a later visit
+        self.login()
+        sent = len(mail.outbox)
+        self.client.post(reverse('resend_verification'))
+        self.assertEqual(len(mail.outbox), sent + 1)
+
+    def test_superuser_and_staff_created_accounts_are_not_blocked(self):
+        owner = User.objects.create_superuser('boss', 'boss@example.com', PASSWORD)
+        Profile.objects.update_or_create(user=owner, defaults={'email_verified': False})
+        self.assertEqual(self.login('boss', 'platform_owner').status_code, 302)
+        self.client.logout()
+        warden = make_user('staffmade', roles.WARDEN)
+        self.assertTrue(Profile.objects.get(user=warden).email_verified)
+        self.assertEqual(self.login('staffmade', 'warden').status_code, 302)
+
+    @override_settings(EMAIL_VERIFICATION_REQUIRED=False)
+    def test_feature_can_be_switched_off(self):
+        response = self.register()
+        self.assertRedirects(response, f"{reverse('login')}?role=student", fetch_redirect_response=False)
+        self.assertEqual(self.login().status_code, 302)
 
 
 def _future(days, hour):

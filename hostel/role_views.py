@@ -321,7 +321,7 @@ def staff_profile(request):
     role = get_user_role(user)
     if role == roles.STUDENT:
         return redirect('std_profile')
-    profile, _ = Profile.objects.get_or_create(user=user)
+    profile, _ = Profile.objects.get_or_create(user=user, defaults={'email_verified': True})
     url_name = PROFILE_URL_BY_ROLE.get(role, 'dashboard')
 
     if request.method == 'POST':
